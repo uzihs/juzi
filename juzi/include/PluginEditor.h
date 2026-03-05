@@ -1,0 +1,26 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+
+namespace juzi
+{
+
+class PluginProcessor;
+
+class PluginEditor final : public juce::AudioProcessorEditor
+{
+public:
+    explicit PluginEditor (PluginProcessor& processor);
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    PluginProcessor& processorRef;
+
+    juce::MidiKeyboardComponent keyboardComponent;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
+};
+
+} // namespace juzi

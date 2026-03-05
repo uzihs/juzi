@@ -1,0 +1,22 @@
+# Build directories
+build/
+release-build/
+xcode-build/
+libs/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.xcworkspace
+*.xcuserdata
+.DS_Store
+
+# Compiled objects
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
