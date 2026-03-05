@@ -3,7 +3,8 @@ cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "" FORCE)
 
-project(Juzi VERSION 0.1.0)
+include(cmake/Version.cmake)
+project(Juzi VERSION ${JUZI_VERSION})
 
 if(PROJECT_IS_TOP_LEVEL)
   if(NOT CMAKE_CXX_STANDARD)
@@ -12,6 +13,19 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 set(LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libs)
+
+# --- Version / build-number generation ---
+set(BUILD_NUMBER_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildNumber.txt")
+set(VERSION_HEADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h")
+
+# Generate an initial Version.h at configure time so the header always exists.
+file(READ "${BUILD_NUMBER_FILE}" _INITIAL_BUILD_NUMBER)
+string(STRIP "${_INITIAL_BUILD_NUMBER}" BUILD_NUMBER)
+configure_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Version.h.in"
+  "${VERSION_HEADER_OUT}"
+  @ONLY
+)
 
 include(cmake/cpm.cmake)
 
@@ -51,6 +65,20 @@ target_compile_definitions(Juzi PRIVATE
 )
 
 juce_add_module(juzi ALIAS_NAMESPACE juzi_ns)
+
+# --- Auto-increment build number on every build ---
+add_custom_target(IncrementBuildNumber ALL
+  COMMAND ${CMAKE_COMMAND}
+    -DBUILD_NUMBER_FILE=${BUILD_NUMBER_FILE}
+    -DVERSION_CMAKE_FILE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/Version.cmake
+    -DVERSION_HEADER_IN=${CMAKE_CURRENT_SOURCE_DIR}/cmake/Version.h.in
+    -DVERSION_HEADER_OUT=${VERSION_HEADER_OUT}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/IncrementBuildNumber.cmake
+  COMMENT "Incrementing build number..."
+)
+add_dependencies(Juzi IncrementBuildNumber)
+
+target_include_directories(juzi INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 target_compile_options(juzi INTERFACE "${PROJECT_WARNINGS_CXX}")
 

@@ -1,0 +1,12 @@
+#pragma once
+
+namespace juzi
+{
+
+inline constexpr auto* versionString = "@JUZI_VERSION@";
+inline constexpr int versionMajor    = @JUZI_VERSION_MAJOR@;
+inline constexpr int versionMinor    = @JUZI_VERSION_MINOR@;
+inline constexpr int versionPatch    = @JUZI_VERSION_PATCH@;
+inline constexpr int buildNumber     = @BUILD_NUMBER@;
+
+} // namespace juzi

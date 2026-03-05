@@ -3,6 +3,7 @@ build/
 release-build/
 xcode-build/
 libs/
+.cache/
 
 # IDE
 .vs/
