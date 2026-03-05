@@ -8,7 +8,8 @@ namespace juzi
 
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties()
-                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout())
 {
     for (int i = 0; i < numVoices; ++i)
         synthesiser.addVoice (new SynthVoice());
@@ -28,6 +29,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
+
+    auto adsrParams = parameters.getAdsrParameters();
+
+    for (int i = 0; i < synthesiser.getNumVoices(); ++i)
+        if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
+            voice->setAdsrParameters (adsrParams);
 
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
@@ -53,8 +60,19 @@ void PluginProcessor::setCurrentProgram (int /*index*/) {}
 const juce::String PluginProcessor::getProgramName (int /*index*/) { return {}; }
 void PluginProcessor::changeProgramName (int /*index*/, const juce::String& /*newName*/) {}
 
-void PluginProcessor::getStateInformation (juce::MemoryBlock& /*destData*/) {}
-void PluginProcessor::setStateInformation (const void* /*data*/, int /*sizeInBytes*/) {}
+void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+    auto xml = state.createXml();
+    copyXmlToBinary (*xml, destData);
+}
+
+void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        if (xml->hasTagName (apvts.state.getType()))
+            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+}
 
 } // namespace juzi
 

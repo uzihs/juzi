@@ -19,8 +19,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     versionLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (versionLabel);
 
+    setupSlider (attackSlider,  attackLabel,  "Attack");
+    setupSlider (decaySlider,   decayLabel,   "Decay");
+    setupSlider (sustainSlider, sustainLabel, "Sustain");
+    setupSlider (releaseSlider, releaseLabel, "Release");
+
+    attackAttachment  = std::make_unique<SliderAttachment> (p.apvts, Parameters::attackId,  attackSlider);
+    decayAttachment   = std::make_unique<SliderAttachment> (p.apvts, Parameters::decayId,   decaySlider);
+    sustainAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::sustainId, sustainSlider);
+    releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId, releaseSlider);
+
     addAndMakeVisible (keyboardComponent);
-    setSize (600, 200);
+    setSize (600, 370);
 }
 
 void PluginEditor::paint (juce::Graphics& g)
@@ -32,7 +42,29 @@ void PluginEditor::resized()
 {
     auto area = getLocalBounds();
     versionLabel.setBounds (area.removeFromTop (20));
+
+    area.removeFromTop (30);
+    auto adsrArea = area.removeFromTop (120);
+    auto sliderWidth = adsrArea.getWidth() / 4;
+
+    attackSlider.setBounds  (adsrArea.removeFromLeft (sliderWidth).reduced (10, 0));
+    decaySlider.setBounds   (adsrArea.removeFromLeft (sliderWidth).reduced (10, 0));
+    sustainSlider.setBounds (adsrArea.removeFromLeft (sliderWidth).reduced (10, 0));
+    releaseSlider.setBounds (adsrArea.removeFromLeft (sliderWidth).reduced (10, 0));
+
     keyboardComponent.setBounds (area);
+}
+
+void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text)
+{
+    slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
+    addAndMakeVisible (slider);
+
+    label.setText (text, juce::dontSendNotification);
+    label.setJustificationType (juce::Justification::centred);
+    label.attachToComponent (&slider, false);
+    addAndMakeVisible (label);
 }
 
 } // namespace juzi

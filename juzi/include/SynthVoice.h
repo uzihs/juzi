@@ -24,6 +24,8 @@ public:
     void renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                           int startSample, int numSamples) override;
 
+    void setAdsrParameters (const juce::ADSR::Parameters& params);
+
 private:
     juce::ADSR adsr;
     juce::ADSR::Parameters adsrParams { 0.1f, 0.1f, 0.8f, 0.3f };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Parameters.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 namespace juzi
@@ -34,6 +35,8 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::MidiKeyboardState keyboardState;
+    juce::AudioProcessorValueTreeState apvts;
+    Parameters parameters { apvts };
 
 private:
     juce::Synthesiser synthesiser;

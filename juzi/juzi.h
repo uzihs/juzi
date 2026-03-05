@@ -17,6 +17,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "include/Parameters.h"
 #include "include/SynthSound.h"
 #include "include/SynthVoice.h"
 #include "include/PluginProcessor.h"

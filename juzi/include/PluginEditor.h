@@ -21,6 +21,15 @@ private:
     juce::Label versionLabel;
     juce::MidiKeyboardComponent keyboardComponent;
 
+    juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
+    juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
+
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
+                                      sustainAttachment, releaseAttachment;
+
+    void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text);
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };
 

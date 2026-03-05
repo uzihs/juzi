@@ -20,7 +20,6 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
     angleDelta = frequencyHz * juce::MathConstants<double>::twoPi / getSampleRate();
 
     adsr.setSampleRate (getSampleRate());
-    adsr.setParameters (adsrParams);
     adsr.noteOn();
 }
 
@@ -46,6 +45,8 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     if (! isVoiceActive())
         return;
 
+    adsr.setParameters (adsrParams);
+
     for (int sample = 0; sample < numSamples; ++sample)
     {
         auto envelope = adsr.getNextSample();
@@ -59,6 +60,11 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     if (! adsr.isActive())
         clearCurrentNote();
+}
+
+void SynthVoice::setAdsrParameters (const juce::ADSR::Parameters& params)
+{
+    adsrParams = params;
 }
 
 } // namespace juzi
