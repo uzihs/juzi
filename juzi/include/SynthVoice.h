@@ -7,6 +7,16 @@ namespace juzi
 
 class SynthSound;
 
+enum class WaveShape
+{
+    Sine = 0,
+    Saw,
+    Square,
+    Triangle
+};
+
+inline const juce::StringArray waveShapeNames { "Sine", "Saw", "Square", "Triangle" };
+
 class SynthVoice final : public juce::SynthesiserVoice
 {
 public:
@@ -25,14 +35,18 @@ public:
                           int startSample, int numSamples) override;
 
     void setAdsrParameters (const juce::ADSR::Parameters& params);
+    void setWaveShape (WaveShape shape);
 
 private:
     juce::ADSR adsr;
     juce::ADSR::Parameters adsrParams { 0.1f, 0.1f, 0.8f, 0.3f };
+    WaveShape waveShape = WaveShape::Sine;
 
     double currentAngle = 0.0;
     double angleDelta = 0.0;
     float level = 0.0f;
+
+    float computeSample (double angle) const;
 };
 
 } // namespace juzi

@@ -17,7 +17,8 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 ```bash
 cmake --preset default        # configure (downloads JUCE + GoogleTest via CPM)
 cmake --build --preset default  # compile
-ctest --preset default          # run tests
+# ctest --preset default          # run tests
+- Do NOT run the test. Instead run the standalone app
 ```
 
 ## C++ Standards and Practices

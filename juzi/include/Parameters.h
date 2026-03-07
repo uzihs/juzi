@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "SynthVoice.h"
 
 namespace juzi
 {
@@ -8,21 +9,24 @@ namespace juzi
 struct Parameters
 {
     // Parameter IDs
-    static constexpr auto attackId  = "attack";
-    static constexpr auto decayId   = "decay";
-    static constexpr auto sustainId = "sustain";
-    static constexpr auto releaseId = "release";
+    static constexpr auto waveShapeId = "waveShape";
+    static constexpr auto attackId    = "attack";
+    static constexpr auto decayId     = "decay";
+    static constexpr auto sustainId   = "sustain";
+    static constexpr auto releaseId   = "release";
 
     explicit Parameters (juce::AudioProcessorValueTreeState& state)
-        : attack  (state.getRawParameterValue (attackId)),
-          decay   (state.getRawParameterValue (decayId)),
-          sustain (state.getRawParameterValue (sustainId)),
-          release (state.getRawParameterValue (releaseId))
+        : waveShape (state.getRawParameterValue (waveShapeId)),
+          attack    (state.getRawParameterValue (attackId)),
+          decay     (state.getRawParameterValue (decayId)),
+          sustain   (state.getRawParameterValue (sustainId)),
+          release   (state.getRawParameterValue (releaseId))
     {
-        jassert (attack  != nullptr);
-        jassert (decay   != nullptr);
-        jassert (sustain != nullptr);
-        jassert (release != nullptr);
+        jassert (waveShape != nullptr);
+        jassert (attack    != nullptr);
+        jassert (decay     != nullptr);
+        jassert (sustain   != nullptr);
+        jassert (release   != nullptr);
     }
 
     juce::ADSR::Parameters getAdsrParameters() const
@@ -30,9 +34,18 @@ struct Parameters
         return { attack->load(), decay->load(), sustain->load(), release->load() };
     }
 
+    int getWaveShape() const
+    {
+        return static_cast<int> (waveShape->load());
+    }
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     {
         juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+        layout.add (std::make_unique<juce::AudioParameterChoice> (
+            juce::ParameterID { waveShapeId, 1 }, "Wave Shape",
+            waveShapeNames, 0));
 
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { attackId, 1 }, "Attack",
@@ -54,10 +67,11 @@ struct Parameters
     }
 
 private:
-    std::atomic<float>* attack  = nullptr;
-    std::atomic<float>* decay   = nullptr;
-    std::atomic<float>* sustain = nullptr;
-    std::atomic<float>* release = nullptr;
+    std::atomic<float>* waveShape = nullptr;
+    std::atomic<float>* attack    = nullptr;
+    std::atomic<float>* decay     = nullptr;
+    std::atomic<float>* sustain   = nullptr;
+    std::atomic<float>* release   = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE (Parameters)
     JUCE_DECLARE_NON_MOVEABLE (Parameters)

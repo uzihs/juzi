@@ -21,10 +21,15 @@ private:
     juce::Label versionLabel;
     juce::MidiKeyboardComponent keyboardComponent;
 
+    juce::ComboBox waveShapeComboBox;
+    juce::Label    waveShapeLabel;
+
     juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
     juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+    std::unique_ptr<ComboBoxAttachment> waveShapeAttachment;
     std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
                                       sustainAttachment, releaseAttachment;
 

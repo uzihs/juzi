@@ -50,7 +50,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     for (int sample = 0; sample < numSamples; ++sample)
     {
         auto envelope = adsr.getNextSample();
-        auto currentSample = static_cast<float> (std::sin (currentAngle)) * level * envelope;
+        auto currentSample = computeSample (currentAngle) * level * envelope;
 
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
@@ -65,6 +65,46 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 void SynthVoice::setAdsrParameters (const juce::ADSR::Parameters& params)
 {
     adsrParams = params;
+}
+
+void SynthVoice::setWaveShape (WaveShape shape)
+{
+    waveShape = shape;
+}
+
+float SynthVoice::computeSample (double angle) const
+{
+    switch (waveShape)
+    {
+        case WaveShape::Sine:
+            return static_cast<float> (std::sin (angle));
+
+        case WaveShape::Saw:
+        {
+            // Normalise angle to [0, 2pi)
+            auto phase = std::fmod (angle, juce::MathConstants<double>::twoPi);
+            if (phase < 0.0)
+                phase += juce::MathConstants<double>::twoPi;
+            // Map [0, 2pi) to [1, -1]
+            return static_cast<float> (1.0 - phase / juce::MathConstants<double>::pi);
+        }
+
+        case WaveShape::Square:
+            return std::sin (angle) >= 0.0 ? 1.0f : -1.0f;
+
+        case WaveShape::Triangle:
+        {
+            auto phase = std::fmod (angle, juce::MathConstants<double>::twoPi);
+            if (phase < 0.0)
+                phase += juce::MathConstants<double>::twoPi;
+            // Map [0, 2pi) to triangle wave: up from 0 to pi, down from pi to 2pi
+            auto normalised = phase / juce::MathConstants<double>::twoPi;
+            return static_cast<float> (4.0 * std::abs (normalised - 0.5) - 1.0);
+        }
+
+        default:
+            return static_cast<float> (std::sin (angle));
+    }
 }
 
 } // namespace juzi

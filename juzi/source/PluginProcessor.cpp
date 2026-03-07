@@ -33,10 +33,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     buffer.clear();
 
     auto adsrParams = parameters.getAdsrParameters();
+    auto currentWaveShape = static_cast<WaveShape> (parameters.getWaveShape());
 
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
+    {
         if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
+        {
             voice->setAdsrParameters (adsrParams);
+            voice->setWaveShape (currentWaveShape);
+        }
+    }
 
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());

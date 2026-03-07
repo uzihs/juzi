@@ -2,6 +2,9 @@
 
 Synth project built with the JUCE framework, managed with CMake.
 
+## General workflow and guidelines
+- When you finish making changes, do NOT run the tests. Instead, build the project and run the standalone application.
+
 ## Framework and Build System
 
 - **JUCE framework** (latest stable release). Reference JUCE documentation and API at https://juce.com/learn/documentation.

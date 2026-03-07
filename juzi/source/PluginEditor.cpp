@@ -19,6 +19,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     versionLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (versionLabel);
 
+    waveShapeComboBox.addItemList (waveShapeNames, 1);
+    addAndMakeVisible (waveShapeComboBox);
+
+    waveShapeLabel.setText ("Wave", juce::dontSendNotification);
+    waveShapeLabel.setJustificationType (juce::Justification::centred);
+    waveShapeLabel.attachToComponent (&waveShapeComboBox, false);
+    addAndMakeVisible (waveShapeLabel);
+
+    waveShapeAttachment = std::make_unique<ComboBoxAttachment> (p.apvts, Parameters::waveShapeId, waveShapeComboBox);
+
     setupSlider (attackSlider,  attackLabel,  "Attack");
     setupSlider (decaySlider,   decayLabel,   "Decay");
     setupSlider (sustainSlider, sustainLabel, "Sustain");
@@ -30,7 +40,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId, releaseSlider);
 
     addAndMakeVisible (keyboardComponent);
-    setSize (600, 370);
+    setSize (600, 400);
 }
 
 void PluginEditor::paint (juce::Graphics& g)
@@ -43,7 +53,11 @@ void PluginEditor::resized()
     auto area = getLocalBounds();
     versionLabel.setBounds (area.removeFromTop (20));
 
-    area.removeFromTop (30);
+    area.removeFromTop (20);
+    auto waveArea = area.removeFromTop (40);
+    waveShapeComboBox.setBounds (waveArea.withSizeKeepingCentre (150, 24));
+
+    area.removeFromTop (60);
     auto adsrArea = area.removeFromTop (120);
     auto sliderWidth = adsrArea.getWidth() / 4;
 
