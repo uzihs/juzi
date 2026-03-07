@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
 
 namespace juzi
 {
@@ -16,6 +17,16 @@ enum class WaveShape
 };
 
 inline const juce::StringArray waveShapeNames { "Sine", "Saw", "Square", "Triangle" };
+
+enum class FilterType
+{
+    Off = 0,
+    LowPass,
+    HighPass,
+    BandPass
+};
+
+inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass", "Band Pass" };
 
 class SynthVoice final : public juce::SynthesiserVoice
 {
@@ -36,6 +47,9 @@ public:
 
     void setAdsrParameters (const juce::ADSR::Parameters& params);
     void setWaveShape (WaveShape shape);
+    void setFilterType (FilterType type);
+    void setCutoffFrequency (float frequencyHz);
+    void prepareFilter (double sampleRate, int samplesPerBlock);
 
 private:
     juce::ADSR adsr;
@@ -45,6 +59,10 @@ private:
     double currentAngle = 0.0;
     double angleDelta = 0.0;
     float level = 0.0f;
+
+    juce::dsp::StateVariableTPTFilter<float> filter;
+    bool filterPrepared = false;
+    bool filterActive = false;
 
     float computeSample (double angle) const;
 };

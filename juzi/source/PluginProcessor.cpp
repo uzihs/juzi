@@ -19,10 +19,16 @@ PluginProcessor::PluginProcessor()
     synthesiser.addSound (new SynthSound());
 }
 
-void PluginProcessor::prepareToPlay (double sampleRate, int /*samplesPerBlock*/)
+void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset();
+
+    for (int i = 0; i < synthesiser.getNumVoices(); ++i)
+    {
+        if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
+            voice->prepareFilter (sampleRate, samplesPerBlock);
+    }
 }
 
 void PluginProcessor::releaseResources() {}
@@ -34,6 +40,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     auto adsrParams = parameters.getAdsrParameters();
     auto currentWaveShape = static_cast<WaveShape> (parameters.getWaveShape());
+    auto currentFilterType = static_cast<FilterType> (parameters.getFilterType());
+    auto currentCutoff = parameters.getCutoff();
 
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
@@ -41,6 +49,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             voice->setAdsrParameters (adsrParams);
             voice->setWaveShape (currentWaveShape);
+            voice->setFilterType (currentFilterType);
+            voice->setCutoffFrequency (currentCutoff);
         }
     }
 

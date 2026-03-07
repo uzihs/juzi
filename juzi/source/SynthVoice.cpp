@@ -21,6 +21,8 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
 
     adsr.setSampleRate (getSampleRate());
     adsr.noteOn();
+
+    filter.reset();
 }
 
 void SynthVoice::stopNote (float /*velocity*/, bool allowTailOff)
@@ -52,6 +54,9 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         auto envelope = adsr.getNextSample();
         auto currentSample = computeSample (currentAngle) * level * envelope;
 
+        if (filterPrepared && filterActive)
+            currentSample = filter.processSample (0, currentSample);
+
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
 
@@ -70,6 +75,35 @@ void SynthVoice::setAdsrParameters (const juce::ADSR::Parameters& params)
 void SynthVoice::setWaveShape (WaveShape shape)
 {
     waveShape = shape;
+}
+
+void SynthVoice::setFilterType (FilterType type)
+{
+    filterActive = (type != FilterType::Off);
+
+    using Type = juce::dsp::StateVariableTPTFilterType;
+    switch (type)
+    {
+        case FilterType::Off:      break;
+        case FilterType::LowPass:  filter.setType (Type::lowpass);  break;
+        case FilterType::HighPass: filter.setType (Type::highpass); break;
+        case FilterType::BandPass: filter.setType (Type::bandpass); break;
+    }
+}
+
+void SynthVoice::setCutoffFrequency (float frequencyHz)
+{
+    filter.setCutoffFrequency (frequencyHz);
+}
+
+void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
+{
+    juce::dsp::ProcessSpec spec;
+    spec.sampleRate = sampleRate;
+    spec.maximumBlockSize = static_cast<juce::uint32> (samplesPerBlock);
+    spec.numChannels = 1;
+    filter.prepare (spec);
+    filterPrepared = true;
 }
 
 float SynthVoice::computeSample (double angle) const

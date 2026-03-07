@@ -29,6 +29,20 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     waveShapeAttachment = std::make_unique<ComboBoxAttachment> (p.apvts, Parameters::waveShapeId, waveShapeComboBox);
 
+    filterTypeComboBox.addItemList (filterTypeNames, 1);
+    addAndMakeVisible (filterTypeComboBox);
+
+    filterTypeLabel.setText ("Filter", juce::dontSendNotification);
+    filterTypeLabel.setJustificationType (juce::Justification::centred);
+    filterTypeLabel.attachToComponent (&filterTypeComboBox, false);
+    addAndMakeVisible (filterTypeLabel);
+
+    filterTypeAttachment = std::make_unique<ComboBoxAttachment> (p.apvts, Parameters::filterTypeId, filterTypeComboBox);
+
+    setupSlider (cutoffSlider, cutoffLabel, "Cutoff");
+    cutoffSlider.setTextValueSuffix (" Hz");
+    cutoffAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::cutoffId, cutoffSlider);
+
     setupSlider (attackSlider,  attackLabel,  "Attack");
     setupSlider (decaySlider,   decayLabel,   "Decay");
     setupSlider (sustainSlider, sustainLabel, "Sustain");
@@ -40,7 +54,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId, releaseSlider);
 
     addAndMakeVisible (keyboardComponent);
-    setSize (600, 400);
+    setSize (600, 480);
 }
 
 void PluginEditor::paint (juce::Graphics& g)
@@ -53,11 +67,25 @@ void PluginEditor::resized()
     auto area = getLocalBounds();
     versionLabel.setBounds (area.removeFromTop (20));
 
+    // Wave shape and filter type combo boxes side by side
     area.removeFromTop (20);
-    auto waveArea = area.removeFromTop (40);
-    waveShapeComboBox.setBounds (waveArea.withSizeKeepingCentre (150, 24));
+    auto comboArea = area.removeFromTop (40);
+    auto comboWidth = 150;
+    auto gap = 20;
+    auto totalWidth = comboWidth * 2 + gap;
+    auto startX = (comboArea.getWidth() - totalWidth) / 2;
 
-    area.removeFromTop (60);
+    waveShapeComboBox.setBounds (startX, comboArea.getY() + 8, comboWidth, 24);
+    filterTypeComboBox.setBounds (startX + comboWidth + gap, comboArea.getY() + 8, comboWidth, 24);
+
+    // Filter cutoff knob
+    area.removeFromTop (30);
+    auto filterArea = area.removeFromTop (120);
+    auto filterKnobWidth = 120;
+    cutoffSlider.setBounds (filterArea.withSizeKeepingCentre (filterKnobWidth, filterArea.getHeight()));
+
+    // ADSR knobs
+    area.removeFromTop (30);
     auto adsrArea = area.removeFromTop (120);
     auto sliderWidth = adsrArea.getWidth() / 4;
 

@@ -9,24 +9,30 @@ namespace juzi
 struct Parameters
 {
     // Parameter IDs
-    static constexpr auto waveShapeId = "waveShape";
-    static constexpr auto attackId    = "attack";
-    static constexpr auto decayId     = "decay";
-    static constexpr auto sustainId   = "sustain";
-    static constexpr auto releaseId   = "release";
+    static constexpr auto waveShapeId  = "waveShape";
+    static constexpr auto attackId     = "attack";
+    static constexpr auto decayId      = "decay";
+    static constexpr auto sustainId    = "sustain";
+    static constexpr auto releaseId    = "release";
+    static constexpr auto filterTypeId = "filterType";
+    static constexpr auto cutoffId     = "cutoff";
 
     explicit Parameters (juce::AudioProcessorValueTreeState& state)
-        : waveShape (state.getRawParameterValue (waveShapeId)),
-          attack    (state.getRawParameterValue (attackId)),
-          decay     (state.getRawParameterValue (decayId)),
-          sustain   (state.getRawParameterValue (sustainId)),
-          release   (state.getRawParameterValue (releaseId))
+        : waveShape  (state.getRawParameterValue (waveShapeId)),
+          attack     (state.getRawParameterValue (attackId)),
+          decay      (state.getRawParameterValue (decayId)),
+          sustain    (state.getRawParameterValue (sustainId)),
+          release    (state.getRawParameterValue (releaseId)),
+          filterType (state.getRawParameterValue (filterTypeId)),
+          cutoff     (state.getRawParameterValue (cutoffId))
     {
-        jassert (waveShape != nullptr);
-        jassert (attack    != nullptr);
-        jassert (decay     != nullptr);
-        jassert (sustain   != nullptr);
-        jassert (release   != nullptr);
+        jassert (waveShape  != nullptr);
+        jassert (attack     != nullptr);
+        jassert (decay      != nullptr);
+        jassert (sustain    != nullptr);
+        jassert (release    != nullptr);
+        jassert (filterType != nullptr);
+        jassert (cutoff     != nullptr);
     }
 
     juce::ADSR::Parameters getAdsrParameters() const
@@ -37,6 +43,16 @@ struct Parameters
     int getWaveShape() const
     {
         return static_cast<int> (waveShape->load());
+    }
+
+    int getFilterType() const
+    {
+        return static_cast<int> (filterType->load());
+    }
+
+    float getCutoff() const
+    {
+        return cutoff->load();
     }
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
@@ -63,15 +79,25 @@ struct Parameters
             juce::ParameterID { releaseId, 1 }, "Release",
             juce::NormalisableRange<float> (0.01f, 5.0f, 0.01f, 0.3f), 0.3f));
 
+        layout.add (std::make_unique<juce::AudioParameterChoice> (
+            juce::ParameterID { filterTypeId, 1 }, "Filter Type",
+            filterTypeNames, 0));
+
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { cutoffId, 1 }, "Cutoff",
+            juce::NormalisableRange<float> (20.0f, 20000.0f, 1.0f, 0.25f), 20000.0f));
+
         return layout;
     }
 
 private:
-    std::atomic<float>* waveShape = nullptr;
-    std::atomic<float>* attack    = nullptr;
-    std::atomic<float>* decay     = nullptr;
-    std::atomic<float>* sustain   = nullptr;
-    std::atomic<float>* release   = nullptr;
+    std::atomic<float>* waveShape  = nullptr;
+    std::atomic<float>* attack     = nullptr;
+    std::atomic<float>* decay      = nullptr;
+    std::atomic<float>* sustain    = nullptr;
+    std::atomic<float>* release    = nullptr;
+    std::atomic<float>* filterType = nullptr;
+    std::atomic<float>* cutoff     = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE (Parameters)
     JUCE_DECLARE_NON_MOVEABLE (Parameters)

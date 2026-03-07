@@ -27,11 +27,19 @@ private:
     juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
     juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
 
+    juce::ComboBox filterTypeComboBox;
+    juce::Label    filterTypeLabel;
+
+    juce::Slider cutoffSlider;
+    juce::Label  cutoffLabel;
+
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     std::unique_ptr<ComboBoxAttachment> waveShapeAttachment;
+    std::unique_ptr<ComboBoxAttachment> filterTypeAttachment;
     std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
                                       sustainAttachment, releaseAttachment;
+    std::unique_ptr<SliderAttachment> cutoffAttachment;
 
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text);
 

@@ -7,7 +7,7 @@
   version:          0.1.0
   name:             Juzi Synthesiser
   description:      A simple sine synth with keyboard UI
-  dependencies:     juce_audio_utils
+  dependencies:     juce_audio_utils, juce_dsp
 
  END_JUCE_MODULE_DECLARATION
 
@@ -16,6 +16,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_dsp/juce_dsp.h>
 
 #include "include/Parameters.h"
 #include "include/SynthSound.h"
