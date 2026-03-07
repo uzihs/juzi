@@ -9,6 +9,8 @@ Synth project built with the JUCE framework, managed with CMake.
 - Prefer `juce_add_plugin()` over `juce_add_gui_app()` for audio plugin targets.
 - Keep `CMakeLists.txt` clean and modular; split into subdirectories if the project grows.
 
+- Used  JUCE_DECLARE_NON_COPYABLE, JUCE_DECLARE_NON_MOVEABLE and/or JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR, as appropriate, to prevent unintended copying/moving of classes that manage resources or have non-trivial lifetimes.
+
 - **Creating new projects** 
 Use this template for new projects: https://github.com/JanWilczek/audio-plugin-template
 

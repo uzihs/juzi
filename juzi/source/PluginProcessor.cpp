@@ -9,7 +9,9 @@ namespace juzi
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties()
                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout())
+    keyboardState(),
+    apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout()),
+    parameters (apvts)
 {
     for (int i = 0; i < numVoices; ++i)
         synthesiser.addVoice (new SynthVoice());

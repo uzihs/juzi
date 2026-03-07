@@ -36,7 +36,7 @@ public:
 
     juce::MidiKeyboardState keyboardState;
     juce::AudioProcessorValueTreeState apvts;
-    Parameters parameters { apvts };
+    Parameters parameters;
 
 private:
     juce::Synthesiser synthesiser;

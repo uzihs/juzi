@@ -58,6 +58,9 @@ private:
     std::atomic<float>* decay   = nullptr;
     std::atomic<float>* sustain = nullptr;
     std::atomic<float>* release = nullptr;
+
+    JUCE_DECLARE_NON_COPYABLE (Parameters)
+    JUCE_DECLARE_NON_MOVEABLE (Parameters)
 };
 
 } // namespace juzi
