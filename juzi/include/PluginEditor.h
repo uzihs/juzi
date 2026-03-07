@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <array>
 
 namespace juzi
 {
@@ -21,22 +22,27 @@ private:
     juce::Label versionLabel;
     juce::MidiKeyboardComponent keyboardComponent;
 
-    juce::ComboBox waveShapeComboBox;
-    juce::Label    waveShapeLabel;
+    // Wave shape column
+    static constexpr int waveShapeRadioGroupId = 1001;
+    std::array<juce::ToggleButton, 4> waveShapeButtons;
+    juce::Label waveShapeLabel;
+    std::unique_ptr<juce::ParameterAttachment> waveShapeParamAttachment;
 
-    juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
-    juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
-
-    juce::ComboBox filterTypeComboBox;
-    juce::Label    filterTypeLabel;
+    // Filter column
+    static constexpr int filterTypeRadioGroupId = 1002;
+    std::array<juce::ToggleButton, 4> filterTypeButtons;
+    juce::Label filterTypeLabel;
+    std::unique_ptr<juce::ParameterAttachment> filterTypeParamAttachment;
 
     juce::Slider cutoffSlider;
     juce::Label  cutoffLabel;
 
+    // ADSR column
+    juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
+    juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
+    juce::Label  adsrLabel;
+
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-    using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-    std::unique_ptr<ComboBoxAttachment> waveShapeAttachment;
-    std::unique_ptr<ComboBoxAttachment> filterTypeAttachment;
     std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
                                       sustainAttachment, releaseAttachment;
     std::unique_ptr<SliderAttachment> cutoffAttachment;
