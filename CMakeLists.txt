@@ -55,7 +55,7 @@ juce_add_plugin(Juzi
   PLUGIN_CODE           Juzi
   FORMATS               AU Standalone VST3
   PRODUCT_NAME          "Juzi"
-  COPY_PLUGIN_AFTER_BUILD FALSE
+  COPY_PLUGIN_AFTER_BUILD TRUE
 )
 
 target_compile_definitions(Juzi PRIVATE
