@@ -53,6 +53,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     sustainAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::sustainId, sustainSlider);
     releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId, releaseSlider);
 
+    keyboardComponent.setAvailableRange (36, 96);
     addAndMakeVisible (keyboardComponent);
     setSize (600, 480);
 }
