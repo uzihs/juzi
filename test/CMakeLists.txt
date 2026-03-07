@@ -20,3 +20,21 @@ if(CMAKE_GENERATOR STREQUAL Xcode)
 else()
   gtest_discover_tests(JuziTest)
 endif()
+
+# # Run all tests as part of the regular build process.
+# set(_ctest_config_args)
+# if(CMAKE_CONFIGURATION_TYPES)
+#   list(APPEND _ctest_config_args -C $<CONFIG>)
+# endif()
+
+# add_custom_target(RunAllTests ALL
+#   COMMAND ${CMAKE_CTEST_COMMAND}
+#           --verbose
+#           --output-on-failure
+#           ${_ctest_config_args}
+#   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+#   COMMENT "Running all tests with CTest"
+#   VERBATIM
+# )
+
+# add_dependencies(RunAllTests JuziTest)

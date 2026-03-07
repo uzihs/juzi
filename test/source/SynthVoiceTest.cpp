@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 #include <juzi/juzi.h>
+#include <iostream>
 
 TEST(SynthVoiceTest, ProducesSoundWhenNoteIsPlayed)
 {
+    std::cout << "Running SynthVoiceTest.ProducesSoundWhenNoteIsPlayed" << std::endl;
+
     juce::Synthesiser synth;
     synth.addVoice (new juzi::SynthVoice());
     synth.addSound (new juzi::SynthSound());
