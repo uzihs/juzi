@@ -11,10 +11,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
       keyboardComponent (p.keyboardState,
                          juce::MidiKeyboardComponent::horizontalKeyboard)
 {
+    setLookAndFeel (&lookAndFeel);
+
     versionLabel.setText (juce::String ("juzi ") + versionString
                               + " (" + juce::String (buildNumber) + ")",
                           juce::dontSendNotification);
-    versionLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     versionLabel.setFont (juce::FontOptions (14.0f));
     versionLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (versionLabel);
@@ -24,8 +25,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     {
         waveShapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
         waveShapeButtons[i].setRadioGroupId (waveShapeRadioGroupId);
-        waveShapeButtons[i].setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-        waveShapeButtons[i].setColour (juce::ToggleButton::tickColourId, juce::Colours::white);
         waveShapeButtons[i].onClick = [this, i] {
             waveShapeButtons[i].setToggleState (true, juce::dontSendNotification);
             waveShapeParamAttachment->setValueAsCompleteGesture (static_cast<float> (i));
@@ -34,7 +33,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     }
 
     waveShapeLabel.setText ("WAVE SHAPE", juce::dontSendNotification);
-    waveShapeLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     waveShapeLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     waveShapeLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (waveShapeLabel);
@@ -55,8 +53,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     {
         filterTypeButtons[i].setButtonText (filterTypeNames[static_cast<int> (i)]);
         filterTypeButtons[i].setRadioGroupId (filterTypeRadioGroupId);
-        filterTypeButtons[i].setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-        filterTypeButtons[i].setColour (juce::ToggleButton::tickColourId, juce::Colours::white);
         filterTypeButtons[i].onClick = [this, i] {
             filterTypeButtons[i].setToggleState (true, juce::dontSendNotification);
             filterTypeParamAttachment->setValueAsCompleteGesture (static_cast<float> (i));
@@ -65,7 +61,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     }
 
     filterTypeLabel.setText ("FILTER", juce::dontSendNotification);
-    filterTypeLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     filterTypeLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     filterTypeLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (filterTypeLabel);
@@ -88,7 +83,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addAndMakeVisible (cutoffSlider);
 
     cutoffLabel.setText ("Cutoff Frequency", juce::dontSendNotification);
-    cutoffLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     cutoffLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (cutoffLabel);
 
@@ -96,7 +90,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // ADSR sliders
     adsrLabel.setText ("ADSR ENVELOPE", juce::dontSendNotification);
-    adsrLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     adsrLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     adsrLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (adsrLabel);
@@ -116,28 +109,37 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setSize (750, 420);
 }
 
+PluginEditor::~PluginEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
 void PluginEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colours::black);
+    g.fillAll (JuziLookAndFeel::bgDark);
 
     // Draw border around the synth panel area
-    auto area = getLocalBounds();
-    area.removeFromTop (20); // version label
-    auto panelArea = area.removeFromBottom (area.getHeight()).removeFromTop (area.getHeight() - 80);
-    // The panel is the area between version and keyboard
     auto bounds = getLocalBounds().reduced (4);
     bounds.removeFromTop (18);
     bounds.removeFromBottom (82);
-    g.setColour (juce::Colours::grey);
-    g.drawRoundedRectangle (bounds.toFloat(), 4.0f, 1.0f);
+    g.setColour (JuziLookAndFeel::divider);
+    g.drawRoundedRectangle (bounds.toFloat(), 6.0f, 1.5f);
 
     // Draw vertical separator lines between the 3 columns
     auto inner = bounds.reduced (2);
     auto colWidth = inner.getWidth() / 4;
     auto col1X = inner.getX() + colWidth;
     auto col2X = col1X + colWidth;
+    g.setColour (JuziLookAndFeel::divider);
     g.drawVerticalLine (col1X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
     g.drawVerticalLine (col2X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+
+    // Section header underlines
+    auto headerY = static_cast<float> (inner.getY() + 28);
+    g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (inner.getX() + 4), static_cast<float> (col1X - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col1X + 4), static_cast<float> (col2X - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
 }
 
 void PluginEditor::resized()
@@ -175,14 +177,28 @@ void PluginEditor::resized()
     // --- Column 3: ADSR Envelope (takes remaining 2/4 width) ---
     auto adsrCol = panel.reduced (4);
     adsrLabel.setBounds (adsrCol.removeFromTop (28));
-    adsrCol.removeFromTop (20); // space for slider labels attached above
+
+    adsrCol.removeFromBottom (60);  // trim bottom so value text boxes sit tighter
+    adsrCol.removeFromTop (80);     // push labels down closer to knobs
+    auto labelRow = adsrCol.removeFromTop (18);
     auto knobArea = adsrCol;
     auto knobWidth = knobArea.getWidth() / 4;
 
-    attackSlider.setBounds  (knobArea.removeFromLeft (knobWidth).reduced (4, 0));
-    decaySlider.setBounds   (knobArea.removeFromLeft (knobWidth).reduced (4, 0));
-    sustainSlider.setBounds (knobArea.removeFromLeft (knobWidth).reduced (4, 0));
-    releaseSlider.setBounds (knobArea.removeFromLeft (knobWidth).reduced (4, 0));
+    auto attackArea  = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
+    auto decayArea   = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
+    auto sustainArea = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
+    auto releaseArea = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
+
+    auto labelWidth = labelRow.getWidth() / 4;
+    attackLabel.setBounds  (labelRow.removeFromLeft (labelWidth));
+    decayLabel.setBounds   (labelRow.removeFromLeft (labelWidth));
+    sustainLabel.setBounds (labelRow.removeFromLeft (labelWidth));
+    releaseLabel.setBounds (labelRow.removeFromLeft (labelWidth));
+
+    attackSlider.setBounds  (attackArea);
+    decaySlider.setBounds   (decayArea);
+    sustainSlider.setBounds (sustainArea);
+    releaseSlider.setBounds (releaseArea);
 }
 
 void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text)
@@ -192,9 +208,7 @@ void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const 
     addAndMakeVisible (slider);
 
     label.setText (text, juce::dontSendNotification);
-    label.setColour (juce::Label::textColourId, juce::Colours::white);
     label.setJustificationType (juce::Justification::centred);
-    label.attachToComponent (&slider, false);
     addAndMakeVisible (label);
 }
 

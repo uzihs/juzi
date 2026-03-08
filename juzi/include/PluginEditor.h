@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "JuziLookAndFeel.h"
 #include <array>
 
 namespace juzi
@@ -12,12 +13,14 @@ class PluginEditor final : public juce::AudioProcessorEditor
 {
 public:
     explicit PluginEditor (PluginProcessor& processor);
+    ~PluginEditor() override;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
 
 private:
     PluginProcessor& processorRef;
+    JuziLookAndFeel lookAndFeel;
 
     juce::Label versionLabel;
     juce::MidiKeyboardComponent keyboardComponent;

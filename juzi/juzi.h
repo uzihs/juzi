@@ -21,5 +21,6 @@
 #include "include/Parameters.h"
 #include "include/SynthSound.h"
 #include "include/SynthVoice.h"
+#include "include/JuziLookAndFeel.h"
 #include "include/PluginProcessor.h"
 #include "include/PluginEditor.h"
