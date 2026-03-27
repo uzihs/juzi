@@ -25,6 +25,9 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
         adsr.noteOn();
     }
 
+    for (auto& lfo : lfos)
+        lfo.phase = 0.0;
+
     filter.reset();
 }
 
@@ -65,6 +68,18 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
             auto env = adsrs[e].getNextSample();
             vcaGain   += env * modAmounts[e][static_cast<size_t> (ModDest::Vca)];
             filterMod += env * modAmounts[e][static_cast<size_t> (ModDest::Filter)];
+        }
+
+        for (size_t l = 0; l < numLfos; ++l)
+        {
+            auto& lfo = lfos[l];
+            auto lfoVal = computeWaveform (lfo.phase, lfo.shape);
+            // Map [-1, 1] to [0, 1] unipolar, scaled by depth
+            auto lfoUnipolar = (lfoVal * 0.5f + 0.5f) * lfo.depth;
+            vcaGain   += lfoUnipolar * lfoModAmounts[l][static_cast<size_t> (ModDest::Vca)];
+            filterMod += lfoUnipolar * lfoModAmounts[l][static_cast<size_t> (ModDest::Filter)];
+
+            lfo.phase += static_cast<double> (lfo.rate) * juce::MathConstants<double>::twoPi / getSampleRate();
         }
 
         vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);
@@ -138,20 +153,38 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     filterPrepared = true;
 }
 
-float SynthVoice::computeSample (double angle) const
+void SynthVoice::setLfoRate (size_t index, float rateHz)
 {
-    switch (waveShape)
+    lfos[index].rate = rateHz;
+}
+
+void SynthVoice::setLfoDepth (size_t index, float depth)
+{
+    lfos[index].depth = depth;
+}
+
+void SynthVoice::setLfoShape (size_t index, WaveShape shape)
+{
+    lfos[index].shape = shape;
+}
+
+void SynthVoice::setLfoModAmounts (const std::array<std::array<float, numModDests>, numLfos>& amounts)
+{
+    lfoModAmounts = amounts;
+}
+
+float SynthVoice::computeWaveform (double angle, WaveShape shape)
+{
+    switch (shape)
     {
         case WaveShape::Sine:
             return static_cast<float> (std::sin (angle));
 
         case WaveShape::Saw:
         {
-            // Normalise angle to [0, 2pi)
             auto phase = std::fmod (angle, juce::MathConstants<double>::twoPi);
             if (phase < 0.0)
                 phase += juce::MathConstants<double>::twoPi;
-            // Map [0, 2pi) to [1, -1]
             return static_cast<float> (1.0 - phase / juce::MathConstants<double>::pi);
         }
 
@@ -163,7 +196,6 @@ float SynthVoice::computeSample (double angle) const
             auto phase = std::fmod (angle, juce::MathConstants<double>::twoPi);
             if (phase < 0.0)
                 phase += juce::MathConstants<double>::twoPi;
-            // Map [0, 2pi) to triangle wave: up from 0 to pi, down from pi to 2pi
             auto normalised = phase / juce::MathConstants<double>::twoPi;
             return static_cast<float> (4.0 * std::abs (normalised - 0.5) - 1.0);
         }
@@ -171,6 +203,11 @@ float SynthVoice::computeSample (double angle) const
         default:
             return static_cast<float> (std::sin (angle));
     }
+}
+
+float SynthVoice::computeSample (double angle) const
+{
+    return computeWaveform (angle, waveShape);
 }
 
 } // namespace juzi

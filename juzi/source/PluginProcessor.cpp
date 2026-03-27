@@ -48,6 +48,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (size_t d = 0; d < numModDests; ++d)
             modAmounts[e][d] = parameters.getModAmount (e, d);
 
+    std::array<std::array<float, numModDests>, numLfos> lfoModAmounts;
+
+    for (size_t l = 0; l < numLfos; ++l)
+        for (size_t d = 0; d < numModDests; ++d)
+            lfoModAmounts[l][d] = parameters.getLfoModAmount (l, d);
+
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
         if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
@@ -56,6 +62,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 voice->setAdsrParameters (e, parameters.getAdsrParameters (e));
 
             voice->setModAmounts (modAmounts);
+
+            for (size_t l = 0; l < numLfos; ++l)
+            {
+                voice->setLfoRate (l, parameters.getLfoRate (l));
+                voice->setLfoDepth (l, parameters.getLfoDepth (l));
+                voice->setLfoShape (l, static_cast<WaveShape> (parameters.getLfoShape (l)));
+            }
+            voice->setLfoModAmounts (lfoModAmounts);
+
             voice->setWaveShape (currentWaveShape);
             voice->setFilterType (currentFilterType);
             voice->setCutoffFrequency (currentCutoff);

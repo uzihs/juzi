@@ -38,6 +38,8 @@ enum class ModDest
 };
 
 static constexpr size_t numModDests = 2;
+static constexpr size_t numLfos = 1;
+static constexpr size_t numModSources = numAdsrs + numLfos;
 
 inline const juce::StringArray modDestNames { "VCA", "Filter" };
 
@@ -65,6 +67,11 @@ public:
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
 
+    void setLfoRate (size_t index, float rateHz);
+    void setLfoDepth (size_t index, float depth);
+    void setLfoShape (size_t index, WaveShape shape);
+    void setLfoModAmounts (const std::array<std::array<float, numModDests>, numLfos>& amounts);
+
 private:
     std::array<juce::ADSR, numAdsrs> adsrs;
     std::array<juce::ADSR::Parameters, numAdsrs> adsrParams {{
@@ -88,6 +95,17 @@ private:
     bool filterActive = false;
     float baseCutoffHz = 20000.0f;
 
+    struct LfoState
+    {
+        double phase = 0.0;
+        float rate = 1.0f;
+        float depth = 0.0f;
+        WaveShape shape = WaveShape::Sine;
+    };
+    std::array<LfoState, numLfos> lfos;
+    std::array<std::array<float, numModDests>, numLfos> lfoModAmounts {{{ 0.0f, 0.0f }}};
+
+    static float computeWaveform (double angle, WaveShape shape);
     float computeSample (double angle) const;
 };
 

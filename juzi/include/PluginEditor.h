@@ -54,12 +54,27 @@ private:
     };
     std::array<AdsrControls, numAdsrs> adsrControls;
 
-    // Mod matrix strip
+    // LFO controls
+    struct LfoControls
+    {
+        juce::Label titleLabel;
+        juce::Slider rateSlider, depthSlider;
+        juce::Label rateLabel, depthLabel;
+        std::unique_ptr<SliderAttachment> rateAttachment, depthAttachment;
+
+        std::array<juce::ToggleButton, 4> shapeButtons;
+        juce::Label shapeLabel;
+        std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
+    };
+    static constexpr int lfoShapeRadioGroupId = 1100;
+    std::array<LfoControls, numLfos> lfoControls;
+
+    // Mod matrix strip (sources = ADSRs + LFOs)
     juce::Label modMatrixLabel;
-    std::array<juce::Label, numModDests>  modDestHeaders;
-    std::array<juce::Label, numAdsrs>     modSourceRowLabels;
-    std::array<std::array<juce::Slider, numModDests>, numAdsrs>                       modSliders;
-    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numAdsrs>  modAttachments;
+    std::array<juce::Label, numModDests>       modDestHeaders;
+    std::array<juce::Label, numModSources>     modSourceRowLabels;
+    std::array<std::array<juce::Slider, numModDests>, numModSources>                       modSliders;
+    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources>  modAttachments;
 
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text);
 

@@ -108,6 +108,50 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         ctrl.releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId (static_cast<int> (e)), ctrl.releaseSlider);
     }
 
+    // LFO sliders
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        auto& ctrl = lfoControls[l];
+        ctrl.titleLabel.setText ("LFO " + juce::String (l + 1), juce::dontSendNotification);
+        ctrl.titleLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+        ctrl.titleLabel.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (ctrl.titleLabel);
+
+        setupSlider (ctrl.rateSlider,  ctrl.rateLabel,  "Rate");
+        ctrl.rateSlider.setTextValueSuffix (" Hz");
+        setupSlider (ctrl.depthSlider, ctrl.depthLabel, "Depth");
+
+        ctrl.rateAttachment  = std::make_unique<SliderAttachment> (p.apvts, Parameters::lfoRateId (static_cast<int> (l)),  ctrl.rateSlider);
+        ctrl.depthAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::lfoDepthId (static_cast<int> (l)), ctrl.depthSlider);
+
+        ctrl.shapeLabel.setText ("Shape", juce::dontSendNotification);
+        ctrl.shapeLabel.setFont (juce::FontOptions (12.0f));
+        ctrl.shapeLabel.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (ctrl.shapeLabel);
+
+        for (size_t i = 0; i < ctrl.shapeButtons.size(); ++i)
+        {
+            ctrl.shapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
+            ctrl.shapeButtons[i].setRadioGroupId (lfoShapeRadioGroupId + static_cast<int> (l));
+            ctrl.shapeButtons[i].onClick = [this, l, i] {
+                lfoControls[l].shapeButtons[i].setToggleState (true, juce::dontSendNotification);
+                lfoControls[l].shapeParamAttachment->setValueAsCompleteGesture (static_cast<float> (i));
+            };
+            addAndMakeVisible (ctrl.shapeButtons[i]);
+        }
+
+        ctrl.shapeParamAttachment = std::make_unique<juce::ParameterAttachment> (
+            *p.apvts.getParameter (Parameters::lfoShapeId (static_cast<int> (l))),
+            [this, l] (float newValue) {
+                auto index = static_cast<int> (std::round (newValue));
+                for (size_t i = 0; i < lfoControls[l].shapeButtons.size(); ++i)
+                    lfoControls[l].shapeButtons[i].setToggleState (static_cast<int> (i) == index,
+                                                                   juce::dontSendNotification);
+            },
+            nullptr);
+        ctrl.shapeParamAttachment->sendInitialUpdate();
+    }
+
     // Mod matrix strip
     modMatrixLabel.setText ("MOD MATRIX", juce::dontSendNotification);
     modMatrixLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
@@ -122,9 +166,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (modDestHeaders[d]);
     }
 
-    for (size_t e = 0; e < numAdsrs; ++e)
+    for (size_t e = 0; e < numModSources; ++e)
     {
-        modSourceRowLabels[e].setText ("ADSR " + juce::String (e + 1), juce::dontSendNotification);
+        modSourceRowLabels[e].setText (Parameters::modSourceName (static_cast<int> (e)), juce::dontSendNotification);
         modSourceRowLabels[e].setFont (juce::FontOptions (12.0f));
         modSourceRowLabels[e].setJustificationType (juce::Justification::centredRight);
         addAndMakeVisible (modSourceRowLabels[e]);
@@ -136,13 +180,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             addAndMakeVisible (modSliders[e][d]);
 
             modAttachments[e][d] = std::make_unique<SliderAttachment> (
-                p.apvts, Parameters::modId (static_cast<int> (e), static_cast<int> (d)), modSliders[e][d]);
+                p.apvts, Parameters::modSourceId (static_cast<int> (e), static_cast<int> (d)), modSliders[e][d]);
         }
     }
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
-    setSize (850, 480);
+    setSize (850, 580);
 }
 
 PluginEditor::~PluginEditor()
@@ -188,6 +232,13 @@ void PluginEditor::paint (juce::Graphics& g)
         auto divY = adsrArea.getY() + adsrTopPad + static_cast<int> (d) * adsrSectionH
                     + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
         g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
+    }
+
+    // Divider between last ADSR and LFO section
+    {
+        auto lfoSepY = adsrArea.getY() + adsrTopPad + static_cast<int> (numAdsrs) * adsrSectionH
+                       + (static_cast<int> (numAdsrs) - 1) * adsrGap + adsrGap / 2;
+        g.drawHorizontalLine (lfoSepY, static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
     }
 
     // Section header underlines
@@ -278,6 +329,29 @@ void PluginEditor::resized()
         ctrl.releaseSlider.setBounds (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
     }
 
+    // --- LFO section (below ADSRs in the same column) ---
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        adsrCol.removeFromTop (12);
+
+        auto& ctrl = lfoControls[l];
+        ctrl.titleLabel.setBounds (adsrCol.removeFromTop (titleH));
+
+        auto lfoLabelRow = adsrCol.removeFromTop (labelH);
+        auto lfoLabelWidth = lfoLabelRow.getWidth() / 2;
+        ctrl.rateLabel.setBounds (lfoLabelRow.removeFromLeft (lfoLabelWidth));
+        ctrl.depthLabel.setBounds (lfoLabelRow.removeFromLeft (lfoLabelWidth));
+
+        auto lfoKnobRow = adsrCol.removeFromTop (knobColWidth + 14);
+        auto lfoKnobWidth = lfoKnobRow.getWidth() / 2;
+        ctrl.rateSlider.setBounds (lfoKnobRow.removeFromLeft (lfoKnobWidth).reduced (2, 0));
+        ctrl.depthSlider.setBounds (lfoKnobRow.removeFromLeft (lfoKnobWidth).reduced (2, 0));
+
+        ctrl.shapeLabel.setBounds (adsrCol.removeFromTop (14));
+        for (auto& button : ctrl.shapeButtons)
+            button.setBounds (adsrCol.removeFromTop (20));
+    }
+
     // --- Mod matrix (right panel) ---
     auto modInner = modPanel.reduced (6);
     modMatrixLabel.setBounds (modInner.removeFromTop (28));
@@ -296,7 +370,7 @@ void PluginEditor::resized()
 
     modInner.removeFromTop (4);
 
-    for (size_t e = 0; e < numAdsrs; ++e)
+    for (size_t e = 0; e < numModSources; ++e)
     {
         auto row = modInner.removeFromTop (knobSize);
         modSourceRowLabels[e].setBounds (row.removeFromLeft (rowLabelWidth).withHeight (knobSize));
