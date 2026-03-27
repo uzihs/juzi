@@ -40,15 +40,26 @@ private:
     juce::Slider cutoffSlider;
     juce::Label  cutoffLabel;
 
-    // ADSR column
-    juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
-    juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
-    juce::Label  adsrLabel;
-
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-    std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
-                                      sustainAttachment, releaseAttachment;
     std::unique_ptr<SliderAttachment> cutoffAttachment;
+
+    // ADSR columns
+    struct AdsrControls
+    {
+        juce::Label titleLabel;
+        juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
+        juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
+        std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
+                                          sustainAttachment, releaseAttachment;
+    };
+    std::array<AdsrControls, numAdsrs> adsrControls;
+
+    // Mod matrix strip
+    juce::Label modMatrixLabel;
+    std::array<juce::Label, numModDests>  modDestHeaders;
+    std::array<juce::Label, numAdsrs>     modSourceRowLabels;
+    std::array<std::array<juce::Slider, numModDests>, numAdsrs>                       modSliders;
+    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numAdsrs>  modAttachments;
 
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text);
 

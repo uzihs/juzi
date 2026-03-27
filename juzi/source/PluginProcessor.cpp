@@ -38,16 +38,24 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
-    auto adsrParams = parameters.getAdsrParameters();
-    auto currentWaveShape = static_cast<WaveShape> (parameters.getWaveShape());
+    auto currentWaveShape  = static_cast<WaveShape> (parameters.getWaveShape());
     auto currentFilterType = static_cast<FilterType> (parameters.getFilterType());
-    auto currentCutoff = parameters.getCutoff();
+    auto currentCutoff     = parameters.getCutoff();
+
+    std::array<std::array<float, numModDests>, numAdsrs> modAmounts;
+
+    for (size_t e = 0; e < numAdsrs; ++e)
+        for (size_t d = 0; d < numModDests; ++d)
+            modAmounts[e][d] = parameters.getModAmount (e, d);
 
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
         if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
         {
-            voice->setAdsrParameters (adsrParams);
+            for (size_t e = 0; e < numAdsrs; ++e)
+                voice->setAdsrParameters (e, parameters.getAdsrParameters (e));
+
+            voice->setModAmounts (modAmounts);
             voice->setWaveShape (currentWaveShape);
             voice->setFilterType (currentFilterType);
             voice->setCutoffFrequency (currentCutoff);

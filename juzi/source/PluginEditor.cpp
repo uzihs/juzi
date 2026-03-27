@@ -89,24 +89,60 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     cutoffAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::cutoffId, cutoffSlider);
 
     // ADSR sliders
-    adsrLabel.setText ("ADSR ENVELOPE", juce::dontSendNotification);
-    adsrLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    adsrLabel.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (adsrLabel);
+    for (size_t e = 0; e < numAdsrs; ++e)
+    {
+        auto& ctrl = adsrControls[e];
+        ctrl.titleLabel.setText ("ADSR " + juce::String (e + 1), juce::dontSendNotification);
+        ctrl.titleLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+        ctrl.titleLabel.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (ctrl.titleLabel);
 
-    setupSlider (attackSlider,  attackLabel,  "Attack");
-    setupSlider (decaySlider,   decayLabel,   "Decay");
-    setupSlider (sustainSlider, sustainLabel, "Sustain");
-    setupSlider (releaseSlider, releaseLabel, "Release");
+        setupSlider (ctrl.attackSlider,  ctrl.attackLabel,  "Attack");
+        setupSlider (ctrl.decaySlider,   ctrl.decayLabel,   "Decay");
+        setupSlider (ctrl.sustainSlider, ctrl.sustainLabel, "Sustain");
+        setupSlider (ctrl.releaseSlider, ctrl.releaseLabel, "Release");
 
-    attackAttachment  = std::make_unique<SliderAttachment> (p.apvts, Parameters::attackId,  attackSlider);
-    decayAttachment   = std::make_unique<SliderAttachment> (p.apvts, Parameters::decayId,   decaySlider);
-    sustainAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::sustainId, sustainSlider);
-    releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId, releaseSlider);
+        ctrl.attackAttachment  = std::make_unique<SliderAttachment> (p.apvts, Parameters::attackId (static_cast<int> (e)),  ctrl.attackSlider);
+        ctrl.decayAttachment   = std::make_unique<SliderAttachment> (p.apvts, Parameters::decayId (static_cast<int> (e)),   ctrl.decaySlider);
+        ctrl.sustainAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::sustainId (static_cast<int> (e)), ctrl.sustainSlider);
+        ctrl.releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId (static_cast<int> (e)), ctrl.releaseSlider);
+    }
+
+    // Mod matrix strip
+    modMatrixLabel.setText ("MOD MATRIX", juce::dontSendNotification);
+    modMatrixLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+    modMatrixLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (modMatrixLabel);
+
+    for (size_t d = 0; d < numModDests; ++d)
+    {
+        modDestHeaders[d].setText (modDestNames[static_cast<int> (d)], juce::dontSendNotification);
+        modDestHeaders[d].setFont (juce::FontOptions (12.0f, juce::Font::bold));
+        modDestHeaders[d].setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (modDestHeaders[d]);
+    }
+
+    for (size_t e = 0; e < numAdsrs; ++e)
+    {
+        modSourceRowLabels[e].setText ("ADSR " + juce::String (e + 1), juce::dontSendNotification);
+        modSourceRowLabels[e].setFont (juce::FontOptions (12.0f));
+        modSourceRowLabels[e].setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (modSourceRowLabels[e]);
+
+        for (size_t d = 0; d < numModDests; ++d)
+        {
+            modSliders[e][d].setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            modSliders[e][d].setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 14);
+            addAndMakeVisible (modSliders[e][d]);
+
+            modAttachments[e][d] = std::make_unique<SliderAttachment> (
+                p.apvts, Parameters::modId (static_cast<int> (e), static_cast<int> (d)), modSliders[e][d]);
+        }
+    }
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
-    setSize (750, 420);
+    setSize (850, 480);
 }
 
 PluginEditor::~PluginEditor()
@@ -118,21 +154,37 @@ void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (JuziLookAndFeel::bgDark);
 
-    // Draw border around the synth panel area
     auto bounds = getLocalBounds().reduced (4);
     bounds.removeFromTop (18);
-    bounds.removeFromBottom (82);
-    g.setColour (JuziLookAndFeel::divider);
-    g.drawRoundedRectangle (bounds.toFloat(), 6.0f, 1.5f);
+    bounds.removeFromBottom (82); // keyboard
 
-    // Draw vertical separator lines between the 3 columns
-    auto inner = bounds.reduced (2);
-    auto colWidth = inner.getWidth() / 4;
-    auto col1X = inner.getX() + colWidth;
-    auto col2X = col1X + colWidth;
+    // Split: left panel and right mod matrix
+    auto leftPanel = bounds.removeFromLeft (bounds.getWidth() * 3 / 5);
+    auto modPanel  = bounds;
+
+    // Left panel border
+    g.setColour (JuziLookAndFeel::divider);
+    g.drawRoundedRectangle (leftPanel.toFloat(), 6.0f, 1.5f);
+
+    // Vertical dividers inside left panel
+    auto inner = leftPanel.reduced (2);
+    auto leftColWidth = inner.getWidth() / 4; // WaveShape, Filter each 1/4; ADSRs take 2/4
+    auto col1X = inner.getX() + leftColWidth;
+    auto col2X = col1X + leftColWidth;
+
     g.setColour (JuziLookAndFeel::divider);
     g.drawVerticalLine (col1X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
     g.drawVerticalLine (col2X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+
+    // Horizontal dividers between ADSRs
+    auto adsrArea = inner.withLeft (col2X);
+    auto adsrSliceH = adsrArea.getHeight() / static_cast<int> (numAdsrs);
+
+    for (size_t d = 1; d < numAdsrs; ++d)
+    {
+        auto divY = adsrArea.getY() + static_cast<int> (d) * adsrSliceH;
+        g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
+    }
 
     // Section header underlines
     auto headerY = static_cast<float> (inner.getY() + 28);
@@ -140,6 +192,18 @@ void PluginEditor::paint (juce::Graphics& g)
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (inner.getX() + 4), static_cast<float> (col1X - 4));
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col1X + 4), static_cast<float> (col2X - 4));
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
+
+    // Mod matrix border
+    g.setColour (JuziLookAndFeel::divider);
+    g.drawRoundedRectangle (modPanel.toFloat().withLeft (modPanel.toFloat().getX() + 4), 6.0f, 1.5f);
+
+    // Mod matrix header underline
+    auto modInner = modPanel.reduced (6);
+    auto modHeaderY = static_cast<float> (modInner.getY() + 28);
+    g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
+    g.drawHorizontalLine (static_cast<int> (modHeaderY),
+                          static_cast<float> (modInner.getX() + 4),
+                          static_cast<float> (modInner.getRight() - 4));
 }
 
 void PluginEditor::resized()
@@ -148,23 +212,26 @@ void PluginEditor::resized()
     versionLabel.setBounds (area.removeFromTop (20));
 
     // Keyboard at bottom
-    auto keyboardArea = area.removeFromBottom (80);
-    keyboardComponent.setBounds (keyboardArea);
+    keyboardComponent.setBounds (area.removeFromBottom (80));
 
-    // The remaining area is the synth panel, divided into 3 columns:
-    // Wave Shape (1/4) | Filter (1/4) | ADSR Envelope (2/4)
-    auto panel = area.reduced (6, 2);
-    auto colWidth = panel.getWidth() / 4;
+    // Split remaining area: left 60% for synth params, right 40% for mod matrix
+    auto panelArea = area.reduced (4, 2);
+    auto leftPanel = panelArea.removeFromLeft (panelArea.getWidth() * 3 / 5);
+    auto modPanel  = panelArea.withLeft (panelArea.getX() + 4);
+
+    // Left panel columns: WaveShape (1/4), Filter (1/4), ADSRs stacked (2/4)
+    auto leftInner = leftPanel.reduced (4);
+    auto leftColWidth = leftInner.getWidth() / 4;
 
     // --- Column 1: Wave Shape ---
-    auto waveCol = panel.removeFromLeft (colWidth).reduced (4);
+    auto waveCol = leftInner.removeFromLeft (leftColWidth).reduced (4);
     waveShapeLabel.setBounds (waveCol.removeFromTop (28));
     waveCol.removeFromTop (4);
     for (auto& button : waveShapeButtons)
         button.setBounds (waveCol.removeFromTop (24));
 
     // --- Column 2: Filter ---
-    auto filterCol = panel.removeFromLeft (colWidth).reduced (4);
+    auto filterCol = leftInner.removeFromLeft (leftColWidth).reduced (4);
     filterTypeLabel.setBounds (filterCol.removeFromTop (28));
     filterCol.removeFromTop (4);
     for (auto& button : filterTypeButtons)
@@ -174,31 +241,57 @@ void PluginEditor::resized()
     cutoffLabel.setBounds (filterCol.removeFromTop (20));
     cutoffSlider.setBounds (filterCol.reduced (4));
 
-    // --- Column 3: ADSR Envelope (takes remaining 2/4 width) ---
-    auto adsrCol = panel.reduced (4);
-    adsrLabel.setBounds (adsrCol.removeFromTop (28));
+    // --- Column 3: ADSRs stacked (remaining 2/4) ---
+    auto adsrCol = leftInner.reduced (4);
+    auto adsrSliceHeight = adsrCol.getHeight() / static_cast<int> (numAdsrs);
 
-    adsrCol.removeFromBottom (60);  // trim bottom so value text boxes sit tighter
-    adsrCol.removeFromTop (80);     // push labels down closer to knobs
-    auto labelRow = adsrCol.removeFromTop (18);
-    auto knobArea = adsrCol;
-    auto knobWidth = knobArea.getWidth() / 4;
+    for (size_t e = 0; e < numAdsrs; ++e)
+    {
+        auto& ctrl = adsrControls[e];
+        auto adsrArea = adsrCol.removeFromTop (adsrSliceHeight).reduced (0, 2);
+        ctrl.titleLabel.setBounds (adsrArea.removeFromTop (22));
+        auto labelRow = adsrArea.removeFromTop (16);
+        auto knobArea = adsrArea;
+        auto knobWidth = knobArea.getWidth() / 4;
+        auto labelWidth = labelRow.getWidth() / 4;
 
-    auto attackArea  = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
-    auto decayArea   = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
-    auto sustainArea = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
-    auto releaseArea = knobArea.removeFromLeft (knobWidth).reduced (4, 0);
+        ctrl.attackLabel.setBounds  (labelRow.removeFromLeft (labelWidth));
+        ctrl.decayLabel.setBounds   (labelRow.removeFromLeft (labelWidth));
+        ctrl.sustainLabel.setBounds (labelRow.removeFromLeft (labelWidth));
+        ctrl.releaseLabel.setBounds (labelRow.removeFromLeft (labelWidth));
 
-    auto labelWidth = labelRow.getWidth() / 4;
-    attackLabel.setBounds  (labelRow.removeFromLeft (labelWidth));
-    decayLabel.setBounds   (labelRow.removeFromLeft (labelWidth));
-    sustainLabel.setBounds (labelRow.removeFromLeft (labelWidth));
-    releaseLabel.setBounds (labelRow.removeFromLeft (labelWidth));
+        ctrl.attackSlider.setBounds  (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
+        ctrl.decaySlider.setBounds   (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
+        ctrl.sustainSlider.setBounds (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
+        ctrl.releaseSlider.setBounds (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
+    }
 
-    attackSlider.setBounds  (attackArea);
-    decaySlider.setBounds   (decayArea);
-    sustainSlider.setBounds (sustainArea);
-    releaseSlider.setBounds (releaseArea);
+    // --- Mod matrix (right panel) ---
+    auto modInner = modPanel.reduced (6);
+    modMatrixLabel.setBounds (modInner.removeFromTop (28));
+
+    modInner.removeFromTop (8);
+
+    // Grid: row labels on the left, destination headers + knobs to the right
+    auto rowLabelWidth = 60;
+    auto knobSize      = 70;
+
+    // Header row
+    auto headerRow = modInner.removeFromTop (20);
+    headerRow.removeFromLeft (rowLabelWidth);
+    for (size_t d = 0; d < numModDests; ++d)
+        modDestHeaders[d].setBounds (headerRow.removeFromLeft (knobSize));
+
+    modInner.removeFromTop (4);
+
+    for (size_t e = 0; e < numAdsrs; ++e)
+    {
+        auto row = modInner.removeFromTop (knobSize);
+        modSourceRowLabels[e].setBounds (row.removeFromLeft (rowLabelWidth).withHeight (knobSize));
+        for (size_t d = 0; d < numModDests; ++d)
+            modSliders[e][d].setBounds (row.removeFromLeft (knobSize));
+        modInner.removeFromTop (4);
+    }
 }
 
 void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text)

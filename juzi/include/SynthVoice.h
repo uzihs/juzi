@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 
 namespace juzi
 {
@@ -28,6 +29,18 @@ enum class FilterType
 
 inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass", "Band Pass" };
 
+static constexpr size_t numAdsrs = 2;
+
+enum class ModDest
+{
+    Vca = 0,
+    Filter
+};
+
+static constexpr size_t numModDests = 2;
+
+inline const juce::StringArray modDestNames { "VCA", "Filter" };
+
 class SynthVoice final : public juce::SynthesiserVoice
 {
 public:
@@ -45,15 +58,25 @@ public:
     void renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                           int startSample, int numSamples) override;
 
-    void setAdsrParameters (const juce::ADSR::Parameters& params);
+    void setAdsrParameters (size_t index, const juce::ADSR::Parameters& params);
+    void setModAmounts (const std::array<std::array<float, numModDests>, numAdsrs>& amounts);
     void setWaveShape (WaveShape shape);
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
 
 private:
-    juce::ADSR adsr;
-    juce::ADSR::Parameters adsrParams { 0.1f, 0.1f, 0.8f, 0.3f };
+    std::array<juce::ADSR, numAdsrs> adsrs;
+    std::array<juce::ADSR::Parameters, numAdsrs> adsrParams {{
+        { 0.1f, 0.1f, 0.8f, 0.3f },
+        { 0.1f, 0.1f, 0.8f, 0.3f }
+    }};
+
+    std::array<std::array<float, numModDests>, numAdsrs> modAmounts {{
+        {{ 1.0f, 0.0f }},
+        {{ 0.0f, 0.0f }}
+    }};
+
     WaveShape waveShape = WaveShape::Sine;
 
     double currentAngle = 0.0;
@@ -63,6 +86,7 @@ private:
     juce::dsp::StateVariableTPTFilter<float> filter;
     bool filterPrepared = false;
     bool filterActive = false;
+    float baseCutoffHz = 20000.0f;
 
     float computeSample (double angle) const;
 };

@@ -19,8 +19,11 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
     auto frequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
     angleDelta = frequencyHz * juce::MathConstants<double>::twoPi / getSampleRate();
 
-    adsr.setSampleRate (getSampleRate());
-    adsr.noteOn();
+    for (auto& adsr : adsrs)
+    {
+        adsr.setSampleRate (getSampleRate());
+        adsr.noteOn();
+    }
 
     filter.reset();
 }
@@ -29,11 +32,13 @@ void SynthVoice::stopNote (float /*velocity*/, bool allowTailOff)
 {
     if (allowTailOff)
     {
-        adsr.noteOff();
+        for (auto& adsr : adsrs)
+            adsr.noteOff();
     }
     else
     {
-        adsr.reset();
+        for (auto& adsr : adsrs)
+            adsr.reset();
         clearCurrentNote();
     }
 }
@@ -47,15 +52,32 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     if (! isVoiceActive())
         return;
 
-    adsr.setParameters (adsrParams);
+    for (size_t e = 0; e < numAdsrs; ++e)
+        adsrs[e].setParameters (adsrParams[e]);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        auto envelope = adsr.getNextSample();
-        auto currentSample = computeSample (currentAngle) * level * envelope;
+        float vcaGain = 0.0f;
+        float filterMod = 0.0f;
+
+        for (size_t e = 0; e < numAdsrs; ++e)
+        {
+            auto env = adsrs[e].getNextSample();
+            vcaGain   += env * modAmounts[e][static_cast<size_t> (ModDest::Vca)];
+            filterMod += env * modAmounts[e][static_cast<size_t> (ModDest::Filter)];
+        }
+
+        vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);
+
+        auto currentSample = computeSample (currentAngle) * level * vcaGain;
 
         if (filterPrepared && filterActive)
+        {
+            filterMod = juce::jlimit (0.0f, 1.0f, filterMod);
+            auto modulatedCutoff = baseCutoffHz + filterMod * (20000.0f - baseCutoffHz);
+            filter.setCutoffFrequency (juce::jlimit (20.0f, 20000.0f, modulatedCutoff));
             currentSample = filter.processSample (0, currentSample);
+        }
 
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
@@ -63,13 +85,22 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         currentAngle += angleDelta;
     }
 
-    if (! adsr.isActive())
+    bool anyActive = false;
+    for (const auto& adsr : adsrs)
+        anyActive = anyActive || adsr.isActive();
+
+    if (! anyActive)
         clearCurrentNote();
 }
 
-void SynthVoice::setAdsrParameters (const juce::ADSR::Parameters& params)
+void SynthVoice::setAdsrParameters (size_t index, const juce::ADSR::Parameters& params)
 {
-    adsrParams = params;
+    adsrParams[index] = params;
+}
+
+void SynthVoice::setModAmounts (const std::array<std::array<float, numModDests>, numAdsrs>& amounts)
+{
+    modAmounts = amounts;
 }
 
 void SynthVoice::setWaveShape (WaveShape shape)
@@ -93,6 +124,7 @@ void SynthVoice::setFilterType (FilterType type)
 
 void SynthVoice::setCutoffFrequency (float frequencyHz)
 {
+    baseCutoffHz = frequencyHz;
     filter.setCutoffFrequency (frequencyHz);
 }
 
