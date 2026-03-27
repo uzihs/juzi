@@ -177,12 +177,16 @@ void PluginEditor::paint (juce::Graphics& g)
     g.drawVerticalLine (col2X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
 
     // Horizontal dividers between ADSRs
-    auto adsrArea = inner.withLeft (col2X);
-    auto adsrSliceH = adsrArea.getHeight() / static_cast<int> (numAdsrs);
+    auto adsrArea = inner.withLeft (col2X).reduced (4);
+    auto knobColW = adsrArea.getWidth() / 4;
+    auto adsrSectionH = 18 + 14 + knobColW + 14;  // titleH + labelH + sliderH
+    auto adsrTopPad = 8;
+    auto adsrGap = 12;
 
     for (size_t d = 1; d < numAdsrs; ++d)
     {
-        auto divY = adsrArea.getY() + static_cast<int> (d) * adsrSliceH;
+        auto divY = adsrArea.getY() + adsrTopPad + static_cast<int> (d) * adsrSectionH
+                    + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
         g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
     }
 
@@ -243,16 +247,24 @@ void PluginEditor::resized()
 
     // --- Column 3: ADSRs stacked (remaining 2/4) ---
     auto adsrCol = leftInner.reduced (4);
-    auto adsrSliceHeight = adsrCol.getHeight() / static_cast<int> (numAdsrs);
+    adsrCol.removeFromTop (8);  // push ADSRs down a bit
+    auto knobColWidth = adsrCol.getWidth() / 4;
+    auto titleH  = 18;
+    auto labelH  = 14;
+    auto sliderH = knobColWidth + 14;  // rotary + text box below
+    auto adsrSectionH = titleH + labelH + sliderH;
 
     for (size_t e = 0; e < numAdsrs; ++e)
     {
+        if (e > 0)
+            adsrCol.removeFromTop (12);
+
         auto& ctrl = adsrControls[e];
-        auto adsrArea = adsrCol.removeFromTop (adsrSliceHeight).reduced (0, 2);
-        ctrl.titleLabel.setBounds (adsrArea.removeFromTop (22));
-        auto labelRow = adsrArea.removeFromTop (16);
-        auto knobArea = adsrArea;
-        auto knobWidth = knobArea.getWidth() / 4;
+        auto adsrArea = adsrCol.removeFromTop (adsrSectionH);
+
+        ctrl.titleLabel.setBounds (adsrArea.removeFromTop (titleH));
+        auto labelRow = adsrArea.removeFromTop (labelH);
+        auto knobArea = adsrArea;  // remaining is exactly sliderH
         auto labelWidth = labelRow.getWidth() / 4;
 
         ctrl.attackLabel.setBounds  (labelRow.removeFromLeft (labelWidth));
@@ -260,10 +272,10 @@ void PluginEditor::resized()
         ctrl.sustainLabel.setBounds (labelRow.removeFromLeft (labelWidth));
         ctrl.releaseLabel.setBounds (labelRow.removeFromLeft (labelWidth));
 
-        ctrl.attackSlider.setBounds  (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
-        ctrl.decaySlider.setBounds   (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
-        ctrl.sustainSlider.setBounds (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
-        ctrl.releaseSlider.setBounds (knobArea.removeFromLeft (knobWidth).reduced (2, 0));
+        ctrl.attackSlider.setBounds  (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.decaySlider.setBounds   (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.sustainSlider.setBounds (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.releaseSlider.setBounds (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
     }
 
     // --- Mod matrix (right panel) ---
@@ -297,7 +309,7 @@ void PluginEditor::resized()
 void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
+    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 14);
     addAndMakeVisible (slider);
 
     label.setText (text, juce::dontSendNotification);
