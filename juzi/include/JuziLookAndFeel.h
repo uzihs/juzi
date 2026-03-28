@@ -18,6 +18,9 @@ public:
     static inline const juce::Colour textColour    { 0xffe0e0e0 };
     static inline const juce::Colour textDim       { 0xff9e9e9e };
     static inline const juce::Colour divider       { 0xff3a3a5c };
+    static inline const juce::Colour keyWhite      { 0xfff5f5f5 };
+    static inline const juce::Colour keyBlack      { 0xff2a2a2a };
+    static inline const juce::Colour keySeparator  { 0xff888888 };
 
     JuziLookAndFeel()
     {
@@ -38,9 +41,9 @@ public:
         setColour (juce::ToggleButton::tickDisabledColourId, textDim);
 
         // Keyboard colours
-        setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour (0xfff5f5f5));
-        setColour (juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour (0xff2a2a2a));
-        setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, juce::Colour (0xff888888));
+        setColour (juce::MidiKeyboardComponent::whiteNoteColourId, keyWhite);
+        setColour (juce::MidiKeyboardComponent::blackNoteColourId, keyBlack);
+        setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, keySeparator);
         setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, highlight.withAlpha (0.3f));
         setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, accent.withAlpha (0.6f));
     }
