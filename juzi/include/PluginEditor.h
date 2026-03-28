@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "JuziLookAndFeel.h"
+#include "SynthVoice.h"
 #include <array>
 
 namespace juzi
