@@ -58,7 +58,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
         return;
 
     for (auto e = 0; e < numAdsrs; ++e)
-        adsrs[static_cast<size_t>(e)].setParameters (adsrParams[static_cast<size_t>(static_cast<size_t>(e))]);
+        adsrs[static_cast<size_t>(e)].setParameters (adsrParams[static_cast<size_t>(e)]);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
