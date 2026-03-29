@@ -1,5 +1,7 @@
 #include "../include/SynthVoice.h"
 #include "../include/SynthSound.h"
+#include "../include/juzi_consts.h"
+#include <cstddef>
 
 namespace juzi
 {
@@ -55,31 +57,38 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     if (! isVoiceActive())
         return;
 
-    for (size_t e = 0; e < numAdsrs; ++e)
-        adsrs[e].setParameters (adsrParams[e]);
+    for (auto e = 0; e < numAdsrs; ++e)
+        adsrs[static_cast<size_t>(e)].setParameters (adsrParams[static_cast<size_t>(static_cast<size_t>(e))]);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
         float vcaGain = 0.0f;
         float filterMod = 0.0f;
 
-        for (size_t e = 0; e < numAdsrs; ++e)
+        for (auto e = 0; e < numAdsrs; ++e)
         {
-            auto env = adsrs[e].getNextSample();
-            vcaGain   += env * modAmounts[e][static_cast<size_t> (ModDest::Vca)];
-            filterMod += env * modAmounts[e][static_cast<size_t> (ModDest::Filter)];
+            auto env = adsrs[static_cast<size_t>(e)].getNextSample();
+            vcaGain   += env * modAmounts[static_cast<size_t>(e)][static_cast<size_t>(ModDest::Vca)];
+            filterMod += env * modAmounts[static_cast<size_t>(e)][static_cast<size_t>(ModDest::Filter)];
         }
 
         for (size_t l = 0; l < numLfos; ++l)
         {
             auto& lfo = lfos[l];
             auto lfoVal = computeWaveform (lfo.phase, lfo.shape);
-            // Map [-1, 1] to [0, 1] unipolar, scaled by depth
             auto lfoUnipolar = (lfoVal * 0.5f + 0.5f) * lfo.depth;
-            vcaGain   += lfoUnipolar * lfoModAmounts[l][static_cast<size_t> (ModDest::Vca)];
-            filterMod += lfoUnipolar * lfoModAmounts[l][static_cast<size_t> (ModDest::Filter)];
+
+            // VCA: multiplicative modulation (tremolo)
+            auto lfoVcaMod = modAmounts[numAdsrs + l][static_cast<size_t> (ModDest::Vca)];
+            if (lfoVcaMod > 0.0f)
+                vcaGain *= (1.0f - lfoVcaMod) + lfoVcaMod * lfoUnipolar;
+
+            // Filter: additive modulation
+            filterMod += lfoUnipolar * modAmounts[numAdsrs + l][static_cast<size_t> (ModDest::Filter)];
 
             lfo.phase += static_cast<double> (lfo.rate) * juce::MathConstants<double>::twoPi / getSampleRate();
+            if (lfo.phase >= juce::MathConstants<double>::twoPi)
+                lfo.phase -= juce::MathConstants<double>::twoPi;
         }
 
         vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);
@@ -113,7 +122,7 @@ void SynthVoice::setAdsrParameters (size_t index, const juce::ADSR::Parameters& 
     adsrParams[index] = params;
 }
 
-void SynthVoice::setModAmounts (const std::array<std::array<float, numModDests>, numAdsrs>& amounts)
+void SynthVoice::setModAmounts (const std::array<std::array<float, numModDests>, numModSources>& amounts)
 {
     modAmounts = amounts;
 }
@@ -166,11 +175,6 @@ void SynthVoice::setLfoDepth (size_t index, float depth)
 void SynthVoice::setLfoShape (size_t index, WaveShape shape)
 {
     lfos[index].shape = shape;
-}
-
-void SynthVoice::setLfoModAmounts (const std::array<std::array<float, numModDests>, numLfos>& amounts)
-{
-    lfoModAmounts = amounts;
 }
 
 float SynthVoice::computeWaveform (double angle, WaveShape shape)

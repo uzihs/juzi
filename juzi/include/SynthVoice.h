@@ -3,45 +3,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <array>
+#include "juzi_consts.h"
 
 namespace juzi
 {
 
-class SynthSound;
 
-enum class WaveShape
-{
-    Sine = 0,
-    Saw,
-    Square,
-    Triangle
-};
 
-inline const juce::StringArray waveShapeNames { "Sine", "Saw", "Square", "Triangle" };
-
-enum class FilterType
-{
-    Off = 0,
-    LowPass,
-    HighPass,
-    BandPass
-};
-
-inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass", "Band Pass" };
-
-static constexpr size_t numAdsrs = 2;
-
-enum class ModDest
-{
-    Vca = 0,
-    Filter
-};
-
-static constexpr size_t numModDests = 2;
-static constexpr size_t numLfos = 1;
-static constexpr size_t numModSources = numAdsrs + numLfos;
-
-inline const juce::StringArray modDestNames { "VCA", "Filter" };
 
 class SynthVoice final : public juce::SynthesiserVoice
 {
@@ -61,7 +29,7 @@ public:
                           int startSample, int numSamples) override;
 
     void setAdsrParameters (size_t index, const juce::ADSR::Parameters& params);
-    void setModAmounts (const std::array<std::array<float, numModDests>, numAdsrs>& amounts);
+    void setModAmounts (const std::array<std::array<float, numModDests>, numModSources>& amounts);
     void setWaveShape (WaveShape shape);
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
@@ -70,7 +38,6 @@ public:
     void setLfoRate (size_t index, float rateHz);
     void setLfoDepth (size_t index, float depth);
     void setLfoShape (size_t index, WaveShape shape);
-    void setLfoModAmounts (const std::array<std::array<float, numModDests>, numLfos>& amounts);
 
 private:
     std::array<juce::ADSR, numAdsrs> adsrs;
@@ -79,8 +46,9 @@ private:
         { 0.1f, 0.1f, 0.8f, 0.3f }
     }};
 
-    std::array<std::array<float, numModDests>, numAdsrs> modAmounts {{
-        {{ 1.0f, 0.0f }},
+    std::array<std::array<float, numModDests>, numModSources> modAmounts {{
+        {{ 0.0f, 0.0f }},
+        {{ 0.0f, 0.0f }},
         {{ 0.0f, 0.0f }}
     }};
 
@@ -103,7 +71,6 @@ private:
         WaveShape shape = WaveShape::Sine;
     };
     std::array<LfoState, numLfos> lfos;
-    std::array<std::array<float, numModDests>, numLfos> lfoModAmounts {{{ 0.0f, 0.0f }}};
 
     static float computeWaveform (double angle, WaveShape shape);
     float computeSample (double angle) const;

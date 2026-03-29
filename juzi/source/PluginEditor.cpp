@@ -97,15 +97,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         ctrl.titleLabel.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (ctrl.titleLabel);
 
-        setupSlider (ctrl.attackSlider,  ctrl.attackLabel,  "Attack");
-        setupSlider (ctrl.decaySlider,   ctrl.decayLabel,   "Decay");
-        setupSlider (ctrl.sustainSlider, ctrl.sustainLabel, "Sustain");
-        setupSlider (ctrl.releaseSlider, ctrl.releaseLabel, "Release");
-
-        ctrl.attackAttachment  = std::make_unique<SliderAttachment> (p.apvts, Parameters::attackId (static_cast<int> (e)),  ctrl.attackSlider);
-        ctrl.decayAttachment   = std::make_unique<SliderAttachment> (p.apvts, Parameters::decayId (static_cast<int> (e)),   ctrl.decaySlider);
-        ctrl.sustainAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::sustainId (static_cast<int> (e)), ctrl.sustainSlider);
-        ctrl.releaseAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::releaseId (static_cast<int> (e)), ctrl.releaseSlider);
+        setupSlider (ctrl.attackSlider,  ctrl.attackLabel,  "Attack",
+                    p.apvts, Parameters::attackId (static_cast<int> (e)),  ctrl.attackAttachment);
+        setupSlider (ctrl.decaySlider,   ctrl.decayLabel,   "Decay",
+                    p.apvts, Parameters::decayId (static_cast<int> (e)),   ctrl.decayAttachment);
+        setupSlider (ctrl.sustainSlider, ctrl.sustainLabel, "Sustain",
+                    p.apvts, Parameters::sustainId (static_cast<int> (e)), ctrl.sustainAttachment);
+        setupSlider (ctrl.releaseSlider, ctrl.releaseLabel, "Release",
+                    p.apvts, Parameters::releaseId (static_cast<int> (e)), ctrl.releaseAttachment);
     }
 
     // LFO sliders
@@ -117,12 +116,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         ctrl.titleLabel.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (ctrl.titleLabel);
 
-        setupSlider (ctrl.rateSlider,  ctrl.rateLabel,  "Rate");
+        setupSlider (ctrl.rateSlider,  ctrl.rateLabel,  "Rate",
+                    p.apvts, Parameters::lfoRateId (static_cast<int> (l)),  ctrl.rateAttachment);
         ctrl.rateSlider.setTextValueSuffix (" Hz");
-        setupSlider (ctrl.depthSlider, ctrl.depthLabel, "Depth");
-
-        ctrl.rateAttachment  = std::make_unique<SliderAttachment> (p.apvts, Parameters::lfoRateId (static_cast<int> (l)),  ctrl.rateSlider);
-        ctrl.depthAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::lfoDepthId (static_cast<int> (l)), ctrl.depthSlider);
+        setupSlider (ctrl.depthSlider, ctrl.depthLabel, "Depth",
+                    p.apvts, Parameters::lfoDepthId (static_cast<int> (l)), ctrl.depthAttachment);
 
         ctrl.shapeLabel.setText ("Shape", juce::dontSendNotification);
         ctrl.shapeLabel.setFont (juce::FontOptions (12.0f));
@@ -168,7 +166,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     for (size_t e = 0; e < numModSources; ++e)
     {
-        modSourceRowLabels[e].setText (Parameters::modSourceName (static_cast<int> (e)), juce::dontSendNotification);
+        modSourceRowLabels[e].setText (modSourceNames[static_cast<int> (e)], juce::dontSendNotification);
         modSourceRowLabels[e].setFont (juce::FontOptions (12.0f));
         modSourceRowLabels[e].setJustificationType (juce::Justification::centredRight);
         addAndMakeVisible (modSourceRowLabels[e]);
@@ -180,7 +178,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             addAndMakeVisible (modSliders[e][d]);
 
             modAttachments[e][d] = std::make_unique<SliderAttachment> (
-                p.apvts, Parameters::modSourceId (static_cast<int> (e), static_cast<int> (d)), modSliders[e][d]);
+                p.apvts, Parameters::modId (static_cast<int> (e), static_cast<int> (d)), modSliders[e][d]);
         }
     }
 
@@ -380,7 +378,9 @@ void PluginEditor::resized()
     }
 }
 
-void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text)
+void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
+                                juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
+                                std::unique_ptr<SliderAttachment>& attachment)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 14);
@@ -389,6 +389,8 @@ void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const 
     label.setText (text, juce::dontSendNotification);
     label.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (label);
+
+    attachment = std::make_unique<SliderAttachment> (apvts, paramId, slider);
 }
 
 } // namespace juzi

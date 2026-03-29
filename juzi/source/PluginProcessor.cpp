@@ -38,38 +38,31 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
-    auto currentWaveShape  = static_cast<WaveShape> (parameters.getWaveShape());
-    auto currentFilterType = static_cast<FilterType> (parameters.getFilterType());
-    auto currentCutoff     = parameters.getCutoff();
+    auto currentWaveShape  = static_cast<WaveShape> (parameters.waveShape.getIndex());
+    auto currentFilterType = static_cast<FilterType> (parameters.filterType.getIndex());
+    auto currentCutoff     = parameters.cutoff.get();
 
-    std::array<std::array<float, numModDests>, numAdsrs> modAmounts;
+    std::array<std::array<float, numModDests>, numModSources> modAmounts;
 
-    for (size_t e = 0; e < numAdsrs; ++e)
+    for (size_t s = 0; s < numModSources; ++s)
         for (size_t d = 0; d < numModDests; ++d)
-            modAmounts[e][d] = parameters.getModAmount (e, d);
-
-    std::array<std::array<float, numModDests>, numLfos> lfoModAmounts;
-
-    for (size_t l = 0; l < numLfos; ++l)
-        for (size_t d = 0; d < numModDests; ++d)
-            lfoModAmounts[l][d] = parameters.getLfoModAmount (l, d);
+            modAmounts[s][d] = parameters.mod[s][d]->get();
 
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
         if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
         {
             for (size_t e = 0; e < numAdsrs; ++e)
-                voice->setAdsrParameters (e, parameters.getAdsrParameters (e));
+                voice->setAdsrParameters (e, parameters.adsrs[e].get());
 
             voice->setModAmounts (modAmounts);
 
             for (size_t l = 0; l < numLfos; ++l)
             {
-                voice->setLfoRate (l, parameters.getLfoRate (l));
-                voice->setLfoDepth (l, parameters.getLfoDepth (l));
-                voice->setLfoShape (l, static_cast<WaveShape> (parameters.getLfoShape (l)));
+                voice->setLfoRate (l, parameters.lfos[l].rate.get());
+                voice->setLfoDepth (l, parameters.lfos[l].depth.get());
+                voice->setLfoShape (l, static_cast<WaveShape> (parameters.lfos[l].shape.getIndex()));
             }
-            voice->setLfoModAmounts (lfoModAmounts);
 
             voice->setWaveShape (currentWaveShape);
             voice->setFilterType (currentFilterType);

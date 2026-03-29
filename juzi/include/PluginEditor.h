@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "juzi_consts.h"
 #include "JuziLookAndFeel.h"
 #include "SynthVoice.h"
 #include <array>
@@ -77,7 +78,9 @@ private:
     std::array<std::array<juce::Slider, numModDests>, numModSources>                       modSliders;
     std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources>  modAttachments;
 
-    void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text);
+    void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
+                      juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
+                      std::unique_ptr<SliderAttachment>& attachment);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };
