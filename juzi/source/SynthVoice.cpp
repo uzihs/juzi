@@ -62,33 +62,56 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
+        // Phase 1: compute modulation signal for each source
+        std::array<float, numModSources> modSignals {};
+
+        for (int s = 0; s < numModSources; ++s)
+        {
+            const auto& src = modSources[static_cast<size_t> (s)];
+
+            switch (src.type)
+            {
+                case ModSourceType::Adsr:
+                    modSignals[static_cast<size_t> (s)] = adsrs[static_cast<size_t> (src.localIndex)].getNextSample();
+                    break;
+
+                case ModSourceType::Lfo:
+                {
+                    auto& lfo = lfos[static_cast<size_t> (src.localIndex)];
+                    modSignals[static_cast<size_t> (s)] = (computeWaveform (lfo.phase, lfo.shape) * 0.5f + 0.5f) * lfo.depth;
+                    lfo.phase += static_cast<double> (lfo.rate) * juce::MathConstants<double>::twoPi / getSampleRate();
+                    if (lfo.phase >= juce::MathConstants<double>::twoPi)
+                        lfo.phase -= juce::MathConstants<double>::twoPi;
+                    break;
+                }
+            }
+        }
+
+        // Phase 2: apply mod matrix — additive pass (envelope-type sources)
         float vcaGain = 0.0f;
         float filterMod = 0.0f;
 
-        for (auto e = 0; e < numAdsrs; ++e)
+        for (int s = 0; s < numModSources; ++s)
         {
-            auto env = adsrs[static_cast<size_t>(e)].getNextSample();
-            vcaGain   += env * modAmounts[static_cast<size_t>(e)][static_cast<size_t>(ModDest::Vca)];
-            filterMod += env * modAmounts[static_cast<size_t>(e)][static_cast<size_t>(ModDest::Filter)];
+            auto signal = modSignals[static_cast<size_t> (s)];
+            const auto& src = modSources[static_cast<size_t> (s)];
+
+            if (src.type != ModSourceType::Lfo)
+                vcaGain += signal * modAmounts[static_cast<size_t> (s)][static_cast<size_t> (ModDest::Vca)];
+
+            filterMod += signal * modAmounts[static_cast<size_t> (s)][static_cast<size_t> (ModDest::Filter)];
         }
 
-        for (size_t l = 0; l < numLfos; ++l)
+        // Phase 3: multiplicative pass (oscillating sources → VCA = tremolo)
+        for (int s = 0; s < numModSources; ++s)
         {
-            auto& lfo = lfos[l];
-            auto lfoVal = computeWaveform (lfo.phase, lfo.shape);
-            auto lfoUnipolar = (lfoVal * 0.5f + 0.5f) * lfo.depth;
-
-            // VCA: multiplicative modulation (tremolo)
-            auto lfoVcaMod = modAmounts[numAdsrs + l][static_cast<size_t> (ModDest::Vca)];
-            if (lfoVcaMod > 0.0f)
-                vcaGain *= (1.0f - lfoVcaMod) + lfoVcaMod * lfoUnipolar;
-
-            // Filter: additive modulation
-            filterMod += lfoUnipolar * modAmounts[numAdsrs + l][static_cast<size_t> (ModDest::Filter)];
-
-            lfo.phase += static_cast<double> (lfo.rate) * juce::MathConstants<double>::twoPi / getSampleRate();
-            if (lfo.phase >= juce::MathConstants<double>::twoPi)
-                lfo.phase -= juce::MathConstants<double>::twoPi;
+            const auto& src = modSources[static_cast<size_t> (s)];
+            if (src.type == ModSourceType::Lfo)
+            {
+                auto amt = modAmounts[static_cast<size_t> (s)][static_cast<size_t> (ModDest::Vca)];
+                if (amt > 0.0f)
+                    vcaGain *= (1.0f - amt) + amt * modSignals[static_cast<size_t> (s)];
+            }
         }
 
         vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);

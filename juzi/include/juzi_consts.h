@@ -25,8 +25,23 @@ inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass",
 
 static constexpr int numAdsrs = 2;
 static constexpr int numLfos = 1;
-static constexpr int numModSources = numAdsrs + numLfos;
 inline const juce::StringArray modSourceNames { "Adsr1", "Adsr2", "Lfo1" };
+
+enum class ModSourceType { Adsr, Lfo };
+
+struct ModSourceInfo
+{
+    ModSourceType type;
+    int localIndex;   // index within its type (which ADSR or which LFO)
+};
+
+inline constexpr std::array modSources {
+    ModSourceInfo { ModSourceType::Adsr, 0 },
+    ModSourceInfo { ModSourceType::Adsr, 1 },
+    ModSourceInfo { ModSourceType::Lfo,  0 }
+};
+
+static constexpr int numModSources = static_cast<int> (modSources.size());
 
 enum class ModDest
 {
