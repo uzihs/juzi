@@ -32,7 +32,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (waveShapeButtons[i]);
     }
 
-    waveShapeLabel.setText ("WAVE SHAPE", juce::dontSendNotification);
+    waveShapeLabel.setText ("WAVE", juce::dontSendNotification);
     waveShapeLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     waveShapeLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (waveShapeLabel);
@@ -82,7 +82,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     cutoffSlider.setTextValueSuffix (" Hz");
     addAndMakeVisible (cutoffSlider);
 
-    cutoffLabel.setText ("Cutoff Frequency", juce::dontSendNotification);
+    cutoffLabel.setText ("Cutoff", juce::dontSendNotification);
     cutoffLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (cutoffLabel);
 
@@ -153,7 +153,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // Mod matrix strip
     modMatrixLabel.setText ("MOD MATRIX", juce::dontSendNotification);
     modMatrixLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    modMatrixLabel.setJustificationType (juce::Justification::centredLeft);
+    modMatrixLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (modMatrixLabel);
 
     for (size_t d = 0; d < numModDests; ++d)
@@ -184,7 +184,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
-    setSize (850, 580);
+    setSize (900, 420);
 }
 
 PluginEditor::~PluginEditor()
@@ -201,8 +201,8 @@ void PluginEditor::paint (juce::Graphics& g)
     bounds.removeFromBottom (82); // keyboard
 
     // Split: left panel and right mod matrix
-    auto leftPanel = bounds.removeFromLeft (bounds.getWidth() * 3 / 5);
-    auto modPanel  = bounds;
+    auto modPanel  = bounds.removeFromRight (170);
+    auto leftPanel = bounds;
 
     // Left panel border
     g.setColour (JuziLookAndFeel::divider);
@@ -210,16 +210,21 @@ void PluginEditor::paint (juce::Graphics& g)
 
     // Vertical dividers inside left panel
     auto inner = leftPanel.reduced (2);
-    auto leftColWidth = inner.getWidth() / 4; // WaveShape, Filter each 1/4; ADSRs take 2/4
-    auto col1X = inner.getX() + leftColWidth;
-    auto col2X = col1X + leftColWidth;
+    auto col1W = 80;
+    auto col2W = 80;
+    auto remainW = inner.getWidth() - col1W - col2W;
+    auto col3W = remainW * 11 / 20;
+    auto col1X = inner.getX() + col1W;
+    auto col2X = col1X + col2W;
+    auto col3X = col2X + col3W;
 
     g.setColour (JuziLookAndFeel::divider);
     g.drawVerticalLine (col1X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
     g.drawVerticalLine (col2X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+    g.drawVerticalLine (col3X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
 
     // Horizontal dividers between ADSRs
-    auto adsrArea = inner.withLeft (col2X).reduced (4);
+    auto adsrArea = inner.withLeft (col2X).withRight (col3X).reduced (4);
     auto knobColW = adsrArea.getWidth() / 4;
     auto adsrSectionH = 18 + 14 + knobColW + 14;  // titleH + labelH + sliderH
     auto adsrTopPad = 8;
@@ -229,14 +234,18 @@ void PluginEditor::paint (juce::Graphics& g)
     {
         auto divY = adsrArea.getY() + adsrTopPad + static_cast<int> (d) * adsrSectionH
                     + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
-        g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
+        g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
     }
 
-    // Divider between last ADSR and LFO section
+    // Horizontal dividers between LFOs
+    auto lfoArea = inner.withLeft (col3X).reduced (4);
+    auto lfoShapeH = static_cast<int> (waveShapeNames.size()) * 20;
+    auto lfoSectionH = 18 + 14 + juce::jmax (knobColW + 14, lfoShapeH);
+    for (size_t d = 1; d < numLfos; ++d)
     {
-        auto lfoSepY = adsrArea.getY() + adsrTopPad + static_cast<int> (numAdsrs) * adsrSectionH
-                       + (static_cast<int> (numAdsrs) - 1) * adsrGap + adsrGap / 2;
-        g.drawHorizontalLine (lfoSepY, static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
+        auto divY = lfoArea.getY() + adsrTopPad + static_cast<int> (d) * lfoSectionH
+                    + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
+        g.drawHorizontalLine (divY, static_cast<float> (col3X + 4), static_cast<float> (inner.getRight() - 4));
     }
 
     // Section header underlines
@@ -244,17 +253,17 @@ void PluginEditor::paint (juce::Graphics& g)
     g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (inner.getX() + 4), static_cast<float> (col1X - 4));
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col1X + 4), static_cast<float> (col2X - 4));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (inner.getRight() - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col3X + 4), static_cast<float> (inner.getRight() - 4));
 
     // Mod matrix border
     g.setColour (JuziLookAndFeel::divider);
     g.drawRoundedRectangle (modPanel.toFloat().withLeft (modPanel.toFloat().getX() + 4), 6.0f, 1.5f);
 
-    // Mod matrix header underline
+    // Mod matrix header underline — align with left panel header line
     auto modInner = modPanel.reduced (6);
-    auto modHeaderY = static_cast<float> (modInner.getY() + 28);
     g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
-    g.drawHorizontalLine (static_cast<int> (modHeaderY),
+    g.drawHorizontalLine (static_cast<int> (headerY),
                           static_cast<float> (modInner.getX() + 4),
                           static_cast<float> (modInner.getRight() - 4));
 }
@@ -264,44 +273,51 @@ void PluginEditor::resized()
     auto area = getLocalBounds();
     versionLabel.setBounds (area.removeFromTop (20));
 
-    // Keyboard at bottom
-    keyboardComponent.setBounds (area.removeFromBottom (80));
+    // Keyboard at bottom, centred
+    auto keyboardArea = area.removeFromBottom (80);
+    keyboardComponent.setBounds (keyboardArea.withSizeKeepingCentre (keyboardArea.getWidth(), keyboardArea.getHeight()));
 
-    // Split remaining area: left 60% for synth params, right 40% for mod matrix
+    // Split remaining area: left for synth params, right fixed-width for mod matrix
     auto panelArea = area.reduced (4, 2);
-    auto leftPanel = panelArea.removeFromLeft (panelArea.getWidth() * 3 / 5);
-    auto modPanel  = panelArea.withLeft (panelArea.getX() + 4);
+    auto modPanel  = panelArea.removeFromRight (170);
+    auto leftPanel = panelArea.withRight (panelArea.getRight () - 4);
 
-    // Left panel columns: WaveShape (1/4), Filter (1/4), ADSRs stacked (2/4)
+    // Left panel columns: WaveShape, Filter fixed; ADSRs gets half of rest, LFOs sized to content
     auto leftInner = leftPanel.reduced (4);
-    auto leftColWidth = leftInner.getWidth() / 4;
+    auto col1W = 80;  // Wave Shape
+    auto col2W = 80;  // Filter
+    auto remainW = leftInner.getWidth() - col1W - col2W;
+    auto col3W = remainW * 11 / 20;  // ADSRs get slightly more
 
     // --- Column 1: Wave Shape ---
-    auto waveCol = leftInner.removeFromLeft (leftColWidth).reduced (4);
+    auto waveCol = leftInner.removeFromLeft (col1W).reduced (4);
     waveShapeLabel.setBounds (waveCol.removeFromTop (28));
     waveCol.removeFromTop (4);
     for (auto& button : waveShapeButtons)
         button.setBounds (waveCol.removeFromTop (24));
 
     // --- Column 2: Filter ---
-    auto filterCol = leftInner.removeFromLeft (leftColWidth).reduced (4);
+    auto filterCol = leftInner.removeFromLeft (col2W).reduced (4);
     filterTypeLabel.setBounds (filterCol.removeFromTop (28));
     filterCol.removeFromTop (4);
     for (auto& button : filterTypeButtons)
         button.setBounds (filterCol.removeFromTop (24));
 
     filterCol.removeFromTop (8);
-    cutoffLabel.setBounds (filterCol.removeFromTop (20));
-    cutoffSlider.setBounds (filterCol.reduced (4));
+    cutoffLabel.setBounds (filterCol.removeFromTop (14));
+    auto cutoffSize = filterCol.getWidth() + 20;
+    cutoffSlider.setBounds (filterCol.removeFromTop (cutoffSize).reduced (-10, 0));
 
-    // --- Column 3: ADSRs stacked (remaining 2/4) ---
-    auto adsrCol = leftInner.reduced (4);
-    adsrCol.removeFromTop (8);  // push ADSRs down a bit
+    // --- Column 3: ADSRs stacked ---
+    auto adsrCol = leftInner.removeFromLeft (col3W).reduced (4);
+    adsrControls[0].titleLabel.setBounds (adsrCol.removeFromTop (28));
+    adsrCol.removeFromTop (4);   // gap after header line
     auto knobColWidth = adsrCol.getWidth() / 4;
     auto titleH  = 18;
     auto labelH  = 14;
     auto sliderH = knobColWidth + 14;  // rotary + text box below
-    auto adsrSectionH = titleH + labelH + sliderH;
+    auto adsrSectionH = labelH + sliderH;
+    auto adsrSectionHWithTitle = titleH + adsrSectionH;
 
     for (size_t e = 0; e < numAdsrs; ++e)
     {
@@ -309,11 +325,13 @@ void PluginEditor::resized()
             adsrCol.removeFromTop (12);
 
         auto& ctrl = adsrControls[e];
-        auto adsrArea = adsrCol.removeFromTop (adsrSectionH);
+        if (e > 0)
+        {
+            ctrl.titleLabel.setBounds (adsrCol.removeFromTop (titleH));
+        }
 
-        ctrl.titleLabel.setBounds (adsrArea.removeFromTop (titleH));
-        auto labelRow = adsrArea.removeFromTop (labelH);
-        auto knobArea = adsrArea;  // remaining is exactly sliderH
+        auto labelRow = adsrCol.removeFromTop (labelH);
+        auto knobArea = adsrCol.removeFromTop (sliderH);
         auto labelWidth = labelRow.getWidth() / 4;
 
         ctrl.attackLabel.setBounds  (labelRow.removeFromLeft (labelWidth));
@@ -327,27 +345,37 @@ void PluginEditor::resized()
         ctrl.releaseSlider.setBounds (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
     }
 
-    // --- LFO section (below ADSRs in the same column) ---
+    // --- Column 4: LFOs stacked ---
+    auto lfoCol = leftInner.reduced (4);
+    lfoControls[0].titleLabel.setBounds (lfoCol.removeFromTop (28));
+    lfoCol.removeFromTop (4);   // gap after header line
+
     for (size_t l = 0; l < numLfos; ++l)
     {
-        adsrCol.removeFromTop (12);
+        if (l > 0)
+            lfoCol.removeFromTop (12);
 
         auto& ctrl = lfoControls[l];
-        ctrl.titleLabel.setBounds (adsrCol.removeFromTop (titleH));
+        if (l > 0)
+        {
+            ctrl.titleLabel.setBounds (lfoCol.removeFromTop (titleH));
+        }
 
-        auto lfoLabelRow = adsrCol.removeFromTop (labelH);
-        auto lfoLabelWidth = lfoLabelRow.getWidth() / 2;
-        ctrl.rateLabel.setBounds (lfoLabelRow.removeFromLeft (lfoLabelWidth));
-        ctrl.depthLabel.setBounds (lfoLabelRow.removeFromLeft (lfoLabelWidth));
+        // Labels: Rate | Depth
+        auto labelRow = lfoCol.removeFromTop (labelH);
+        ctrl.rateLabel.setBounds (labelRow.removeFromLeft (knobColWidth));
+        ctrl.depthLabel.setBounds (labelRow.removeFromLeft (knobColWidth));
+        ctrl.shapeLabel.setBounds (labelRow);
 
-        auto lfoKnobRow = adsrCol.removeFromTop (knobColWidth + 14);
-        auto lfoKnobWidth = lfoKnobRow.getWidth() / 2;
-        ctrl.rateSlider.setBounds (lfoKnobRow.removeFromLeft (lfoKnobWidth).reduced (2, 0));
-        ctrl.depthSlider.setBounds (lfoKnobRow.removeFromLeft (lfoKnobWidth).reduced (2, 0));
-
-        ctrl.shapeLabel.setBounds (adsrCol.removeFromTop (14));
+        // Controls: Rate knob | Depth knob | Shape label + buttons (vertical)
+        auto shapeButtonH = static_cast<int> (waveShapeNames.size()) * 20;
+        auto controlH = juce::jmax (sliderH, shapeButtonH);
+        auto controlRow = lfoCol.removeFromTop (controlH);
+        ctrl.rateSlider.setBounds (controlRow.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.depthSlider.setBounds (controlRow.removeFromLeft (knobColWidth).reduced (2, 0));
+        auto shapeCol = controlRow;
         for (auto& button : ctrl.shapeButtons)
-            button.setBounds (adsrCol.removeFromTop (20));
+            button.setBounds (shapeCol.removeFromTop (20));
     }
 
     // --- Mod matrix (right panel) ---
@@ -357,8 +385,8 @@ void PluginEditor::resized()
     modInner.removeFromTop (8);
 
     // Grid: row labels on the left, destination headers + knobs to the right
-    auto rowLabelWidth = 60;
-    auto knobSize      = 70;
+    auto rowLabelWidth = 40;
+    auto knobSize      = 50;
 
     // Header row
     auto headerRow = modInner.removeFromTop (20);

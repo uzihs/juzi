@@ -59,9 +59,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
             for (size_t l = 0; l < numLfos; ++l)
             {
-                voice->setLfoRate (l, parameters.lfos[l].rate.get());
-                voice->setLfoDepth (l, parameters.lfos[l].depth.get());
-                voice->setLfoShape (l, static_cast<WaveShape> (parameters.lfos[l].shape.getIndex()));
+                auto& lfo = voice->getLfo (l);
+                lfo.setRate (parameters.lfos[l].rate->get());
+                lfo.setDepth (parameters.lfos[l].depth->get());
+                lfo.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex()));
             }
 
             voice->setWaveShape (currentWaveShape);

@@ -4,6 +4,8 @@
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include "juzi_consts.h"
+#include "Oscillator.h"
+#include "Lfo.h"
 
 namespace juzi
 {
@@ -34,10 +36,9 @@ public:
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
+    void setFrequency (double frequencyHz);
 
-    void setLfoRate (size_t index, float rateHz);
-    void setLfoDepth (size_t index, float depth);
-    void setLfoShape (size_t index, WaveShape shape);
+    Lfo& getLfo (size_t index);
 
 private:
     std::array<juce::ADSR, numAdsrs> adsrs;
@@ -49,13 +50,13 @@ private:
     std::array<std::array<float, numModDests>, numModSources> modAmounts {{
         {{ 0.0f, 0.0f }},
         {{ 0.0f, 0.0f }},
+        {{ 0.0f, 0.0f }},
         {{ 0.0f, 0.0f }}
     }};
 
     WaveShape waveShape = WaveShape::Sine;
 
-    double currentAngle = 0.0;
-    double angleDelta = 0.0;
+    Oscillator oscillator;
     float level = 0.0f;
 
     juce::dsp::StateVariableTPTFilter<float> filter;
@@ -63,17 +64,7 @@ private:
     bool filterActive = false;
     float baseCutoffHz = 20000.0f;
 
-    struct LfoState
-    {
-        double phase = 0.0;
-        float rate = 1.0f;
-        float depth = 0.0f;
-        WaveShape shape = WaveShape::Sine;
-    };
-    std::array<LfoState, numLfos> lfos;
-
-    static float computeWaveform (double angle, WaveShape shape);
-    float computeSample (double angle) const;
+    std::array<Lfo, numLfos> lfos;
 };
 
 } // namespace juzi

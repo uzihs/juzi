@@ -16,10 +16,13 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
                             int /*currentPitchWheelPosition*/)
 {
     level = velocity;
-    currentAngle = 0.0;
 
     auto frequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
-    angleDelta = frequencyHz * juce::MathConstants<double>::twoPi / getSampleRate();
+
+    oscillator.reset();
+    oscillator.setSampleRate (getSampleRate());
+    oscillator.setFrequency (frequencyHz);
+    oscillator.setShape (waveShape);
 
     for (auto& adsr : adsrs)
     {
@@ -28,7 +31,10 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
     }
 
     for (auto& lfo : lfos)
-        lfo.phase = 0.0;
+    {
+        lfo.reset();
+        lfo.setSampleRate (getSampleRate());
+    }
 
     filter.reset();
 }
@@ -57,66 +63,41 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
     if (! isVoiceActive())
         return;
 
-    for (auto e = 0; e < numAdsrs; ++e)
-        adsrs[static_cast<size_t>(e)].setParameters (adsrParams[static_cast<size_t>(e)]);
+    for (size_t e = 0; e < static_cast<size_t> (numAdsrs); ++e)
+        adsrs[e].setParameters (adsrParams[e]);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        // Phase 1: compute modulation signal for each source
-        std::array<float, numModSources> modSignals {};
+        float vcaGain   = 0.0f;
+        float vcaMul    = 1.0f;
+        float filterMod = 0.0f;
 
-        for (int s = 0; s < numModSources; ++s)
+        for (size_t s = 0; s < modSources.size(); ++s)
         {
-            const auto& src = modSources[static_cast<size_t> (s)];
+            const auto& src = modSources[s];
+            float signal = 0.0f;
+            auto vcaAmt = modAmounts[s][static_cast<size_t> (ModDest::Vca)];
 
             switch (src.type)
             {
-                case ModSourceType::Adsr:
-                    modSignals[static_cast<size_t> (s)] = adsrs[static_cast<size_t> (src.localIndex)].getNextSample();
+                case ModSourceType::ADSR:
+                    signal = adsrs[static_cast<size_t> (src.localIndex)].getNextSample();
+                    vcaGain += signal * vcaAmt;
                     break;
 
-                case ModSourceType::Lfo:
-                {
-                    auto& lfo = lfos[static_cast<size_t> (src.localIndex)];
-                    modSignals[static_cast<size_t> (s)] = (computeWaveform (lfo.phase, lfo.shape) * 0.5f + 0.5f) * lfo.depth;
-                    lfo.phase += static_cast<double> (lfo.rate) * juce::MathConstants<double>::twoPi / getSampleRate();
-                    if (lfo.phase >= juce::MathConstants<double>::twoPi)
-                        lfo.phase -= juce::MathConstants<double>::twoPi;
+                case ModSourceType::LFO:
+                    signal = lfos[static_cast<size_t> (src.localIndex)].getNextSample();
+                    if (vcaAmt > 0.0f)
+                        vcaMul *= (1.0f - vcaAmt) + vcaAmt * signal;   // wet dry mix for LFO->VCA modulation   
                     break;
-                }
             }
+
+            filterMod += signal * modAmounts[s][static_cast<size_t> (ModDest::Filter)];
         }
 
-        // Phase 2: apply mod matrix — additive pass (envelope-type sources)
-        float vcaGain = 0.0f;
-        float filterMod = 0.0f;
+        vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain * vcaMul);
 
-        for (int s = 0; s < numModSources; ++s)
-        {
-            auto signal = modSignals[static_cast<size_t> (s)];
-            const auto& src = modSources[static_cast<size_t> (s)];
-
-            if (src.type != ModSourceType::Lfo)
-                vcaGain += signal * modAmounts[static_cast<size_t> (s)][static_cast<size_t> (ModDest::Vca)];
-
-            filterMod += signal * modAmounts[static_cast<size_t> (s)][static_cast<size_t> (ModDest::Filter)];
-        }
-
-        // Phase 3: multiplicative pass (oscillating sources → VCA = tremolo)
-        for (int s = 0; s < numModSources; ++s)
-        {
-            const auto& src = modSources[static_cast<size_t> (s)];
-            if (src.type == ModSourceType::Lfo)
-            {
-                auto amt = modAmounts[static_cast<size_t> (s)][static_cast<size_t> (ModDest::Vca)];
-                if (amt > 0.0f)
-                    vcaGain *= (1.0f - amt) + amt * modSignals[static_cast<size_t> (s)];
-            }
-        }
-
-        vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);
-
-        auto currentSample = computeSample (currentAngle) * level * vcaGain;
+        auto currentSample = oscillator.getNextSample() * level * vcaGain;
 
         if (filterPrepared && filterActive)
         {
@@ -128,8 +109,6 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
-
-        currentAngle += angleDelta;
     }
 
     bool anyActive = false;
@@ -153,6 +132,7 @@ void SynthVoice::setModAmounts (const std::array<std::array<float, numModDests>,
 void SynthVoice::setWaveShape (WaveShape shape)
 {
     waveShape = shape;
+    oscillator.setShape (shape);
 }
 
 void SynthVoice::setFilterType (FilterType type)
@@ -185,56 +165,14 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     filterPrepared = true;
 }
 
-void SynthVoice::setLfoRate (size_t index, float rateHz)
+Lfo& SynthVoice::getLfo (size_t index)
 {
-    lfos[index].rate = rateHz;
+    return lfos[index];
 }
 
-void SynthVoice::setLfoDepth (size_t index, float depth)
+void SynthVoice::setFrequency (double frequencyHz)
 {
-    lfos[index].depth = depth;
-}
-
-void SynthVoice::setLfoShape (size_t index, WaveShape shape)
-{
-    lfos[index].shape = shape;
-}
-
-float SynthVoice::computeWaveform (double angle, WaveShape shape)
-{
-    switch (shape)
-    {
-        case WaveShape::Sine:
-            return static_cast<float> (std::sin (angle));
-
-        case WaveShape::Saw:
-        {
-            auto phase = std::fmod (angle, juce::MathConstants<double>::twoPi);
-            if (phase < 0.0)
-                phase += juce::MathConstants<double>::twoPi;
-            return static_cast<float> (1.0 - phase / juce::MathConstants<double>::pi);
-        }
-
-        case WaveShape::Square:
-            return std::sin (angle) >= 0.0 ? 1.0f : -1.0f;
-
-        case WaveShape::Triangle:
-        {
-            auto phase = std::fmod (angle, juce::MathConstants<double>::twoPi);
-            if (phase < 0.0)
-                phase += juce::MathConstants<double>::twoPi;
-            auto normalised = phase / juce::MathConstants<double>::twoPi;
-            return static_cast<float> (4.0 * std::abs (normalised - 0.5) - 1.0);
-        }
-
-        default:
-            return static_cast<float> (std::sin (angle));
-    }
-}
-
-float SynthVoice::computeSample (double angle) const
-{
-    return computeWaveform (angle, waveShape);
+    oscillator.setFrequency (frequencyHz);
 }
 
 } // namespace juzi

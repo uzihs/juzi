@@ -32,23 +32,23 @@ struct Parameters
     explicit Parameters (juce::AudioProcessorValueTreeState& state)
         : waveShape  (getParam<juce::AudioParameterChoice> (state, waveShapeId)),
           filterType (getParam<juce::AudioParameterChoice> (state, filterTypeId)),
-          cutoff     (getParam<juce::AudioParameterFloat>  (state, cutoffId)),
-          adsrs {{
-              { getParam<juce::AudioParameterFloat> (state, attackId (0)),
-                getParam<juce::AudioParameterFloat> (state, decayId (0)),
-                getParam<juce::AudioParameterFloat> (state, sustainId (0)),
-                getParam<juce::AudioParameterFloat> (state, releaseId (0)) },
-              { getParam<juce::AudioParameterFloat> (state, attackId (1)),
-                getParam<juce::AudioParameterFloat> (state, decayId (1)),
-                getParam<juce::AudioParameterFloat> (state, sustainId (1)),
-                getParam<juce::AudioParameterFloat> (state, releaseId (1)) }
-          }},
-          lfos {{
-              { getParam<juce::AudioParameterFloat>  (state, lfoRateId (0)),
-                getParam<juce::AudioParameterFloat>  (state, lfoDepthId (0)),
-                getParam<juce::AudioParameterChoice> (state, lfoShapeId (0)) }
-          }}
+          cutoff     (getParam<juce::AudioParameterFloat>  (state, cutoffId))
     {
+        for (int i = 0; i < numAdsrs; ++i)
+            adsrs[static_cast<size_t> (i)] = {
+                &getParam<juce::AudioParameterFloat> (state, attackId (i)),
+                &getParam<juce::AudioParameterFloat> (state, decayId (i)),
+                &getParam<juce::AudioParameterFloat> (state, sustainId (i)),
+                &getParam<juce::AudioParameterFloat> (state, releaseId (i))
+            };
+
+        for (int i = 0; i < numLfos; ++i)
+            lfos[static_cast<size_t> (i)] = {
+                &getParam<juce::AudioParameterFloat>  (state, lfoRateId (i)),
+                &getParam<juce::AudioParameterFloat>  (state, lfoDepthId (i)),
+                &getParam<juce::AudioParameterChoice> (state, lfoShapeId (i))
+            };
+
         for (auto s = 0; s < numModSources; ++s)
             for (auto d = 0; d < numModDests; ++d)
                 mod[static_cast<size_t>(s)][static_cast<size_t>(d)] = &getParam<juce::AudioParameterFloat> (state, modId (s, d));
@@ -64,14 +64,14 @@ struct Parameters
     // ── ADSR Envelopes ──────────────────────────────────────
     struct Adsr
     {
-        juce::AudioParameterFloat& attack;
-        juce::AudioParameterFloat& decay;
-        juce::AudioParameterFloat& sustain;
-        juce::AudioParameterFloat& release;
+        juce::AudioParameterFloat* attack  = nullptr;
+        juce::AudioParameterFloat* decay   = nullptr;
+        juce::AudioParameterFloat* sustain = nullptr;
+        juce::AudioParameterFloat* release = nullptr;
 
         juce::ADSR::Parameters get() const
         {
-            return { attack.get(), decay.get(), sustain.get(), release.get() };
+            return { attack->get(), decay->get(), sustain->get(), release->get() };
         }
     };
 
@@ -80,9 +80,9 @@ struct Parameters
     // ── LFOs ────────────────────────────────────────────────
     struct Lfo
     {
-        juce::AudioParameterFloat&  rate;
-        juce::AudioParameterFloat&  depth;
-        juce::AudioParameterChoice& shape;
+        juce::AudioParameterFloat*  rate  = nullptr;
+        juce::AudioParameterFloat*  depth = nullptr;
+        juce::AudioParameterChoice* shape = nullptr;
     };
 
     std::array<Lfo, numLfos> lfos;

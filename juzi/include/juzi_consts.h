@@ -24,10 +24,10 @@ enum class FilterType
 inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass", "Band Pass" };
 
 static constexpr int numAdsrs = 2;
-static constexpr int numLfos = 1;
-inline const juce::StringArray modSourceNames { "Adsr1", "Adsr2", "Lfo1" };
+static constexpr int numLfos = 2;
+inline const juce::StringArray modSourceNames { "ADSR1", "ADSR2", "LFO1", "LFO2" };
 
-enum class ModSourceType { Adsr, Lfo };
+enum class ModSourceType { ADSR, LFO };
 
 struct ModSourceInfo
 {
@@ -36,9 +36,10 @@ struct ModSourceInfo
 };
 
 inline constexpr std::array modSources {
-    ModSourceInfo { ModSourceType::Adsr, 0 },
-    ModSourceInfo { ModSourceType::Adsr, 1 },
-    ModSourceInfo { ModSourceType::Lfo,  0 }
+    ModSourceInfo { ModSourceType::ADSR, 0 },
+    ModSourceInfo { ModSourceType::ADSR, 1 },
+    ModSourceInfo { ModSourceType::LFO,  0 },
+    ModSourceInfo { ModSourceType::LFO,  1 }
 };
 
 static constexpr int numModSources = static_cast<int> (modSources.size());
