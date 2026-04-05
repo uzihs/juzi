@@ -184,7 +184,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Oscilloscope ---
     oscVisualiser.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::accentBright);
-    oscVisualiser.setBufferSize (512);
+    oscVisualiser.setBufferSize (128);
     addAndMakeVisible (oscVisualiser);
     processorRef.oscVisualiser.store (&oscVisualiser);
 
