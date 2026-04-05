@@ -82,6 +82,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
 
+    // --- Oscilloscope push (left channel) ---
+    if (auto* vis = oscVisualiser.load())
+        vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples());
+
     // --- LFO display push ---
     lfoDisplayBuf.setSize (1, buffer.getNumSamples(), false, false, true);
     for (size_t l = 0; l < numLfos; ++l)
