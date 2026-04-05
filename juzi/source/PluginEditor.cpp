@@ -316,8 +316,6 @@ void PluginEditor::resized()
     auto titleH  = 18;
     auto labelH  = 14;
     auto sliderH = knobColWidth + 14;  // rotary + text box below
-    auto adsrSectionH = labelH + sliderH;
-    auto adsrSectionHWithTitle = titleH + adsrSectionH;
 
     for (size_t e = 0; e < numAdsrs; ++e)
     {

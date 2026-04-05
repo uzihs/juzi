@@ -3,6 +3,12 @@ cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "" FORCE)
 
+if(APPLE)
+  # JUCE can generate a few intentionally empty objects; suppress ranlib noise for these.
+  set(CMAKE_C_ARCHIVE_FINISH   "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
+  set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
+endif()
+
 include(cmake/Version.cmake)
 project(Juzi VERSION ${JUZI_VERSION})
 
