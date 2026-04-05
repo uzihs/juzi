@@ -4,6 +4,7 @@
 #include "juzi_consts.h"
 #include "JuziLookAndFeel.h"
 #include "WaveformDisplay.h"
+#include "AdsrDisplay.h"
 #include <array>
 
 namespace juzi
@@ -53,6 +54,7 @@ private:
         juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
         std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
                                           sustainAttachment, releaseAttachment;
+        AdsrDisplay display;
     };
     std::array<AdsrControls, numAdsrs> adsrControls;
 
@@ -86,6 +88,7 @@ private:
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
                       juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
                       std::unique_ptr<SliderAttachment>& attachment);
+    void updateAdsrDisplay (size_t index);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

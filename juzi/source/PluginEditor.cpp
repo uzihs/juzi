@@ -105,6 +105,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                     p.apvts, Parameters::sustainId (static_cast<int> (e)), ctrl.sustainAttachment);
         setupSlider (ctrl.releaseSlider, ctrl.releaseLabel, "Release",
                     p.apvts, Parameters::releaseId (static_cast<int> (e)), ctrl.releaseAttachment);
+
+        ctrl.attackSlider.onValueChange  = [this, e] { updateAdsrDisplay (e); };
+        ctrl.decaySlider.onValueChange   = [this, e] { updateAdsrDisplay (e); };
+        ctrl.sustainSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
+        ctrl.releaseSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
+        addAndMakeVisible (ctrl.display);
+        updateAdsrDisplay (e);
     }
 
     // LFO sliders
@@ -348,6 +355,9 @@ void PluginEditor::resized()
             ctrl.titleLabel.setBounds (adsrCol.removeFromTop (titleH));
         }
 
+        ctrl.display.setBounds (adsrCol.removeFromTop (50));
+        adsrCol.removeFromTop (3);
+
         auto labelRow = adsrCol.removeFromTop (labelH);
         auto knobArea = adsrCol.removeFromTop (sliderH);
         auto labelWidth = labelRow.getWidth() / 4;
@@ -440,6 +450,16 @@ void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const 
     addAndMakeVisible (label);
 
     attachment = std::make_unique<SliderAttachment> (apvts, paramId, slider);
+}
+
+void PluginEditor::updateAdsrDisplay (size_t index)
+{
+    auto& ctrl = adsrControls[index];
+    ctrl.display.setParameters (
+        static_cast<float> (ctrl.attackSlider.getValue()),
+        static_cast<float> (ctrl.decaySlider.getValue()),
+        static_cast<float> (ctrl.sustainSlider.getValue()),
+        static_cast<float> (ctrl.releaseSlider.getValue()));
 }
 
 } // namespace juzi
