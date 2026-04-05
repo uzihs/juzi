@@ -44,6 +44,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             for (size_t i = 0; i < waveShapeButtons.size(); ++i)
                 waveShapeButtons[i].setToggleState (static_cast<int> (i) == index,
                                                     juce::dontSendNotification);
+            oscVisualiser.setWaveShape (static_cast<WaveShape> (index));
         },
         nullptr);
     waveShapeParamAttachment->sendInitialUpdate();
@@ -182,11 +183,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
     }
 
-    // --- Oscilloscope ---
-    oscVisualiser.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::accentBright);
-    oscVisualiser.setBufferSize (128);
+    // --- Oscilloscope (static waveform display) ---
     addAndMakeVisible (oscVisualiser);
-    processorRef.oscVisualiser.store (&oscVisualiser);
 
     // --- LFO visualisers ---
     for (size_t l = 0; l < numLfos; ++l)
@@ -204,7 +202,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
-    processorRef.oscVisualiser.store (nullptr);
     for (size_t l = 0; l < numLfos; ++l)
         processorRef.lfoVisualisers[l].store (nullptr);
 

@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "juzi_consts.h"
 #include "JuziLookAndFeel.h"
+#include "WaveformDisplay.h"
 #include <array>
 
 namespace juzi
@@ -71,7 +72,7 @@ private:
     std::array<LfoControls, numLfos> lfoControls;
 
     // Waveform displays
-    juce::AudioVisualiserComponent oscVisualiser { 1 };
+    WaveformDisplay oscVisualiser;
     static_assert (numLfos == 2, "Update lfoVisualisers brace-initializer in PluginEditor.h when numLfos changes");
     std::array<juce::AudioVisualiserComponent, numLfos> lfoVisualisers { { { 1 }, { 1 } } };
 

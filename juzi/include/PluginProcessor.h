@@ -39,11 +39,10 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     Parameters parameters;
 
-    // Waveform visualiser hooks (set/cleared by PluginEditor).
+    // LFO waveform visualiser hooks (set/cleared by PluginEditor).
     // Thread-safety note: relies on the host stopping/suspending the audio thread before
     // destroying the editor. Pointers are cleared in ~PluginEditor() before the
     // AudioVisualiserComponent members are destroyed.
-    std::atomic<juce::AudioVisualiserComponent*> oscVisualiser { nullptr };
     std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers {};
 
 private:
