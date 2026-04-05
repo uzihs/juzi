@@ -70,6 +70,11 @@ private:
     static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;
 
+    // Waveform displays
+    juce::AudioVisualiserComponent oscVisualiser { 1 };
+    static_assert (numLfos == 2, "Update lfoVisualisers brace-initializer in PluginEditor.h when numLfos changes");
+    std::array<juce::AudioVisualiserComponent, numLfos> lfoVisualisers { { { 1 }, { 1 } } };
+
     // Mod matrix strip (sources = ADSRs + LFOs)
     juce::Label modMatrixLabel;
     std::array<juce::Label, numModDests>       modDestHeaders;

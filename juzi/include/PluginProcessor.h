@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Parameters.h"
+#include "Oscillator.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 namespace juzi
@@ -38,10 +39,23 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     Parameters parameters;
 
+    // Waveform visualiser hooks (set/cleared by PluginEditor).
+    // Thread-safety note: relies on the host stopping/suspending the audio thread before
+    // destroying the editor. Pointers are cleared in ~PluginEditor() before the
+    // AudioVisualiserComponent members are destroyed.
+    std::atomic<juce::AudioVisualiserComponent*> oscVisualiser { nullptr };
+    std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers {};
+
 private:
     juce::Synthesiser synthesiser;
 
     static constexpr int numVoices = 8;
+
+    // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis)
+    std::array<Oscillator, numLfos> displayOscillators;
+
+    // Pre-allocated to avoid heap allocation on the audio thread
+    juce::AudioBuffer<float> lfoDisplayBuf;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

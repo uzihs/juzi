@@ -182,13 +182,32 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
     }
 
+    // --- Oscilloscope ---
+    oscVisualiser.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::accentBright);
+    oscVisualiser.setBufferSize (512);
+    addAndMakeVisible (oscVisualiser);
+    processorRef.oscVisualiser.store (&oscVisualiser);
+
+    // --- LFO visualisers ---
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        lfoVisualisers[l].setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
+        lfoVisualisers[l].setBufferSize (512);
+        addAndMakeVisible (lfoVisualisers[l]);
+        processorRef.lfoVisualisers[l].store (&lfoVisualisers[l]);
+    }
+
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
-    setSize (900, 420);
+    setSize (900, 760);
 }
 
 PluginEditor::~PluginEditor()
 {
+    processorRef.oscVisualiser.store (nullptr);
+    for (size_t l = 0; l < numLfos; ++l)
+        processorRef.lfoVisualisers[l].store (nullptr);
+
     setLookAndFeel (nullptr);
 }
 
@@ -277,6 +296,9 @@ void PluginEditor::resized()
     auto keyboardArea = area.removeFromBottom (80);
     keyboardComponent.setBounds (keyboardArea.withSizeKeepingCentre (keyboardArea.getWidth(), keyboardArea.getHeight()));
 
+    // Main oscilloscope — full width, just above keyboard
+    oscVisualiser.setBounds (area.removeFromBottom (275).reduced (4, 2));
+
     // Split remaining area: left for synth params, right fixed-width for mod matrix
     auto panelArea = area.reduced (4, 2);
     auto modPanel  = panelArea.removeFromRight (170);
@@ -358,6 +380,9 @@ void PluginEditor::resized()
         {
             ctrl.titleLabel.setBounds (lfoCol.removeFromTop (titleH));
         }
+
+        lfoVisualisers[l].setBounds (lfoCol.removeFromTop (45));
+        lfoCol.removeFromTop (4);
 
         // Labels: Rate | Depth
         auto labelRow = lfoCol.removeFromTop (labelH);

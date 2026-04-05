@@ -21,3 +21,4 @@ libs/
 *.so
 *.dylib
 *.dll
+.worktrees/
