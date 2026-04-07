@@ -11,12 +11,12 @@ class AdsrDisplay : public juce::Component
 public:
     AdsrDisplay() = default;
 
-    void setParameters (float attackSec, float decaySec, float sustainLevel, float releaseSec)
+    void setParameters (float attack, float decay, float sustain, float release)
     {
-        a = attackSec;
-        d = decaySec;
-        s = juce::jlimit (0.0f, 1.0f, sustainLevel);
-        r = releaseSec;
+        attackSec = attack;
+        decaySec = decay;
+        sustainLevel = juce::jlimit (0.0f, 1.0f, sustain);
+        releaseSec = release;
         repaint();
     }
 
@@ -41,18 +41,18 @@ public:
         // Sustain gets a fixed 25 % of the width; A+D+R share the remaining 75 %
         const float sustainFrac = 0.25f;
         const float timeFrac    = 1.0f - sustainFrac;
-        const float total       = a + d + r;
+        const float total       = attackSec + decaySec + releaseSec;
         const float safeTotal   = total > 0.0f ? total : 1.0f;
 
-        const float xA = left + (a / safeTotal) * timeFrac * drawW;  // A portion
-        const float xD = xA  + (d / safeTotal) * timeFrac * drawW;  // D end
+        const float xA = left + (attackSec / safeTotal) * timeFrac * drawW;  // A portion
+        const float xD = xA  + (decaySec / safeTotal) * timeFrac * drawW;  // D end
         const float xS = xD  + sustainFrac * drawW;                  // S end
-        const float xR = xS  + (r / safeTotal) * timeFrac * drawW;  // R end
+        const float xR = xS  + (releaseSec / safeTotal) * timeFrac * drawW;  // R end
 
         // Clamp all x positions to the drawable area
         auto cx = [&] (float x) { return juce::jlimit (left, left + drawW, x); };
 
-        const float sustainY = top + (1.0f - s) * drawH;
+        const float sustainY = top + (1.0f - sustainLevel) * drawH;
 
         juce::Path path;
         path.startNewSubPath (left,    bot);          // start at silence
@@ -74,7 +74,7 @@ public:
     }
 
 private:
-    float a = 0.1f, d = 0.1f, s = 0.8f, r = 0.3f;   // Default parameters for a safe initial display
+    float attackSec = 0.1f, decaySec = 0.1f, sustainLevel = 0.8f, releaseSec = 0.3f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AdsrDisplay)
 };

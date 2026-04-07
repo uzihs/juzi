@@ -196,10 +196,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // --- LFO visualisers ---
     for (size_t l = 0; l < numLfos; ++l)
     {
-        lfoVisualisers[l].setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
-        lfoVisualisers[l].setBufferSize (512);
-        addAndMakeVisible (lfoVisualisers[l]);
-        processorRef.lfoVisualisers[l].store (&lfoVisualisers[l]);
+        auto& vis = lfoControls[l].visualiser;
+        vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
+        vis.setBufferSize (512);
+        addAndMakeVisible (vis);
+        processorRef.lfoVisualisers[l].store (&vis);
     }
 
     keyboardComponent.setAvailableRange (21, 108);
@@ -389,7 +390,7 @@ void PluginEditor::resized()
             ctrl.titleLabel.setBounds (lfoCol.removeFromTop (titleH));
         }
 
-        lfoVisualisers[l].setBounds (lfoCol.removeFromTop (45));
+        ctrl.visualiser.setBounds (lfoCol.removeFromTop (45));
         lfoCol.removeFromTop (4);
 
         // Labels: Rate | Depth

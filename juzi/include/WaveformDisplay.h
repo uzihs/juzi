@@ -69,7 +69,7 @@ private:
         const int searchEnd = offset - displaySamples;
         for (int i = 1; i < searchEnd; ++i)
         {
-            if (workBuffer[i - 1] <= 0.0f && workBuffer[i] > 0.0f)
+            if (workBuffer[static_cast<size_t> (i - 1)] <= 0.0f && workBuffer[static_cast<size_t> (i)] > 0.0f)
             {
                 triggerPos = i;
                 break;
