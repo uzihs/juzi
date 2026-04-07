@@ -74,7 +74,7 @@ public:
     }
 
 private:
-    float a = 0.1f, d = 0.1f, s = 0.8f, r = 0.3f;
+    float a = 0.1f, d = 0.1f, s = 0.8f, r = 0.3f;   // Default parameters for a safe initial display
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AdsrDisplay)
 };

@@ -69,14 +69,14 @@ private:
         std::array<juce::ToggleButton, 4> shapeButtons;
         juce::Label shapeLabel;
         std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
+
+        juce::AudioVisualiserComponent visualiser { 1 };
     };
     static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;
 
     // Waveform displays
     WaveformDisplay oscVisualiser;
-    static_assert (numLfos == 2, "Update lfoVisualisers brace-initializer in PluginEditor.h when numLfos changes");
-    std::array<juce::AudioVisualiserComponent, numLfos> lfoVisualisers { { { 1 }, { 1 } } };
 
     // Mod matrix strip (sources = ADSRs + LFOs)
     juce::Label modMatrixLabel;
