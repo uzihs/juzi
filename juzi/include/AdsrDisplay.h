@@ -44,10 +44,10 @@ public:
         const float total       = a + d + r;
         const float safeTotal   = total > 0.0f ? total : 1.0f;
 
-        const float xA = left + (a / safeTotal) * timeFrac * drawW * (2.0f / 3.0f);  // A portion
-        const float xD = xA  + (d / safeTotal) * timeFrac * drawW * (2.0f / 3.0f);  // D end
-        const float xS = xD  + sustainFrac * drawW;                                   // S end
-        const float xR = xS  + (r / safeTotal) * timeFrac * drawW * (2.0f / 3.0f);  // R end
+        const float xA = left + (a / safeTotal) * timeFrac * drawW;  // A portion
+        const float xD = xA  + (d / safeTotal) * timeFrac * drawW;  // D end
+        const float xS = xD  + sustainFrac * drawW;                  // S end
+        const float xR = xS  + (r / safeTotal) * timeFrac * drawW;  // R end
 
         // Clamp all x positions to the drawable area
         auto cx = [&] (float x) { return juce::jlimit (left, left + drawW, x); };
