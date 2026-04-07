@@ -74,7 +74,11 @@ public:
     }
 
 private:
-    float attackSec = 0.1f, decaySec = 0.1f, sustainLevel = 0.8f, releaseSec = 0.3f;
+    // Default values for a reasonable-looking envelope, to avoid a flat line when the plugin is first loaded.
+    float attackSec = 0.1f;
+    float decaySec = 0.1f;
+    float sustainLevel = 0.8f;
+    float releaseSec = 0.3f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AdsrDisplay)
 };
