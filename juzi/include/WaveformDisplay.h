@@ -20,6 +20,8 @@ public:
     // Lock-free push from audio thread
     void pushSamples (const float* data, int numSamples)
     {
+        // The split into two regions handles the circular buffer wrap — e.g., if the write position is near the end of the buffer, part of 
+        // the data goes at the end (start1) and the rest wraps to the beginning (start2).
         int start1, size1, start2, size2;
         fifo.prepareToWrite (numSamples, start1, size1, start2, size2);
         if (size1 > 0) std::copy (data, data + size1, ringBuffer.data() + static_cast<size_t> (start1));
@@ -44,18 +46,8 @@ private:
         if (available < displaySamples)
             return;
 
-        // Drop oldest samples if we have more than the work buffer can hold
-        const int toDrop = juce::jmax (0, available - ringBufferSize);
-        if (toDrop > 0)
-        {
-            int s1, sz1, s2, sz2;
-            fifo.prepareToRead (toDrop, s1, sz1, s2, sz2);
-            fifo.finishedRead (sz1 + sz2);
-        }
-
         int start1, size1, start2, size2;
-        const int toRead = fifo.getNumReady();
-        fifo.prepareToRead (toRead, start1, size1, start2, size2);
+        fifo.prepareToRead (available, start1, size1, start2, size2);
         int offset = 0;
         for (int i = 0; i < size1; ++i) workBuffer[static_cast<size_t> (offset++)] = ringBuffer[static_cast<size_t> (start1 + i)];
         for (int i = 0; i < size2; ++i) workBuffer[static_cast<size_t> (offset++)] = ringBuffer[static_cast<size_t> (start2 + i)];
@@ -64,7 +56,9 @@ private:
         if (offset < displaySamples)
             return;
 
-        // Rising zero-crossing trigger for a stable picture
+        // Rising zero-crossing trigger for a stable picture (like trigger on an oscilloscope). 
+        // Start searching from the most recent sample and go backwards until we find a crossing or 
+        // reach the limit of our buffer.
         int triggerPos = 0;
         const int searchEnd = offset - displaySamples;
         for (int i = 1; i < searchEnd; ++i)
@@ -96,8 +90,17 @@ private:
                                                    juce::PathStrokeType::rounded));
     }
 
+    // The lock-free index manager (juce::AbstractFifo). It tracks read/write positions but holds no 
+    // data itself. It's what makes the audio→UI communication thread-safe without mutexes.
     juce::AbstractFifo fifo { ringBufferSize };
+
+    // The shared circular buffer. The audio thread writes into it (via pushSamples), the UI thread 
+    // reads from it (in paint). The fifo coordinates who owns which region.
     std::array<float, ringBufferSize> ringBuffer {};
+
+    // A private scratch buffer used only by the UI thread in paint. It linearizes the data read 
+    // from the ring buffer (which may wrap around) into a contiguous array, making the zero-crossing 
+    // search and drawing loop straightforward.
     std::array<float, ringBufferSize> workBuffer {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WaveformDisplay)

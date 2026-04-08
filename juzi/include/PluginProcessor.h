@@ -51,7 +51,8 @@ private:
 
     static constexpr int numVoices = 8;
 
-    // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis)
+    // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
+    // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff modulation).
     std::array<Oscillator, numLfos> displayOscillators;
 
     // Pre-allocated to avoid heap allocation on the audio thread
