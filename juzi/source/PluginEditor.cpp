@@ -105,6 +105,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                     p.apvts, Parameters::sustainId (static_cast<int> (e)), ctrl.sustainAttachment);
         setupSlider (ctrl.releaseSlider, ctrl.releaseLabel, "Release",
                     p.apvts, Parameters::releaseId (static_cast<int> (e)), ctrl.releaseAttachment);
+
+        ctrl.attackSlider.onValueChange  = [this, e] { updateAdsrDisplay (e); };
+        ctrl.decaySlider.onValueChange   = [this, e] { updateAdsrDisplay (e); };
+        ctrl.sustainSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
+        ctrl.releaseSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
+        addAndMakeVisible (ctrl.display);
+        updateAdsrDisplay (e);
     }
 
     // LFO sliders
@@ -182,13 +189,31 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
     }
 
+    // --- Oscilloscope (triggered live display) ---
+    addAndMakeVisible (oscVisualiser);
+    processorRef.oscVisualiser.store (&oscVisualiser);
+
+    // --- LFO visualisers ---
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        auto& vis = lfoControls[l].visualiser;
+        vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
+        vis.setBufferSize (512);
+        addAndMakeVisible (vis);
+        processorRef.lfoVisualisers[l].store (&vis);
+    }
+
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
-    setSize (900, 420);
+    setSize (900, 760);
 }
 
 PluginEditor::~PluginEditor()
 {
+    processorRef.oscVisualiser.store (nullptr);
+    for (size_t l = 0; l < numLfos; ++l)
+        processorRef.lfoVisualisers[l].store (nullptr);
+
     setLookAndFeel (nullptr);
 }
 
@@ -277,6 +302,9 @@ void PluginEditor::resized()
     auto keyboardArea = area.removeFromBottom (80);
     keyboardComponent.setBounds (keyboardArea.withSizeKeepingCentre (keyboardArea.getWidth(), keyboardArea.getHeight()));
 
+    // Main oscilloscope — full width, just above keyboard
+    oscVisualiser.setBounds (area.removeFromBottom (275).reduced (4, 2));
+
     // Split remaining area: left for synth params, right fixed-width for mod matrix
     auto panelArea = area.reduced (4, 2);
     auto modPanel  = panelArea.removeFromRight (170);
@@ -328,6 +356,9 @@ void PluginEditor::resized()
             ctrl.titleLabel.setBounds (adsrCol.removeFromTop (titleH));
         }
 
+        ctrl.display.setBounds (adsrCol.removeFromTop (50));
+        adsrCol.removeFromTop (3);
+
         auto labelRow = adsrCol.removeFromTop (labelH);
         auto knobArea = adsrCol.removeFromTop (sliderH);
         auto labelWidth = labelRow.getWidth() / 4;
@@ -358,6 +389,9 @@ void PluginEditor::resized()
         {
             ctrl.titleLabel.setBounds (lfoCol.removeFromTop (titleH));
         }
+
+        ctrl.visualiser.setBounds (lfoCol.removeFromTop (45));
+        lfoCol.removeFromTop (4);
 
         // Labels: Rate | Depth
         auto labelRow = lfoCol.removeFromTop (labelH);
@@ -417,6 +451,16 @@ void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const 
     addAndMakeVisible (label);
 
     attachment = std::make_unique<SliderAttachment> (apvts, paramId, slider);
+}
+
+void PluginEditor::updateAdsrDisplay (size_t index)
+{
+    auto& ctrl = adsrControls[index];
+    ctrl.display.setParameters (
+        static_cast<float> (ctrl.attackSlider.getValue()),
+        static_cast<float> (ctrl.decaySlider.getValue()),
+        static_cast<float> (ctrl.sustainSlider.getValue()),
+        static_cast<float> (ctrl.releaseSlider.getValue()));
 }
 
 } // namespace juzi

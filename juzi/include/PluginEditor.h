@@ -3,6 +3,8 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "juzi_consts.h"
 #include "JuziLookAndFeel.h"
+#include "WaveformDisplay.h"
+#include "AdsrDisplay.h"
 #include <array>
 
 namespace juzi
@@ -52,6 +54,7 @@ private:
         juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
         std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
                                           sustainAttachment, releaseAttachment;
+        AdsrDisplay display;
     };
     std::array<AdsrControls, numAdsrs> adsrControls;
 
@@ -66,9 +69,14 @@ private:
         std::array<juce::ToggleButton, 4> shapeButtons;
         juce::Label shapeLabel;
         std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
+
+        juce::AudioVisualiserComponent visualiser { 1 };
     };
     static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;
+
+    // Waveform displays
+    WaveformDisplay oscVisualiser;
 
     // Mod matrix strip (sources = ADSRs + LFOs)
     juce::Label modMatrixLabel;
@@ -80,6 +88,7 @@ private:
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
                       juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
                       std::unique_ptr<SliderAttachment>& attachment);
+    void updateAdsrDisplay (size_t index);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

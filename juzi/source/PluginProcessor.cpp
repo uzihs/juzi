@@ -29,6 +29,14 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
             voice->prepareFilter (sampleRate, samplesPerBlock);
     }
+
+    for (auto& osc : displayOscillators)
+    {
+        osc.setSampleRate (sampleRate);
+        osc.reset();
+    }
+
+    lfoDisplayBuf.setSize (1, samplesPerBlock);
 }
 
 void PluginProcessor::releaseResources() {}
@@ -73,6 +81,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
+
+    // --- Oscilloscope push (left channel) ---
+    if (auto* vis = oscVisualiser.load())
+        vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples());
+
+    // --- LFO display push ---
+    lfoDisplayBuf.setSize (1, buffer.getNumSamples(), false, false, true);
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        if (auto* vis = lfoVisualisers[l].load())
+        {
+            auto& osc = displayOscillators[l];
+            osc.setShape  (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex()));
+            osc.setFrequency (static_cast<double> (parameters.lfos[l].rate->get()));
+
+            auto* data = lfoDisplayBuf.getWritePointer (0);
+            for (int s = 0; s < buffer.getNumSamples(); ++s)
+                data[s] = osc.getNextSample();
+
+            vis->pushBuffer (lfoDisplayBuf);
+        }
+    }
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
