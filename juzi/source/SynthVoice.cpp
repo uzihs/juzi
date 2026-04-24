@@ -87,7 +87,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
                 case ModSourceType::LFO:
                     signal = lfos[static_cast<size_t> (src.localIndex)].getNextSample();
-                    if (vcaAmt > 0.0f)
+                    if (vcaAmt != 0.0f)
                         vcaMul *= (1.0f - vcaAmt) + vcaAmt * signal;   // wet dry mix for LFO->VCA modulation   
                     break;
             }
@@ -101,8 +101,10 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
         if (filterPrepared && filterActive)
         {
-            filterMod = juce::jlimit (0.0f, 1.0f, filterMod);
-            auto modulatedCutoff = baseCutoffHz + filterMod * (20000.0f - baseCutoffHz);
+            filterMod = juce::jlimit (-1.0f, 1.0f, filterMod);
+            auto modulatedCutoff = (filterMod >= 0.0f)
+                ? baseCutoffHz + filterMod * (20000.0f - baseCutoffHz)
+                : baseCutoffHz + filterMod * (baseCutoffHz - 20.0f);
             filter.setCutoffFrequency (juce::jlimit (20.0f, 20000.0f, modulatedCutoff));
             currentSample = filter.processSample (0, currentSample);
         }

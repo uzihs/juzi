@@ -47,7 +47,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
 
     for (auto i = 0; i < numModSources; ++i)
         for (auto d = 0; d < numModDests; ++d)
-            addFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], 0.0f, 1.0f, 0.0f);
+            addFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f);
 
     return layout;
 }
