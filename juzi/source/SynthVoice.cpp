@@ -19,10 +19,13 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
 
     auto frequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
 
-    oscillator.reset();
-    oscillator.setSampleRate (getSampleRate());
-    oscillator.setFrequency (frequencyHz);
-    oscillator.setShape (waveShape);
+    for (size_t o = 0; o < numOscs; ++o)
+    {
+        oscillators[o].reset();
+        oscillators[o].setSampleRate (getSampleRate());
+        oscillators[o].setFrequency (frequencyHz);
+        oscillators[o].setShape (oscShapes[o]);
+    }
 
     for (auto& adsr : adsrs)
     {
@@ -68,8 +71,10 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        float vcaGain   = 0.0f;
-        float vcaMul    = 1.0f;
+        // VCA starts at full gain; mod sources can only reduce it (multiplicative).
+        // ADSR→VCA: lerps from 1.0 (no effect) to signal (full effect) based on amount.
+        // LFO→VCA:  same wet/dry approach.
+        float vcaGain   = 1.0f;
         float filterMod = 0.0f;
 
         for (size_t s = 0; s < modSources.size(); ++s)
@@ -82,23 +87,28 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
             {
                 case ModSourceType::ADSR:
                     signal = adsrs[static_cast<size_t> (src.localIndex)].getNextSample();
-                    vcaGain += signal * vcaAmt;
                     break;
 
                 case ModSourceType::LFO:
                     signal = lfos[static_cast<size_t> (src.localIndex)].getNextSample();
-                    if (vcaAmt != 0.0f)
-                        vcaMul *= (1.0f - vcaAmt) + vcaAmt * signal;   // wet dry mix for LFO->VCA modulation   
                     break;
             }
+
+            if (vcaAmt != 0.0f)
+                vcaGain *= (1.0f - vcaAmt) + vcaAmt * signal;
 
             filterMod += signal * modAmounts[s][static_cast<size_t> (ModDest::Filter)];
         }
 
-        vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain * vcaMul);
+        vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);
 
-        auto currentSample = oscillator.getNextSample() * level * vcaGain;
+        const float noiseSample = noiseLevel > 0.0f ? noiseRandom.nextFloat() * 2.0f - 1.0f : 0.0f;
+        float rawSample = noiseSample * noiseLevel;
+        for (size_t o = 0; o < numOscs; ++o)
+            rawSample += oscillators[o].getNextSample() * oscLevels[o];
 
+        // VCF: filter the raw oscillator signal before VCA gain
+        float filteredSample = rawSample;
         if (filterPrepared && filterActive)
         {
             filterMod = juce::jlimit (-1.0f, 1.0f, filterMod);
@@ -106,8 +116,11 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                 ? baseCutoffHz + filterMod * (20000.0f - baseCutoffHz)
                 : baseCutoffHz + filterMod * (baseCutoffHz - 20.0f);
             filter.setCutoffFrequency (juce::jlimit (20.0f, 20000.0f, modulatedCutoff));
-            currentSample = filter.processSample (0, currentSample);
+            filteredSample = filter.processSample (0, rawSample);
         }
+
+        // VCA: apply amplitude envelope after filter
+        auto currentSample = filteredSample * level * vcaGain;
 
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
@@ -131,10 +144,17 @@ void SynthVoice::setModAmounts (const std::array<std::array<float, numModDests>,
     modAmounts = amounts;
 }
 
-void SynthVoice::setWaveShape (WaveShape shape)
+void SynthVoice::setOscWaveShape (size_t index, WaveShape shape)
 {
-    waveShape = shape;
-    oscillator.setShape (shape);
+    oscShapes[index] = shape;
+    oscillators[index].setShape (shape);
+}
+
+void SynthVoice::setMixLevels (float osc1, float osc2, float noise)
+{
+    oscLevels[0] = osc1;
+    oscLevels[1] = osc2;
+    noiseLevel   = noise;
 }
 
 void SynthVoice::setFilterType (FilterType type)
@@ -174,7 +194,8 @@ Lfo& SynthVoice::getLfo (size_t index)
 
 void SynthVoice::setFrequency (double frequencyHz)
 {
-    oscillator.setFrequency (frequencyHz);
+    for (auto& osc : oscillators)
+        osc.setFrequency (frequencyHz);
 }
 
 } // namespace juzi

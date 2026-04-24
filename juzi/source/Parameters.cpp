@@ -16,6 +16,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
             juce::NormalisableRange<float> (min, max, step, skew), defaultVal));
     };
 
+    auto addBipolarFloat = [&layout] (const juce::String& id, const juce::String& name,
+                                      float min, float max, float defaultVal,
+                                      float step = 0.01f, float skew = 1.0f)
+    {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 2 }, name,
+            juce::NormalisableRange<float> (min, max, step, skew), defaultVal,
+            juce::AudioParameterFloatAttributes{}.withStringFromValueFunction (
+                [] (float v, int) { return juce::String (std::abs (v) < 0.005f ? 0.0f : v, 2); })));
+    };
+
     auto addChoice = [&layout] (const juce::String& id, const juce::String& name,
                                 const juce::StringArray& choices, int defaultIndex = 0)
     {
@@ -23,7 +34,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
             juce::ParameterID { id, 2 }, name, choices, defaultIndex));
     };
 
-    addChoice (waveShapeId, "Wave Shape", waveShapeNames);
+    addChoice (waveShapeId,  "Wave Shape",  waveShapeNames);
+    addFloat  (osc1LevelId,  "OSC 1 Level", 0.0f, 1.0f, 1.0f);
+    addChoice (osc2ShapeId,  "OSC 2 Shape", waveShapeNames);
+    addFloat  (osc2LevelId,  "OSC 2 Level", 0.0f, 1.0f, 0.0f);
+    addFloat  (noiseLevelId,    "Noise Level",    0.0f, 1.0f, 0.0f);
+    addFloat  (outputVolumeId,  "Output Volume",  0.0f, 1.0f, 0.8f);
 
     for (auto i = 0; i < numAdsrs; ++i)
     {
@@ -35,7 +51,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     }
 
     addChoice (filterTypeId, "Filter Type", filterTypeNames);
-    addFloat  (cutoffId, "Cutoff", 20.0f, 20000.0f, 20000.0f, 1.0f, 0.25f);
+    addFloat  (cutoffId, "Cutoff", 20.0f, 20000.0f, 2000.0f, 1.0f, 0.25f);
 
     for (auto i = 0; i < numLfos; ++i)
     {
@@ -47,7 +63,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
 
     for (auto i = 0; i < numModSources; ++i)
         for (auto d = 0; d < numModDests; ++d)
-            addFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f);
+            addBipolarFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f);
 
     return layout;
 }

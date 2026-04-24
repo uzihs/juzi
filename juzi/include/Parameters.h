@@ -10,9 +10,17 @@ namespace juzi
 struct Parameters
 {
     // ── Parameter IDs ───────────────────────────────────────
-    static constexpr auto waveShapeId  = "waveShape";
-    static constexpr auto filterTypeId = "filterType";
-    static constexpr auto cutoffId     = "cutoff";
+    static constexpr auto waveShapeId   = "waveShape";   // osc 0 shape (kept for preset compat)
+    static constexpr auto osc2ShapeId   = "osc2Shape";   // osc 1 shape (kept for preset compat)
+    static constexpr auto osc1LevelId   = "osc1Level";   // osc 0 level (kept for preset compat)
+    static constexpr auto osc2LevelId   = "osc2Level";   // osc 1 level (kept for preset compat)
+    static constexpr auto filterTypeId  = "filterType";
+    static constexpr auto cutoffId      = "cutoff";
+    static constexpr auto noiseLevelId  = "noiseLevel";
+    static constexpr auto outputVolumeId = "outputVolume";
+
+    static inline juce::String oscShapeId (int i) { return i == 0 ? waveShapeId : osc2ShapeId; }
+    static inline juce::String oscLevelId  (int i) { return i == 0 ? osc1LevelId : osc2LevelId; }
 
     static inline juce::String attackId (int i)  { return "attack" + juce::String (i + 1); }
     static inline juce::String decayId (int i)   { return "decay" + juce::String (i + 1); }
@@ -30,10 +38,17 @@ struct Parameters
 
     // ── Construction & Layout ───────────────────────────────
     explicit Parameters (juce::AudioProcessorValueTreeState& state)
-        : waveShape  (getParam<juce::AudioParameterChoice> (state, waveShapeId)),
-          filterType (getParam<juce::AudioParameterChoice> (state, filterTypeId)),
-          cutoff     (getParam<juce::AudioParameterFloat>  (state, cutoffId))
+        : filterType (getParam<juce::AudioParameterChoice> (state, filterTypeId)),
+          cutoff     (getParam<juce::AudioParameterFloat>  (state, cutoffId)),
+          noiseLevel    (getParam<juce::AudioParameterFloat>  (state, noiseLevelId)),
+          outputVolume  (getParam<juce::AudioParameterFloat>  (state, outputVolumeId))
     {
+        for (int i = 0; i < static_cast<int> (numOscs); ++i)
+            oscs[static_cast<size_t> (i)] = {
+                &getParam<juce::AudioParameterChoice> (state, oscShapeId (i)),
+                &getParam<juce::AudioParameterFloat>  (state, oscLevelId  (i))
+            };
+
         for (int i = 0; i < numAdsrs; ++i)
             adsrs[static_cast<size_t> (i)] = {
                 &getParam<juce::AudioParameterFloat> (state, attackId (i)),
@@ -56,10 +71,19 @@ struct Parameters
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    // ── Oscillator & Filter ─────────────────────────────────
-    juce::AudioParameterChoice& waveShape;
+    // ── Oscillators ─────────────────────────────────────────
+    struct OscParams
+    {
+        juce::AudioParameterChoice* shape = nullptr;
+        juce::AudioParameterFloat*  level = nullptr;
+    };
+    std::array<OscParams, numOscs> oscs;
+
+    // ── Filter & Noise ──────────────────────────────────────
     juce::AudioParameterChoice& filterType;
     juce::AudioParameterFloat&  cutoff;
+    juce::AudioParameterFloat&  noiseLevel;
+    juce::AudioParameterFloat&  outputVolume;
 
     // ── ADSR Envelopes ──────────────────────────────────────
     struct Adsr

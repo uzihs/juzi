@@ -20,33 +20,73 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     versionLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (versionLabel);
 
-    // Wave shape radio buttons
-    for (size_t i = 0; i < waveShapeButtons.size(); ++i)
+    // Oscillator shape buttons and level sliders
+    for (size_t o = 0; o < numOscs; ++o)
     {
-        waveShapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
-        waveShapeButtons[i].setRadioGroupId (waveShapeRadioGroupId);
-        waveShapeButtons[i].onClick = [this, i] {
-            waveShapeButtons[i].setToggleState (true, juce::dontSendNotification);
-            waveShapeParamAttachment->setValueAsCompleteGesture (static_cast<float> (i));
-        };
-        addAndMakeVisible (waveShapeButtons[i]);
+        auto& osc         = oscControls[o];
+        const auto name   = "OSC " + juce::String (o + 1);
+        const auto shapeId = Parameters::oscShapeId (static_cast<int> (o));
+        const auto levelId = Parameters::oscLevelId (static_cast<int> (o));
+        const auto groupId = oscShapeRadioGroupBase + static_cast<int> (o);
+
+        for (size_t i = 0; i < osc.shapeButtons.size(); ++i)
+        {
+            osc.shapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
+            osc.shapeButtons[i].setRadioGroupId (groupId);
+            osc.shapeButtons[i].onClick = [this, o, i] {
+                oscControls[o].shapeButtons[i].setToggleState (true, juce::dontSendNotification);
+                oscControls[o].shapeAttachment->setValueAsCompleteGesture (static_cast<float> (i));
+            };
+            addAndMakeVisible (osc.shapeButtons[i]);
+        }
+
+        osc.shapeLabel.setText (name, juce::dontSendNotification);
+        osc.shapeLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        osc.shapeLabel.setJustificationType (juce::Justification::centredLeft);
+        addAndMakeVisible (osc.shapeLabel);
+
+        osc.shapeAttachment = std::make_unique<juce::ParameterAttachment> (
+            *p.apvts.getParameter (shapeId),
+            [this, o] (float newValue) {
+                auto index = static_cast<int> (std::round (newValue));
+                for (size_t i = 0; i < oscControls[o].shapeButtons.size(); ++i)
+                    oscControls[o].shapeButtons[i].setToggleState (static_cast<int> (i) == index,
+                                                                    juce::dontSendNotification);
+            },
+            nullptr);
+        osc.shapeAttachment->sendInitialUpdate();
+
+        osc.levelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+        osc.levelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
+        addAndMakeVisible (osc.levelSlider);
+        osc.levelLabel.setText (name, juce::dontSendNotification);
+        osc.levelLabel.setJustificationType (juce::Justification::centredLeft);
+        addAndMakeVisible (osc.levelLabel);
+        osc.levelAttachment = std::make_unique<SliderAttachment> (p.apvts, levelId, osc.levelSlider);
     }
 
-    waveShapeLabel.setText ("WAVE", juce::dontSendNotification);
-    waveShapeLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    waveShapeLabel.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (waveShapeLabel);
+    // Noise
+    noiseLabel.setText ("MIXER", juce::dontSendNotification);
+    noiseLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    noiseLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (noiseLabel);
 
-    waveShapeParamAttachment = std::make_unique<juce::ParameterAttachment> (
-        *p.apvts.getParameter (Parameters::waveShapeId),
-        [this] (float newValue) {
-            auto index = static_cast<int> (std::round (newValue));
-            for (size_t i = 0; i < waveShapeButtons.size(); ++i)
-                waveShapeButtons[i].setToggleState (static_cast<int> (i) == index,
-                                                    juce::dontSendNotification);
-        },
-        nullptr);
-    waveShapeParamAttachment->sendInitialUpdate();
+    osc3LevelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    osc3LevelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
+    addAndMakeVisible (osc3LevelSlider);
+    osc3LevelLabel.setText ("Noise", juce::dontSendNotification);
+    osc3LevelLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (osc3LevelLabel);
+    osc3LevelAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::noiseLevelId, osc3LevelSlider);
+
+    outputVolumeKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    outputVolumeKnob.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
+    addAndMakeVisible (outputVolumeKnob);
+    outputVolumeLabel.setText ("Volume", juce::dontSendNotification);
+    outputVolumeLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    outputVolumeLabel.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (outputVolumeLabel);
+    outputVolumeAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::outputVolumeId, outputVolumeKnob);
 
     // Filter type radio buttons
     for (size_t i = 0; i < filterTypeButtons.size(); ++i)
@@ -182,6 +222,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         {
             modSliders[e][d].setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             modSliders[e][d].setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 14);
+            modSliders[e][d].textFromValueFunction = [] (double v)
+            {
+                return juce::String (v == 0.0 ? 0.0 : v, 2);
+            };
             addAndMakeVisible (modSliders[e][d]);
 
             modAttachments[e][d] = std::make_unique<SliderAttachment> (
@@ -234,41 +278,61 @@ void PluginEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (leftPanel.toFloat(), 6.0f, 1.5f);
 
     // Vertical dividers inside left panel
-    auto inner = leftPanel.reduced (2);
-    auto col1W = 80;
-    auto col2W = 80;
-    auto remainW = inner.getWidth() - col1W - col2W;
-    auto col3W = remainW * 11 / 20;
-    auto col1X = inner.getX() + col1W;
-    auto col2X = col1X + col2W;
-    auto col3X = col2X + col3W;
+    auto inner    = leftPanel.reduced (2);
+    auto colSrcW  = 160;
+    auto col2W    = 120;
+    auto remainW  = inner.getWidth() - colSrcW - col2W;
+    auto col3W    = remainW * 11 / 20;
+    auto colSrcX  = inner.getX() + colSrcW;
+    auto col2X    = colSrcX + col2W;
+    auto col3X    = col2X + col3W;
 
     g.setColour (JuziLookAndFeel::divider);
-    g.drawVerticalLine (col1X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
-    g.drawVerticalLine (col2X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
-    g.drawVerticalLine (col3X, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+    // Inner divider between OSC1 and OSC2 (half-width, top portion only)
+    auto oscAreaH = 18 + 2 + 4 * 20 + 4; // approximate height of OSC buttons area
+    g.drawVerticalLine (inner.getX() + colSrcW / 2,
+                        static_cast<float> (inner.getY()),
+                        static_cast<float> (inner.getY() + oscAreaH));
+    // Main column dividers
+    g.drawVerticalLine (colSrcX, static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+    g.drawVerticalLine (col2X,   static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+    g.drawVerticalLine (col3X,   static_cast<float> (inner.getY()), static_cast<float> (inner.getBottom()));
+
+    // Horizontal divider between OSC section and Mixer within the source column
+    g.drawHorizontalLine (inner.getY() + oscAreaH + 40,
+                          static_cast<float> (inner.getX() + 4),
+                          static_cast<float> (colSrcX - 4));
+
+    // Horizontal divider above output volume label
+    if (outputVolumeDividerY > 0)
+        g.drawHorizontalLine (outputVolumeDividerY,
+                              static_cast<float> (inner.getX() + 4),
+                              static_cast<float> (colSrcX - 4));
 
     // Horizontal dividers between ADSRs
+    // Actual ADSR1 content: titleLabel(28) + gap(4) + display(50) + gap(3) + labels(14) + knobs(knobColW+14)
     auto adsrArea = inner.withLeft (col2X).withRight (col3X).reduced (4);
     auto knobColW = adsrArea.getWidth() / 4;
-    auto adsrSectionH = 18 + 14 + knobColW + 14;  // titleH + labelH + sliderH
-    auto adsrTopPad = 8;
-    auto adsrGap = 12;
+    auto adsrGap  = 12;
+    auto adsr1H   = 28 + 4 + 50 + 3 + 14 + (knobColW + 14); // full first section height
 
     for (size_t d = 1; d < numAdsrs; ++d)
     {
-        auto divY = adsrArea.getY() + adsrTopPad + static_cast<int> (d) * adsrSectionH
+        auto divY = adsrArea.getY() + static_cast<int> (d) * adsr1H
                     + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
         g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
     }
 
     // Horizontal dividers between LFOs
-    auto lfoArea = inner.withLeft (col3X).reduced (4);
-    auto lfoShapeH = static_cast<int> (waveShapeNames.size()) * 20;
-    auto lfoSectionH = 18 + 14 + juce::jmax (knobColW + 14, lfoShapeH);
+    // Actual LFO1 content: titleLabel(28) + gap(4) + visualiser(45) + gap(4) + labels(14) + controls
+    auto lfoArea    = inner.withLeft (col3X).reduced (4);
+    auto lfoShapeH  = static_cast<int> (waveShapeNames.size()) * 20;
+    auto lfoCtrlH   = juce::jmax (knobColW + 14, lfoShapeH);
+    auto lfo1H      = 28 + 4 + 45 + 4 + 14 + lfoCtrlH;
+
     for (size_t d = 1; d < numLfos; ++d)
     {
-        auto divY = lfoArea.getY() + adsrTopPad + static_cast<int> (d) * lfoSectionH
+        auto divY = lfoArea.getY() + static_cast<int> (d) * lfo1H
                     + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
         g.drawHorizontalLine (divY, static_cast<float> (col3X + 4), static_cast<float> (inner.getRight() - 4));
     }
@@ -276,10 +340,9 @@ void PluginEditor::paint (juce::Graphics& g)
     // Section header underlines
     auto headerY = static_cast<float> (inner.getY() + 28);
     g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (inner.getX() + 4), static_cast<float> (col1X - 4));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col1X + 4), static_cast<float> (col2X - 4));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col3X + 4), static_cast<float> (inner.getRight() - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (colSrcX + 4), static_cast<float> (col2X - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4),   static_cast<float> (col3X - 4));
+    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col3X + 4),   static_cast<float> (inner.getRight() - 4));
 
     // Mod matrix border
     g.setColour (JuziLookAndFeel::divider);
@@ -310,21 +373,58 @@ void PluginEditor::resized()
     auto modPanel  = panelArea.removeFromRight (170);
     auto leftPanel = panelArea.withRight (panelArea.getRight () - 4);
 
-    // Left panel columns: WaveShape, Filter fixed; ADSRs gets half of rest, LFOs sized to content
-    auto leftInner = leftPanel.reduced (4);
-    auto col1W = 80;  // Wave Shape
-    auto col2W = 80;  // Filter
-    auto remainW = leftInner.getWidth() - col1W - col2W;
-    auto col3W = remainW * 11 / 20;  // ADSRs get slightly more
+    // Left panel columns: OSC1+OSC2+Mixer (combined 160px), Filter, ADSRs, LFOs
+    auto leftInner  = leftPanel.reduced (4);
+    auto colSrcW    = 160; // OSC1 | OSC2 side by side, Mixer below
+    auto col2W      = 120;  // Filter
+    auto remainW    = leftInner.getWidth() - colSrcW - col2W;
+    auto col3W      = remainW * 11 / 20;  // ADSRs get slightly more
 
-    // --- Column 1: Wave Shape ---
-    auto waveCol = leftInner.removeFromLeft (col1W).reduced (4);
-    waveShapeLabel.setBounds (waveCol.removeFromTop (28));
-    waveCol.removeFromTop (4);
-    for (auto& button : waveShapeButtons)
-        button.setBounds (waveCol.removeFromTop (24));
+    // --- Combined OSC + Mixer column ---
+    auto srcArea = leftInner.removeFromLeft (colSrcW).reduced (4);
+    auto oscAreaH = 18 + 2 + 4 * 20;  // header + gap + 4 buttons = 100px
+    auto oscRow   = srcArea.removeFromTop (oscAreaH);
 
-    // --- Column 2: Filter ---
+    // OSC 1 (left half)
+    {
+        auto osc1Col = oscRow.removeFromLeft (oscRow.getWidth() / 2);
+        oscControls[0].shapeLabel.setBounds (osc1Col.removeFromTop (18));
+        osc1Col.removeFromTop (2);
+        for (auto& btn : oscControls[0].shapeButtons)
+            btn.setBounds (osc1Col.removeFromTop (20));
+    }
+
+    // OSC 2 (right half)
+    {
+        oscControls[1].shapeLabel.setBounds (oscRow.removeFromTop (18));
+        oscRow.removeFromTop (2);
+        for (auto& btn : oscControls[1].shapeButtons)
+            btn.setBounds (oscRow.removeFromTop (20));
+    }
+
+    // Mixer below, spanning full column width
+    srcArea.removeFromTop (48);
+    noiseLabel.setBounds (srcArea.removeFromTop (18));
+    srcArea.removeFromTop (4);
+    auto mixLabelW = 38;
+    for (auto [label, slider] : { std::pair<juce::Label*, juce::Slider*> { &oscControls[0].levelLabel, &oscControls[0].levelSlider },
+                                   { &oscControls[1].levelLabel, &oscControls[1].levelSlider },
+                                   { &osc3LevelLabel, &osc3LevelSlider } })
+    {
+        auto row = srcArea.removeFromTop (20);
+        label->setBounds (row.removeFromLeft (mixLabelW));
+        slider->setBounds (row);
+        srcArea.removeFromTop (4);
+    }
+
+    // Output volume knob centred below mixer
+    srcArea.removeFromTop (8);
+    auto outKnobSize = 90;
+    outputVolumeDividerY = srcArea.getY();
+    srcArea.removeFromTop (10);
+    outputVolumeLabel.setBounds (srcArea.removeFromTop (16));
+    auto knobArea = srcArea.removeFromTop (outKnobSize);
+    outputVolumeKnob.setBounds (knobArea.withSizeKeepingCentre (outKnobSize, outKnobSize));
     auto filterCol = leftInner.removeFromLeft (col2W).reduced (4);
     filterTypeLabel.setBounds (filterCol.removeFromTop (28));
     filterCol.removeFromTop (4);
@@ -359,8 +459,8 @@ void PluginEditor::resized()
         ctrl.display.setBounds (adsrCol.removeFromTop (50));
         adsrCol.removeFromTop (3);
 
-        auto labelRow = adsrCol.removeFromTop (labelH);
-        auto knobArea = adsrCol.removeFromTop (sliderH);
+        auto labelRow  = adsrCol.removeFromTop (labelH);
+        auto adsrArea  = adsrCol.removeFromTop (sliderH);
         auto labelWidth = labelRow.getWidth() / 4;
 
         ctrl.attackLabel.setBounds  (labelRow.removeFromLeft (labelWidth));
@@ -368,10 +468,10 @@ void PluginEditor::resized()
         ctrl.sustainLabel.setBounds (labelRow.removeFromLeft (labelWidth));
         ctrl.releaseLabel.setBounds (labelRow.removeFromLeft (labelWidth));
 
-        ctrl.attackSlider.setBounds  (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.decaySlider.setBounds   (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.sustainSlider.setBounds (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.releaseSlider.setBounds (knobArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.attackSlider.setBounds  (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.decaySlider.setBounds   (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.sustainSlider.setBounds (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
+        ctrl.releaseSlider.setBounds (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
     }
 
     // --- Column 4: LFOs stacked ---

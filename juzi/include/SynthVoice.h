@@ -32,7 +32,8 @@ public:
 
     void setAdsrParameters (size_t index, const juce::ADSR::Parameters& params);
     void setModAmounts (const std::array<std::array<float, numModDests>, numModSources>& amounts);
-    void setWaveShape (WaveShape shape);
+    void setOscWaveShape (size_t index, WaveShape shape);
+    void setMixLevels (float osc1, float osc2, float noise);
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
@@ -54,9 +55,11 @@ private:
         {{ 0.0f, 0.0f }}
     }};
 
-    WaveShape waveShape = WaveShape::Sine;
-
-    Oscillator oscillator;
+    std::array<WaveShape, numOscs>  oscShapes  = { WaveShape::Sine, WaveShape::Sine };
+    std::array<Oscillator, numOscs> oscillators;
+    std::array<float, numOscs>      oscLevels  = { 1.0f, 0.0f };
+    float noiseLevel = 0.0f;
+    juce::Random noiseRandom;
     float level = 0.0f;
 
     juce::dsp::StateVariableTPTFilter<float> filter;
