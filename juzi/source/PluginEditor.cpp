@@ -71,13 +71,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     noiseLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (noiseLabel);
 
-    osc3LevelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    osc3LevelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
-    addAndMakeVisible (osc3LevelSlider);
-    osc3LevelLabel.setText ("Noise", juce::dontSendNotification);
-    osc3LevelLabel.setJustificationType (juce::Justification::centredLeft);
-    addAndMakeVisible (osc3LevelLabel);
-    osc3LevelAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::noiseLevelId, osc3LevelSlider);
+    noiseLevelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    noiseLevelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
+    addAndMakeVisible (noiseLevelSlider);
+    noiseLevelLabel.setText ("Noise", juce::dontSendNotification);
+    noiseLevelLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (noiseLevelLabel);
+    noiseLevelAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::noiseLevelId, noiseLevelSlider);
 
     outputVolumeKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     outputVolumeKnob.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
@@ -409,7 +409,7 @@ void PluginEditor::resized()
     auto mixLabelW = 38;
     for (auto [label, slider] : { std::pair<juce::Label*, juce::Slider*> { &oscControls[0].levelLabel, &oscControls[0].levelSlider },
                                    { &oscControls[1].levelLabel, &oscControls[1].levelSlider },
-                                   { &osc3LevelLabel, &osc3LevelSlider } })
+                                   { &noiseLevelLabel, &noiseLevelSlider } })
     {
         auto row = srcArea.removeFromTop (20);
         label->setBounds (row.removeFromLeft (mixLabelW));

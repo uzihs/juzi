@@ -45,9 +45,9 @@ private:
 
     // Noise column (level only)
     juce::Label  noiseLabel;
-    juce::Slider osc3LevelSlider;
-    juce::Label  osc3LevelLabel;
-    std::unique_ptr<SliderAttachment> osc3LevelAttachment;
+    juce::Slider noiseLevelSlider;
+    juce::Label  noiseLevelLabel;
+    std::unique_ptr<SliderAttachment> noiseLevelAttachment;
 
     // Output volume knob
     juce::Slider outputVolumeKnob;
