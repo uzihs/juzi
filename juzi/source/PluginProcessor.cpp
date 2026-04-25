@@ -46,7 +46,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
-    auto currentWaveShape  = static_cast<WaveShape> (parameters.waveShape.getIndex());
     auto currentFilterType = static_cast<FilterType> (parameters.filterType.getIndex());
     auto currentCutoff     = parameters.cutoff.get();
 
@@ -73,14 +72,18 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 lfo.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex()));
             }
 
-            voice->setWaveShape (currentWaveShape);
-            voice->setFilterType (currentFilterType);
+            for (size_t o = 0; o < numOscs; ++o)
+                voice->setOscWaveShape (o, static_cast<WaveShape> (parameters.oscs[o].shape->getIndex()));
+
+            voice->setMixLevels (parameters.oscs[0].level->get(), parameters.oscs[1].level->get(), parameters.noiseLevel.get());
+            voice->setFilterType     (currentFilterType);
             voice->setCutoffFrequency (currentCutoff);
         }
     }
 
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
+    buffer.applyGain (parameters.outputVolume.get());
 
     // --- Oscilloscope push (left channel) ---
     if (auto* vis = oscVisualiser.load())

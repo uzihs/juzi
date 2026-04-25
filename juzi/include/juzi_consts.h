@@ -23,6 +23,7 @@ enum class FilterType
 };
 inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass", "Band Pass" };
 
+static constexpr size_t numOscs  = 2;
 static constexpr int numAdsrs = 2;
 static constexpr int numLfos = 2;
 inline const juce::StringArray modSourceNames { "ADSR1", "ADSR2", "LFO1", "LFO2" };

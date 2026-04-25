@@ -28,14 +28,35 @@ private:
     juce::Label versionLabel;
     juce::MidiKeyboardComponent keyboardComponent;
 
-    // Wave shape column
-    static constexpr int waveShapeRadioGroupId = 1001;
-    std::array<juce::ToggleButton, 4> waveShapeButtons;
-    juce::Label waveShapeLabel;
-    std::unique_ptr<juce::ParameterAttachment> waveShapeParamAttachment;
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+
+    // Oscillator controls (shape radio buttons + level slider), one per oscillator
+    struct OscControls
+    {
+        std::array<juce::ToggleButton, 4> shapeButtons;
+        juce::Label shapeLabel;
+        std::unique_ptr<juce::ParameterAttachment> shapeAttachment;
+        juce::Slider levelSlider;
+        juce::Label  levelLabel;
+        std::unique_ptr<SliderAttachment> levelAttachment;
+    };
+    static constexpr int oscShapeRadioGroupBase = 1001;
+    std::array<OscControls, numOscs> oscControls;
+
+    // Noise column (level only)
+    juce::Label  noiseLabel;
+    juce::Slider osc3LevelSlider;
+    juce::Label  osc3LevelLabel;
+    std::unique_ptr<SliderAttachment> osc3LevelAttachment;
+
+    // Output volume knob
+    juce::Slider outputVolumeKnob;
+    juce::Label  outputVolumeLabel;
+    std::unique_ptr<SliderAttachment> outputVolumeAttachment;
+    int outputVolumeDividerY = 0;  // set in resized(), used in paint()
 
     // Filter column
-    static constexpr int filterTypeRadioGroupId = 1002;
+    static constexpr int filterTypeRadioGroupId = 2001;
     std::array<juce::ToggleButton, 4> filterTypeButtons;
     juce::Label filterTypeLabel;
     std::unique_ptr<juce::ParameterAttachment> filterTypeParamAttachment;
@@ -43,7 +64,6 @@ private:
     juce::Slider cutoffSlider;
     juce::Label  cutoffLabel;
 
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     std::unique_ptr<SliderAttachment> cutoffAttachment;
 
     // ADSR columns

@@ -4,7 +4,7 @@
 
   ID:               juzi
   vendor:           JuziAudio
-  version:          0.1.0
+  version:          0.3.0
   name:             Juzi Synthesiser
   description:      A simple sine synth with keyboard UI
   dependencies:     juce_audio_utils, juce_dsp
