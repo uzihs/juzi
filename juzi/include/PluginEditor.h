@@ -12,7 +12,8 @@ namespace juzi
 
 class PluginProcessor;
 
-class PluginEditor final : public juce::AudioProcessorEditor
+class PluginEditor final : public juce::AudioProcessorEditor,
+                           private juce::ChangeListener
 {
 public:
     explicit PluginEditor (PluginProcessor& processor);
@@ -27,6 +28,16 @@ private:
 
     juce::Label versionLabel;
     juce::MidiKeyboardComponent keyboardComponent;
+
+    // Preset bar
+    juce::TextButton prevPresetButton { "<" };
+    juce::TextButton nextPresetButton { ">" };
+    juce::TextButton savePresetButton { "Save" };
+    juce::ComboBox   presetCombo;
+
+    void changeListenerCallback (juce::ChangeBroadcaster* source) override;
+    void refreshPresetCombo();
+    void promptSavePreset();
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 

@@ -72,6 +72,21 @@ target_compile_definitions(Juzi PRIVATE
 
 juce_add_module(juzi ALIAS_NAMESPACE juzi_ns)
 
+# Factory presets embedded as binary resources. Add new *.juzipreset files
+# here to ship them with the plugin.
+juce_add_binary_data(JuziPresetData
+  HEADER_NAME PresetData.h
+  NAMESPACE   PresetData
+  SOURCES
+    "juzi/presets/Init.juzipreset"
+    "juzi/presets/Pluck.juzipreset"
+    "juzi/presets/Saw Pad.juzipreset"
+    "juzi/presets/Wobble Bass.juzipreset"
+    "juzi/presets/Noise Sweep.juzipreset"
+    "juzi/presets/Dual Lead.juzipreset"
+)
+target_link_libraries(juzi INTERFACE JuziPresetData)
+
 # --- Auto-increment build number on every build ---
 add_custom_target(IncrementBuildNumber ALL
   COMMAND ${CMAKE_COMMAND}

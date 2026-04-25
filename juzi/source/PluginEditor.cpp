@@ -20,6 +20,27 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     versionLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (versionLabel);
 
+    // Preset bar
+    presetCombo.setTextWhenNothingSelected ("(no preset)");
+    presetCombo.onChange = [this] {
+        auto id = presetCombo.getSelectedId();
+        if (id <= 0) return;
+        auto idx = id - 1;
+        if (idx != processorRef.presetManager.getCurrentIndex())
+            processorRef.presetManager.loadPreset (idx);
+    };
+    addAndMakeVisible (presetCombo);
+
+    prevPresetButton.onClick = [this] { processorRef.presetManager.loadPrevious(); };
+    nextPresetButton.onClick = [this] { processorRef.presetManager.loadNext(); };
+    savePresetButton.onClick = [this] { promptSavePreset(); };
+    addAndMakeVisible (prevPresetButton);
+    addAndMakeVisible (nextPresetButton);
+    addAndMakeVisible (savePresetButton);
+
+    processorRef.presetManager.addChangeListener (this);
+    refreshPresetCombo();
+
     // Oscillator shape buttons and level sliders
     for (size_t o = 0; o < numOscs; ++o)
     {
@@ -254,6 +275,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
+    processorRef.presetManager.removeChangeListener (this);
+
     processorRef.oscVisualiser.store (nullptr);
     for (size_t l = 0; l < numLfos; ++l)
         processorRef.lfoVisualisers[l].store (nullptr);
@@ -261,12 +284,66 @@ PluginEditor::~PluginEditor()
     setLookAndFeel (nullptr);
 }
 
+void PluginEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
+{
+    if (source == &processorRef.presetManager)
+        refreshPresetCombo();
+}
+
+void PluginEditor::refreshPresetCombo()
+{
+    auto& pm = processorRef.presetManager;
+    presetCombo.clear (juce::dontSendNotification);
+
+    const auto& names = pm.getPresetNames();
+    const auto numInternal = pm.getNumInternalPresets();
+
+    for (int i = 0; i < names.size(); ++i)
+    {
+        if (i == numInternal && numInternal > 0)
+            presetCombo.addSeparator();
+        presetCombo.addItem (names[i], i + 1);
+    }
+
+    auto idx = pm.getCurrentIndex();
+    if (idx >= 0)
+        presetCombo.setSelectedId (idx + 1, juce::dontSendNotification);
+
+    prevPresetButton.setEnabled (idx > 0);
+    nextPresetButton.setEnabled (idx + 1 < names.size());
+}
+
+void PluginEditor::promptSavePreset()
+{
+    auto& pm = processorRef.presetManager;
+    auto initialName = pm.getCurrentIndex() >= 0
+                         ? pm.getPresetNames()[pm.getCurrentIndex()]
+                         : juce::String();
+
+    auto dialog = std::make_unique<juce::AlertWindow> (
+        "Save Preset", "Enter a name for the preset:",
+        juce::MessageBoxIconType::NoIcon, this);
+    dialog->addTextEditor ("name", initialName);
+    dialog->addButton ("Save",   1, juce::KeyPress (juce::KeyPress::returnKey));
+    dialog->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+
+    auto* dialogPtr = dialog.get();
+    dialogPtr->enterModalState (true,
+        juce::ModalCallbackFunction::create (
+            [this, owned = std::move (dialog)] (int result) mutable
+            {
+                if (result == 1)
+                    processorRef.presetManager.savePreset (owned->getTextEditorContents ("name"));
+            }),
+        false);
+}
+
 void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (JuziLookAndFeel::bgDark);
 
     auto bounds = getLocalBounds().reduced (4);
-    bounds.removeFromTop (18);
+    bounds.removeFromTop (26);
     bounds.removeFromBottom (82); // keyboard
 
     // Split: left panel and right mod matrix
@@ -359,7 +436,18 @@ void PluginEditor::paint (juce::Graphics& g)
 void PluginEditor::resized()
 {
     auto area = getLocalBounds();
-    versionLabel.setBounds (area.removeFromTop (20));
+
+    auto topBar = area.removeFromTop (28);
+    versionLabel.setBounds (topBar.removeFromLeft (140));
+
+    topBar.reduce (4, 2);
+    savePresetButton.setBounds (topBar.removeFromRight (60));
+    topBar.removeFromRight (6);
+    nextPresetButton.setBounds (topBar.removeFromRight (28));
+    topBar.removeFromRight (2);
+    prevPresetButton.setBounds (topBar.removeFromLeft (28));
+    topBar.removeFromLeft (2);
+    presetCombo.setBounds (topBar);
 
     // Keyboard at bottom, centred
     auto keyboardArea = area.removeFromBottom (80);

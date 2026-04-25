@@ -11,7 +11,8 @@ PluginProcessor::PluginProcessor()
                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
     keyboardState(),
     apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout()),
-    parameters (apvts)
+    parameters (apvts),
+    presetManager (apvts)
 {
     for (int i = 0; i < numVoices; ++i)
         synthesiser.addVoice (new SynthVoice());
@@ -137,9 +138,20 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    // The standalone wrapper auto-restores last-session state on every launch,
+    // which would defeat starting on the "Init" preset. Skip it for standalone;
+    // hosts (DAWs) still get proper session recall.
+    if (wrapperType == wrapperType_Standalone)
+        return;
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    {
         if (xml->hasTagName (apvts.state.getType()))
+        {
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            presetManager.clearCurrentSelection();
+        }
+    }
 }
 
 } // namespace juzi
