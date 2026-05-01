@@ -295,7 +295,7 @@ void PluginEditor::refreshPresetCombo()
     auto& pm = processorRef.presetManager;
     presetCombo.clear (juce::dontSendNotification);
 
-    const auto& names = pm.getPresetNames();
+    const auto names = pm.getPresetNames();
     const auto numInternal = pm.getNumInternalPresets();
 
     for (int i = 0; i < names.size(); ++i)
@@ -316,8 +316,9 @@ void PluginEditor::refreshPresetCombo()
 void PluginEditor::promptSavePreset()
 {
     auto& pm = processorRef.presetManager;
+    const auto names = pm.getPresetNames();
     auto initialName = pm.getCurrentIndex() >= 0
-                         ? pm.getPresetNames()[pm.getCurrentIndex()]
+                         ? names[pm.getCurrentIndex()]
                          : juce::String();
 
     auto dialog = std::make_unique<juce::AlertWindow> (

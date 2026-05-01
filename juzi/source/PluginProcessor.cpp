@@ -27,7 +27,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
-        if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
+        auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i));
+        if (voice != nullptr)
             voice->prepareFilter (sampleRate, samplesPerBlock);
     }
 
@@ -58,7 +59,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     for (int i = 0; i < synthesiser.getNumVoices(); ++i)
     {
-        if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
+        auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i));
+        if (voice != nullptr)
         {
             for (size_t e = 0; e < numAdsrs; ++e)
                 voice->setAdsrParameters (e, parameters.adsrs[e].get());
@@ -87,14 +89,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     buffer.applyGain (parameters.outputVolume.get());
 
     // --- Oscilloscope push (left channel) ---
-    if (auto* vis = oscVisualiser.load())
+    auto* vis = oscVisualiser.load();
+    if (vis != nullptr)
         vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples());
 
     // --- LFO display push ---
     lfoDisplayBuf.setSize (1, buffer.getNumSamples(), false, false, true);
     for (size_t l = 0; l < numLfos; ++l)
     {
-        if (auto* vis = lfoVisualisers[l].load())
+        auto* lfoVis = lfoVisualisers[l].load();
+        if (lfoVis != nullptr)
         {
             auto& osc = displayOscillators[l];
             osc.setShape  (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex()));
@@ -104,7 +108,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             for (int s = 0; s < buffer.getNumSamples(); ++s)
                 data[s] = osc.getNextSample();
 
-            vis->pushBuffer (lfoDisplayBuf);
+            lfoVis->pushBuffer (lfoDisplayBuf);
         }
     }
 }
@@ -144,7 +148,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (wrapperType == wrapperType_Standalone)
         return;
 
-    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml != nullptr)
     {
         if (xml->hasTagName (apvts.state.getType()))
         {

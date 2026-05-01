@@ -23,14 +23,38 @@ PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s)
     : apvts (s)
 {
     registerInternalPresets();
-    refreshInternal();
+    refreshPresetsList();
 
     // Default to the first internal preset on launch (typically "Init").
-    if (! internalPresets.empty())
+    if (! presets.empty() && presets.front().isInternal())
     {
-        apvts.replaceState (internalPresets.front().state.createCopy());
+        apvts.replaceState (presets.front().getInternalState().createCopy());
         currentIndex = 0;
     }
+}
+
+juce::StringArray PresetManager::getPresetNames() const
+{
+    juce::StringArray names;
+    names.ensureStorageAllocated (getNumPresets());
+
+    for (const auto& preset : presets)
+        names.add (preset.name);
+
+    return names;
+}
+
+int PresetManager::getNumInternalPresets() const noexcept
+{
+    int count = 0;
+    for (const auto& preset : presets)
+    {
+        if (! preset.isInternal())
+            break;
+        ++count;
+    }
+
+    return count;
 }
 
 void PresetManager::clearCurrentSelection()
@@ -43,6 +67,8 @@ void PresetManager::clearCurrentSelection()
 
 void PresetManager::registerInternalPresets()
 {
+    presets.clear();
+
     const juce::String extension (fileExtension);
 
     for (int i = 0; i < PresetData::namedResourceListSize; ++i)
@@ -71,14 +97,10 @@ void PresetManager::registerInternalPresets()
         }
 
         auto presetName = originalName.upToLastOccurrenceOf (extension, false, true);
-        internalPresets.push_back ({ presetName, juce::ValueTree::fromXml (*inner) });
+        presets.push_back ({ presetName, juce::ValueTree::fromXml (*inner) });
     }
 
-    std::sort (internalPresets.begin(), internalPresets.end(),
-               [] (const InternalPreset& a, const InternalPreset& b)
-               {
-                   return internalPresetLess (a.name, b.name);
-               });
+    std::ranges::sort (presets, internalPresetLess, &PresetEntry::name);
 }
 
 juce::File PresetManager::getPresetsDirectory() const
@@ -93,64 +115,91 @@ juce::File PresetManager::getPresetsDirectory() const
     return dir;
 }
 
-void PresetManager::refreshInternal()
+void PresetManager::refreshPresetsList()
 {
-    const auto numInternal = static_cast<int> (internalPresets.size());
+    const auto numInternal = getNumInternalPresets();
+    const auto numPresets = getNumPresets();
 
-    auto previousName = (currentIndex >= 0 && currentIndex < presetNames.size())
-                          ? presetNames[currentIndex]
+    // Keep the right selection after the refresh: if the previously selected preset is still present, select it; otherwise, clear selection. 
+    //  User presets are matched by file reference first (handles renaming), then by name (handles duplicates and missing files). 
+    //  Internal presets are matched by name.
+    auto previousName = (currentIndex >= 0 && juce::isPositiveAndBelow (currentIndex, numPresets))
+                          ? presets[static_cast<size_t> (currentIndex)].name
                           : juce::String();
-    bool previousWasInternal = currentIndex >= 0 && currentIndex < numInternal;
+    bool previousWasInternal = currentIndex >= 0
+                                 && juce::isPositiveAndBelow (currentIndex, numPresets)
+                                 && presets[static_cast<size_t> (currentIndex)].isInternal();
+    auto previousUserFile = (! previousWasInternal
+                              && currentIndex >= 0
+                              && juce::isPositiveAndBelow (currentIndex, numPresets))
+                              ? presets[static_cast<size_t> (currentIndex)].getUserFile()
+                              : juce::File();
 
-    userPresetFiles.clearQuick();
-    presetNames.clearQuick();
+    std::erase_if (presets,
+                   [] (const PresetEntry& p)
+                   {
+                       return ! p.isInternal();
+                   });
 
-    for (auto& ip : internalPresets)
-        presetNames.add (ip.name);
-
-    juce::Array<juce::File> found;
-    getPresetsDirectory().findChildFiles (found, juce::File::findFiles, false,
+    juce::Array<juce::File> foundFiles;
+    getPresetsDirectory().findChildFiles (foundFiles, juce::File::findFiles, false,
                                           juce::String ("*") + fileExtension);
 
-    std::sort (found.begin(), found.end(),
-               [] (const juce::File& a, const juce::File& b)
-               {
-                   return a.getFileNameWithoutExtension()
-                              .compareIgnoreCase (b.getFileNameWithoutExtension()) < 0;
-               });
+    std::ranges::sort (foundFiles,
+                       [] (const juce::File& a, const juce::File& b)
+                       {
+                           return a.getFileNameWithoutExtension()
+                                      .compareIgnoreCase (b.getFileNameWithoutExtension()) < 0;
+                       });
 
-    for (auto& f : found)
-    {
-        userPresetFiles.add (f);
-        presetNames.add (f.getFileNameWithoutExtension());
-    }
+    for (auto& f : foundFiles)
+        presets.push_back ({ f.getFileNameWithoutExtension(), f });
 
+    // Restore selection if possible, otherwise default to no selection.
     if (previousName.isEmpty())
     {
         currentIndex = -1;
     }
     else if (previousWasInternal)
     {
-        currentIndex = presetNames.indexOf (previousName);
-    }
-    else
-    {
         currentIndex = -1;
-        for (int i = numInternal; i < presetNames.size(); ++i)
+        for (int i = 0; i < numInternal; ++i)
         {
-            if (presetNames[i] == previousName)
+            if (presets[static_cast<size_t> (i)].name == previousName)
             {
                 currentIndex = i;
                 break;
             }
         }
     }
-}
+    else
+    {
+        currentIndex = -1;
+        for (int i = numInternal; i < getNumPresets(); ++i)
+        {
+            const auto& preset = presets[static_cast<size_t> (i)];
+            if (preset.isInternal())
+                continue;
 
-void PresetManager::refresh()
-{
-    refreshInternal();
-    sendChangeMessage();
+            if (preset.getUserFile() == previousUserFile)
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+
+        if (currentIndex == -1)
+        {
+            for (int i = numInternal; i < getNumPresets(); ++i)
+            {
+                if (presets[static_cast<size_t> (i)].name == previousName)
+                {
+                    currentIndex = i;
+                    break;
+                }
+            }
+        }
+    }
 }
 
 bool PresetManager::loadFromFile (const juce::File& file)
@@ -172,17 +221,17 @@ bool PresetManager::loadFromFile (const juce::File& file)
 
 bool PresetManager::loadPreset (int index)
 {
-    if (! juce::isPositiveAndBelow (index, presetNames.size()))
+    if (! juce::isPositiveAndBelow (index, getNumPresets()))
         return false;
 
-    const auto numInternal = static_cast<int> (internalPresets.size());
-    if (index < numInternal)
+    const auto& preset = presets[static_cast<size_t> (index)];
+    if (preset.isInternal())
     {
-        apvts.replaceState (internalPresets[static_cast<size_t> (index)].state.createCopy());
+        apvts.replaceState (preset.getInternalState().createCopy());
     }
     else
     {
-        if (! loadFromFile (userPresetFiles.getReference (index - numInternal)))
+        if (! loadFromFile (preset.getUserFile()))
             return false;
     }
 
@@ -194,7 +243,7 @@ bool PresetManager::loadPreset (int index)
 void PresetManager::loadNext()
 {
     auto next = currentIndex + 1;
-    if (next < presetNames.size())
+    if (next < getNumPresets())
         loadPreset (next);
 }
 
@@ -215,19 +264,27 @@ bool PresetManager::savePreset (const juce::String& rawName)
     auto file = getPresetsDirectory().getChildFile (safeName + fileExtension);
 
     juce::XmlElement root (xmlRootTag);
-    if (auto inner = apvts.copyState().createXml())
+    auto inner = apvts.copyState().createXml();
+    if (inner)
         root.addChildElement (inner.release());
 
     if (! file.replaceWithText (root.toString()))
         return false;
 
-    refreshInternal();
+    refreshPresetsList();
 
     // Resolve by file (avoids name collisions with internal presets).
-    auto userIdx = userPresetFiles.indexOf (file);
-    currentIndex = userIdx >= 0
-                     ? static_cast<int> (internalPresets.size()) + userIdx
-                     : -1;
+    currentIndex = -1;
+    const auto numInternal = getNumInternalPresets();
+    for (int i = numInternal; i < getNumPresets(); ++i)
+    {
+        const auto& preset = presets[static_cast<size_t> (i)];
+        if (! preset.isInternal() && preset.getUserFile() == file)
+        {
+            currentIndex = i;
+            break;
+        }
+    }
 
     sendChangeMessage();
     return true;

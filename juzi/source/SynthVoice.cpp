@@ -30,6 +30,7 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity,
     for (auto& adsr : adsrs)
     {
         adsr.setSampleRate (getSampleRate());
+        adsr.setParameters (adsrParams[static_cast<size_t> (&adsr - adsrs.data())]);
         adsr.noteOn();
     }
 
@@ -65,9 +66,6 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
 {
     if (! isVoiceActive())
         return;
-
-    for (size_t e = 0; e < static_cast<size_t> (numAdsrs); ++e)
-        adsrs[e].setParameters (adsrParams[e]);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {

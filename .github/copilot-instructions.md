@@ -20,7 +20,7 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 
 ## C++ Standards and Practices
 
-- Target **C++17** minimum (or newer if JUCE and all target platforms support it).
+- Target **C++20** minimum (or newer if JUCE and all target platforms support it).
 - Follow the ISO C++ Standard, C++ Core Guidelines, and CERT C++ where applicable.
 - Prefer RAII and value semantics; make ownership and lifetimes explicit; avoid manual memory management.
 - Use `std::unique_ptr` and `juce::OwnedArray` / JUCE smart pointer types where appropriate.
@@ -59,7 +59,15 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 - Prioritise clarity, maintainability, and reliability.
 - Keep solutions simple and focused; avoid over-engineering.
 - Only add comments where the logic isn't self-evident.
+- Don't use assignment in `if` expressions.
 - Follow JUCE naming conventions for JUCE-derived classes (PascalCase for types, camelCase for methods/variables).
+
+## Session Learnings (May 2026)
+
+- **ADSR lifecycle rule (critical):** Do not call `juce::ADSR::setParameters()` continuously during active playback. Apply ADSR parameters at safe transition points (e.g. before `noteOn`) to avoid envelope discontinuities and clicks.
+- For click/pop bugs, prefer a hypothesis-driven DSP workflow: isolate likely signal discontinuities first (voice lifecycle, envelope transitions, oscillator/filter resets), validate each change audibly, and keep only causal fixes.
+- If a mitigation does not address the root cause (for example a temporary de-click smoothing layer), remove it to keep the signal path minimal and easier to reason about.
+- When code readability improves without behavior change, prefer modern C++ cleanup patterns used in this repo (e.g., `std::ranges::sort`, `std::erase_if`, explicit local variables instead of assignment in `if` expressions).
 
 ## Software Engineering Guidance
 

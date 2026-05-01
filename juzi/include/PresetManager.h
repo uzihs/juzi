@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_core/juce_core.h>
+#include <variant>
 
 namespace juzi
 {
@@ -26,10 +27,9 @@ public:
 
     juce::File getPresetsDirectory() const;
 
-    void refresh();
-    const juce::StringArray& getPresetNames() const noexcept { return presetNames; }
+    juce::StringArray getPresetNames() const;
     int  getCurrentIndex()        const noexcept { return currentIndex; }
-    int  getNumInternalPresets()  const noexcept { return static_cast<int> (internalPresets.size()); }
+    int  getNumInternalPresets()  const noexcept;
 
     bool loadPreset (int index);
     void loadNext();
@@ -42,21 +42,24 @@ public:
     void clearCurrentSelection();
 
 private:
-    struct InternalPreset
+    struct PresetEntry
     {
-        juce::String    name;
-        juce::ValueTree state;
+        juce::String name;
+        std::variant<juce::ValueTree, juce::File> source;
+
+        bool isInternal() const noexcept { return std::holds_alternative<juce::ValueTree> (source); }
+        const juce::ValueTree& getInternalState() const noexcept { return std::get<juce::ValueTree> (source); }
+        const juce::File& getUserFile() const noexcept { return std::get<juce::File> (source); }
     };
 
     void registerInternalPresets();
-    void refreshInternal();
+    void refreshPresetsList();
     bool loadFromFile (const juce::File&);
+    int getNumPresets() const noexcept { return static_cast<int> (presets.size()); }
 
     juce::AudioProcessorValueTreeState& apvts;
-    std::vector<InternalPreset> internalPresets;
-    juce::Array<juce::File>     userPresetFiles;
-    juce::StringArray           presetNames;   // internal names, then user names
-    int                         currentIndex = -1;
+    std::vector<PresetEntry> presets; // internal presets first, then user presets
+    int                      currentIndex = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetManager)
 };
