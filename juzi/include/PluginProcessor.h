@@ -49,7 +49,8 @@ public:
 private:
     juce::Synthesiser synthesiser;
 
-    static constexpr int numVoices = 8;
+    // JW: This seems a bit out of context. Either move it to juzi_const.h or to where it's used. `auto` could be used here as well.
+    static constexpr auto numVoices = 8;
 
     // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
     // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff modulation).

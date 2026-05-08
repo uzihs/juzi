@@ -14,6 +14,7 @@ TEST(SynthVoiceTest, ProducesSoundWhenNoteIsPlayed)
     juce::MidiBuffer midiBuffer;
     midiBuffer.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
 
+    // JW: Nitpicking: Extract 512 to a constant
     juce::AudioBuffer<float> buffer (2, 512);
     buffer.clear();
 

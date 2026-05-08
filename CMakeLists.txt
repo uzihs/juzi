@@ -20,6 +20,7 @@ endif()
 
 set(LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libs)
 
+# JW: Interesting approach!
 # --- Version / build-number generation ---
 set(BUILD_NUMBER_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildNumber.txt")
 set(VERSION_HEADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h")
@@ -70,6 +71,8 @@ target_compile_definitions(Juzi PRIVATE
   JUCE_VST3_CAN_REPLACE_VST2=0
 )
 
+# JW: I'd use namespace "juzi" or "uzi" here, that's the typical C++ convention (max 3 letters)
+# I'd keep the namespace consistent with the namespace you used in code.
 juce_add_module(juzi ALIAS_NAMESPACE juzi_ns)
 
 # --- Auto-increment build number on every build ---
