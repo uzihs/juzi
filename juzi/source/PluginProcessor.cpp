@@ -111,6 +111,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 data[s] = osc.getNextSample();
 
             // JW: Calling AudioVisualiserComponent::pushBuffer() from the audio thread creates a race condition, because the "pushed" data is read on the GUI thread and the AudioVisualiserComponent has no synchronization mechanism. The same holds for the LFO visualization.
+            // JW: What if the user closes the Editor exactly at this spot? Then vis is nullptr and  the following line is Undefined Behavior (very bad). Again, Editor should depend on the Processor, not the other way around.
             vis->pushBuffer (lfoDisplayBuf);
         }
     }

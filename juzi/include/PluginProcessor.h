@@ -43,6 +43,8 @@ public:
     // Waveform visualiser hooks (set/cleared by PluginEditor).
     // Thread-safety note: relies on the host stopping/suspending the audio thread before
     // destroying the editor. Pointers are cleared in ~PluginEditor() before members are destroyed.
+    // JW: PluginProcessor should not reference GUI objects because that makes Processor and Editor depend on each other (coupling). The Editor should depend on the Processor.
+    // See the complete tremolo audio plugin project for an example implementation of retreiving samples from the Processor.
     std::atomic<WaveformDisplay*> oscVisualiser { nullptr };
     std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers {};
 
