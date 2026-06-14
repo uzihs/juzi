@@ -39,7 +39,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     addChoice (osc2ShapeId,  "OSC 2 Shape", waveShapeNames);
     addFloat  (osc2LevelId,  "OSC 2 Level", 0.0f, 1.0f, 0.0f);
     addFloat  (noiseLevelId,    "Noise Level",    0.0f, 1.0f, 0.0f);
-    addFloat  (outputVolumeId,  "Output Volume",  0.0f, 1.0f, 0.8f);
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { outputVolumeId, 2 },
+        "Output Volume",
+        juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f),
+        juce::Decibels::gainToDecibels (0.8f),
+        juce::AudioParameterFloatAttributes{}.withLabel (" dB")));
 
     for (auto i = 0; i < numAdsrs; ++i)
     {
