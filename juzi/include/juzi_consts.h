@@ -43,7 +43,7 @@ inline constexpr std::array modSources {
     ModSourceInfo { ModSourceType::LFO,  1 }
 };
 
-static constexpr int numModSources = static_cast<int> (modSources.size());
+static constexpr auto numModSources = static_cast<int> (modSources.size());
 
 enum class ModDest
 {
@@ -52,6 +52,6 @@ enum class ModDest
     LastModDest
 };
 inline const juce::StringArray modDestNames { "VCA", "Filter" };
-static constexpr int numModDests = static_cast<int>(ModDest::LastModDest);
+static constexpr auto numModDests = static_cast<int>(ModDest::LastModDest);
 
 }
