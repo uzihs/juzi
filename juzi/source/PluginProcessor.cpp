@@ -13,6 +13,8 @@ PluginProcessor::PluginProcessor()
     apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout()),
     parameters (apvts)
 {
+    constexpr auto numVoices = 8;
+
     for (int i = 0; i < numVoices; ++i)
         synthesiser.addVoice (new SynthVoice());
 
