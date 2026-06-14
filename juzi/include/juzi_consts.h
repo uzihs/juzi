@@ -33,7 +33,7 @@ enum class ModSourceType { ADSR, LFO };
 struct ModSourceInfo
 {
     ModSourceType type;
-    int localIndex;   // index within its type (which ADSR or which LFO)
+    int typeIndex;    // index within its type (which ADSR or which LFO)
 };
 
 inline constexpr std::array modSources {
