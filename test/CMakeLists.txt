@@ -4,7 +4,7 @@ add_executable(JuziTest source/SynthVoiceTest.cpp)
 
 target_link_libraries(JuziTest
   PRIVATE
-    juzi_ns::juzi
+    juzi::juzi
     GTest::gtest_main
 )
 

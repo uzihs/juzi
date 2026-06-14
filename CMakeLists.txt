@@ -70,7 +70,7 @@ target_compile_definitions(Juzi PRIVATE
   JUCE_VST3_CAN_REPLACE_VST2=0
 )
 
-juce_add_module(juzi ALIAS_NAMESPACE juzi_ns)
+juce_add_module(juzi ALIAS_NAMESPACE juzi)
 
 # --- Auto-increment build number on every build ---
 add_custom_target(IncrementBuildNumber ALL
@@ -90,7 +90,7 @@ target_compile_options(juzi INTERFACE "${PROJECT_WARNINGS_CXX}")
 
 target_link_libraries(Juzi
   PRIVATE
-    juzi_ns::juzi
+    juzi::juzi
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
