@@ -14,11 +14,12 @@ TEST(SynthVoiceTest, ProducesSoundWhenNoteIsPlayed)
     juce::MidiBuffer midiBuffer;
     midiBuffer.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
 
-    juce::AudioBuffer<float> buffer (2, 512);
+    constexpr int numSamples = 512;
+    juce::AudioBuffer<float> buffer (2, numSamples);
     buffer.clear();
 
-    synth.renderNextBlock (buffer, midiBuffer, 0, 512);
+    synth.renderNextBlock (buffer, midiBuffer, 0, numSamples);
 
-    float maxLevel = buffer.getMagnitude (0, 512);
+    float maxLevel = buffer.getMagnitude (0, numSamples);
     EXPECT_GT (maxLevel, 0.0f);
 }
