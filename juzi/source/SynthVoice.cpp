@@ -1,5 +1,4 @@
 #include "../include/SynthVoice.h"
-#include "../include/SynthSound.h"
 #include "../include/juzi_consts.h"
 #include <cstddef>
 
@@ -8,7 +7,7 @@ namespace juzi
 
 bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 {
-    return dynamic_cast<SynthSound*> (sound) != nullptr;
+    return sound != nullptr;
 }
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity,

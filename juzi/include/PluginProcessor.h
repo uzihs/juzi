@@ -2,6 +2,7 @@
 
 #include "Parameters.h"
 #include "Oscillator.h"
+#include "SynthVoice.h"
 #include "WaveformDisplay.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -47,9 +48,10 @@ public:
     std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers {};
 
 private:
-    juce::Synthesiser synthesiser;
-
     static constexpr int numVoices = 8;
+
+    juce::Synthesiser synthesiser;
+    std::array<SynthVoice*, numVoices> voices {};
 
     // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
     // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff modulation).
