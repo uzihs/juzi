@@ -2,6 +2,7 @@
 #include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
+#include <memory>
 
 namespace juzi
 {
@@ -14,9 +15,9 @@ PluginProcessor::PluginProcessor()
     parameters (apvts)
 {
     for (int i = 0; i < numVoices; ++i)
-        synthesiser.addVoice (new SynthVoice());
+        synthesiser.addVoice (std::make_unique<SynthVoice>().release());
 
-    synthesiser.addSound (new SynthSound());
+    synthesiser.addSound (std::make_unique<SynthSound>().release());
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -110,7 +111,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor()
 {
-    return new PluginEditor (*this);
+    return std::make_unique<PluginEditor> (*this).release();
 }
 
 bool PluginProcessor::hasEditor() const { return true; }
@@ -146,5 +147,5 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new juzi::PluginProcessor();
+    return std::make_unique<juzi::PluginProcessor>().release();
 }

@@ -1,14 +1,15 @@
 #include <gtest/gtest.h>
 #include <juzi/juzi.h>
 #include <iostream>
+#include <memory>
 
 TEST(SynthVoiceTest, ProducesSoundWhenNoteIsPlayed)
 {
     std::cout << "Running SynthVoiceTest.ProducesSoundWhenNoteIsPlayed" << std::endl;
 
     juce::Synthesiser synth;
-    synth.addVoice (new juzi::SynthVoice());
-    synth.addSound (new juzi::SynthSound());
+    synth.addVoice (std::make_unique<juzi::SynthVoice>().release());
+    synth.addSound (std::make_unique<juzi::SynthSound>().release());
     synth.setCurrentPlaybackSampleRate (44100.0);
 
     juce::MidiBuffer midiBuffer;
