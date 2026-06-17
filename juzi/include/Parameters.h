@@ -10,20 +10,16 @@ namespace juzi
 struct Parameters
 {
     // ── Parameter IDs ───────────────────────────────────────
-    static constexpr auto waveShapeId   = "waveShape";   // osc 0 shape (kept for preset compat)
-    static constexpr auto osc2ShapeId   = "osc2Shape";   // osc 1 shape (kept for preset compat)
-    static constexpr auto osc1LevelId   = "osc1Level";   // osc 0 level (kept for preset compat)
-    static constexpr auto osc2LevelId   = "osc2Level";   // osc 1 level (kept for preset compat)
-    static constexpr auto filterTypeId  = "filterType";
-    static constexpr auto cutoffId      = "cutoff";
-    static constexpr auto noiseLevelId  = "noiseLevel";
+    static constexpr auto filterTypeId   = "filterType";
+    static constexpr auto cutoffId       = "cutoff";
+    static constexpr auto noiseLevelId   = "noiseLevel";
     static constexpr auto outputVolumeId = "outputVolume";
 
-    static inline juce::String oscShapeId (int i) { return i == 0 ? waveShapeId : osc2ShapeId; }
-    static inline juce::String oscLevelId  (int i) { return i == 0 ? osc1LevelId : osc2LevelId; }
+    static inline juce::String oscShapeId (int i) { return "oscShape" + juce::String (i + 1); }
+    static inline juce::String oscLevelId  (int i) { return "oscLevel"  + juce::String (i + 1); }
 
-    static inline juce::String attackId (int i)  { return "attack" + juce::String (i + 1); }
-    static inline juce::String decayId (int i)   { return "decay" + juce::String (i + 1); }
+    static inline juce::String attackId (int i)  { return "attack"  + juce::String (i + 1); }
+    static inline juce::String decayId (int i)   { return "decay"   + juce::String (i + 1); }
     static inline juce::String sustainId (int i) { return "sustain" + juce::String (i + 1); }
     static inline juce::String releaseId (int i) { return "release" + juce::String (i + 1); }
 

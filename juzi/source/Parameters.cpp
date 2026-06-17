@@ -34,10 +34,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
             juce::ParameterID { id, 2 }, name, choices, defaultIndex));
     };
 
-    addChoice (waveShapeId,  "Wave Shape",  waveShapeNames);
-    addFloat  (osc1LevelId,  "OSC 1 Level", 0.0f, 1.0f, 1.0f);
-    addChoice (osc2ShapeId,  "OSC 2 Shape", waveShapeNames);
-    addFloat  (osc2LevelId,  "OSC 2 Level", 0.0f, 1.0f, 0.0f);
+    static constexpr std::array<float, numOscs> oscDefaultLevels { 1.0f, 0.0f };
+    for (auto i = 0; i < static_cast<int> (numOscs); ++i)
+    {
+        auto n = juce::String (i + 1);
+        addChoice (oscShapeId (i), "OSC " + n + " Shape", waveShapeNames);
+        addFloat  (oscLevelId (i), "OSC " + n + " Level", 0.0f, 1.0f, oscDefaultLevels[static_cast<size_t> (i)]);
+    }
     addFloat  (noiseLevelId,    "Noise Level",    0.0f, 1.0f, 0.0f);
     addFloat  (outputVolumeId,  "Output Volume",  0.0f, 1.0f, 0.8f);
 

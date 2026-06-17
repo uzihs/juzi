@@ -23,7 +23,7 @@ cmake --build --preset default  # compile
 
 ## C++ Standards and Practices
 
-- Target **C++17** minimum (or newer if JUCE and all target platforms support it).
+- Target **C++20** minimum (or newer if JUCE and all target platforms support it).
 - Follow the ISO C++ Standard, C++ Core Guidelines, and CERT C++ where applicable.
 - Prefer RAII and value semantics; make ownership and lifetimes explicit; avoid manual memory management.
 - Use `std::unique_ptr` and `juce::OwnedArray` / JUCE smart pointer types where appropriate.

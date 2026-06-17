@@ -2,6 +2,7 @@
 
 #include "Parameters.h"
 #include "Oscillator.h"
+#include "PresetManager.h"
 #include "WaveformDisplay.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -39,6 +40,7 @@ public:
     juce::MidiKeyboardState keyboardState;
     juce::AudioProcessorValueTreeState apvts;
     Parameters parameters;
+    PresetManager presetManager;
 
     // Waveform visualiser hooks (set/cleared by PluginEditor).
     // Thread-safety note: relies on the host stopping/suspending the audio thread before
