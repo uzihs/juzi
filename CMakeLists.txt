@@ -37,7 +37,7 @@ include(cmake/cpm.cmake)
 
 CPMAddPackage(
   NAME JUCE
-  GIT_TAG 8.0.6
+  GIT_TAG 9.0.0
   GITHUB_REPOSITORY juce-framework/JUCE
   SOURCE_DIR ${LIB_DIR}/juce
 )
