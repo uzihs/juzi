@@ -3,6 +3,8 @@
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
 
+#include <ranges>
+
 namespace juzi
 {
 
@@ -53,7 +55,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     std::array<std::array<float, numModDests>, numModSources> modAmounts;
 
-    for (size_t s = 0; s < numModSources; ++s)
+    for (const auto s : std::views::iota (0, numModSources))
         for (size_t d = 0; d < numModDests; ++d)
             modAmounts[s][d] = parameters.mod[s][d]->get();
 
