@@ -1,6 +1,9 @@
 enable_testing()
 
-add_executable(JuziTest source/SynthVoiceTest.cpp)
+add_executable(JuziTest
+  source/PluginProcessorTest.cpp
+  source/SynthVoiceTest.cpp
+)
 
 target_link_libraries(JuziTest
   PRIVATE

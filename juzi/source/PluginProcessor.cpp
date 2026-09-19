@@ -38,7 +38,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         osc.reset();
     }
 
-    lfoDisplayBuf.setSize (1, samplesPerBlock);
+    lfoDisplayBuf.setSize (1, juce::jmax (1, samplesPerBlock));
 }
 
 void PluginProcessor::releaseResources() {}
@@ -94,7 +94,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples());
 
     // --- LFO display push ---
-    lfoDisplayBuf.setSize (1, buffer.getNumSamples(), false, false, true);
     for (size_t l = 0; l < numLfos; ++l)
     {
         auto* lfoVis = lfoVisualisers[l].load();
@@ -105,10 +104,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             osc.setFrequency (static_cast<double> (parameters.lfos[l].rate->get()));
 
             auto* data = lfoDisplayBuf.getWritePointer (0);
-            for (int s = 0; s < buffer.getNumSamples(); ++s)
-                data[s] = osc.getNextSample();
+            const float* channelData[] = { data };
+            const auto displayBufferSize = lfoDisplayBuf.getNumSamples();
+            jassert (displayBufferSize > 0);
+            if (displayBufferSize <= 0)
+                continue;
 
-            lfoVis->pushBuffer (lfoDisplayBuf);
+            for (int remaining = buffer.getNumSamples(); remaining > 0;)
+            {
+                const auto numSamples = juce::jmin (remaining, displayBufferSize);
+                for (int s = 0; s < numSamples; ++s)
+                    data[s] = osc.getNextSample();
+
+                lfoVis->pushBuffer (channelData, 1, numSamples);
+                remaining -= numSamples;
+            }
         }
     }
 }
