@@ -1,6 +1,7 @@
 #include "../include/SynthVoice.h"
 #include "../include/SynthSound.h"
 #include "../include/juzi_consts.h"
+#include <cmath>
 #include <cstddef>
 
 namespace juzi
@@ -92,7 +93,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer,
                     break;
             }
 
-            if (vcaAmt != 0.0f)
+            if (std::fpclassify (vcaAmt) != FP_ZERO)
                 vcaGain *= (1.0f - vcaAmt) + vcaAmt * signal;
 
             filterMod += signal * modAmounts[s][static_cast<size_t> (ModDest::Filter)];

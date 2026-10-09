@@ -12,6 +12,8 @@ namespace juzi
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
+    using juce::AudioProcessor::processBlock;
+
     PluginProcessor();
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
