@@ -27,6 +27,10 @@ public:
 
     juce::File getPresetsDirectory() const;
 
+    // Points user presets at another folder and rescans it. The default is the
+    // per-user application data folder; tests use this to stay hermetic.
+    void setPresetsDirectory (const juce::File& directory);
+
     juce::StringArray getPresetNames() const;
     int  getCurrentIndex()        const noexcept { return currentIndex; }
     int  getNumInternalPresets()  const noexcept;
@@ -58,6 +62,7 @@ private:
     int getNumPresets() const noexcept { return static_cast<int> (presets.size()); }
 
     juce::AudioProcessorValueTreeState& apvts;
+    juce::File               presetsDirectory;
     std::vector<PresetEntry> presets; // internal presets first, then user presets
     int                      currentIndex = -1;
 
