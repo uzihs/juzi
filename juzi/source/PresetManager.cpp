@@ -17,10 +17,18 @@ namespace
         if (b == initPresetName) return false;
         return a.compareIgnoreCase (b) < 0;
     }
+
+    juce::File getDefaultPresetsDirectory()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+            .getChildFile ("Juzi")
+            .getChildFile ("Presets");
+    }
 }
 
 PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s)
-    : apvts (s)
+    : apvts (s),
+      presetsDirectory (getDefaultPresetsDirectory())
 {
     registerInternalPresets();
     refreshPresetsList();
@@ -105,14 +113,17 @@ void PresetManager::registerInternalPresets()
 
 juce::File PresetManager::getPresetsDirectory() const
 {
-    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                   .getChildFile ("Juzi")
-                   .getChildFile ("Presets");
+    if (! presetsDirectory.isDirectory())
+        presetsDirectory.createDirectory();
 
-    if (! dir.isDirectory())
-        dir.createDirectory();
+    return presetsDirectory;
+}
 
-    return dir;
+void PresetManager::setPresetsDirectory (const juce::File& directory)
+{
+    presetsDirectory = directory;
+    refreshPresetsList();
+    sendChangeMessage();
 }
 
 void PresetManager::refreshPresetsList()
