@@ -121,6 +121,21 @@ jobs:
         if: runner.os == 'macOS'
         run: cmake --build release-build --config Release --target Juzi_AU --parallel 2
 
+      - name: Install AU component
+        id: install_au
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.build_au.outcome == 'success' }}
+        shell: bash
+        run: |
+          plugin="$(find release-build -name Juzi.component -print -quit)"
+          if [ -z "$plugin" ]; then
+            echo "Could not find the built Juzi AU component."
+            exit 1
+          fi
+          component_dir="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$component_dir"
+          ditto "$plugin" "$component_dir/Juzi.component"
+          killall AudioComponentRegistrar 2>/dev/null || true
+
       - name: Validate VST3 with pluginval
         shell: bash
         run: |
@@ -139,15 +154,11 @@ jobs:
             --validate "$plugin" 2>&1 | tee artifacts/pluginval/Juzi-VST3-console.log
 
       - name: Validate AU with pluginval
-        if: ${{ !cancelled() && runner.os == 'macOS' && steps.build_au.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.install_au.outcome == 'success' }}
         shell: bash
         run: |
           set -o pipefail
-          plugin="$(find release-build -name Juzi.component -print -quit)"
-          if [ -z "$plugin" ]; then
-            echo "Could not find the built Juzi AU component."
-            exit 1
-          fi
+          plugin="$HOME/Library/Audio/Plug-Ins/Components/Juzi.component"
           "${{ matrix.pluginval_executable }}" \
             --strictness-level 10 \
             --random-seed 12345 \
@@ -157,7 +168,7 @@ jobs:
             --validate "$plugin" 2>&1 | tee artifacts/pluginval/Juzi-AU-console.log
 
       - name: Validate AU with auval
-        if: ${{ !cancelled() && runner.os == 'macOS' && steps.build_au.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.install_au.outcome == 'success' }}
         shell: bash
         run: |
           set -o pipefail
