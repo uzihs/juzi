@@ -50,6 +50,10 @@ CPMAddPackage(
   OPTIONS "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
 )
 
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(gtest PRIVATE -Wno-character-conversion)
+endif()
+
 include(cmake/CompilerWarnings.cmake)
 
 juce_add_plugin(Juzi
