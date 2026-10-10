@@ -44,13 +44,15 @@ cmake --build build --target juzi_clang_tidy --parallel 2
 cmake --preset default -B sanitizer-build \
   -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
   -DJUZI_ENABLE_SANITIZERS=ON
-cmake --build sanitizer-build --target Juzi_All JuziTest --parallel 2
+cmake --build sanitizer-build --target Juzi_Standalone JuziTest --parallel 2
 ```
 
 clang-tidy checks the `juzi/juzi.cpp` module amalgamation and project headers and
 sources only; it does not analyse JUCE, plugin wrappers, or generated resources.
 Sanitizers instrument the project and linked JUCE module code, not host-side
 build tools. CI runs CTest with leak detection and fatal ASan/UBSan diagnostics.
+The sanitizer job builds executable hosts (standalone and tests), avoiding loading
+an ASan plugin into JUCE's unsanitized VST3 manifest helper. Regular platform jobs
+still build every distributable format.
 For local smoke checking, launch the standalone application after building.
 Plugin builds increment `cmake/BuildNumber.txt`; discard incidental local increments.
-

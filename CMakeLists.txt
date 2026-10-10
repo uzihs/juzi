@@ -51,7 +51,11 @@ CPMAddPackage(
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  target_compile_options(gtest PRIVATE -Wno-character-conversion)
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag("-Wcharacter-conversion" JUZI_HAS_CHARACTER_CONVERSION_WARNING)
+  if(JUZI_HAS_CHARACTER_CONVERSION_WARNING)
+    target_compile_options(gtest PRIVATE -Wno-character-conversion)
+  endif()
 endif()
 
 include(cmake/CompilerWarnings.cmake)

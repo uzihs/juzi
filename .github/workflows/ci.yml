@@ -86,7 +86,7 @@ jobs:
       - name: Configure
         shell: bash
         run: |
-          if [[ "${{ runner.os }}" == "Linux" ]]; then
+          if [[ "${{ matrix.tidy }}" == "ON" || "${{ matrix.sanitizers }}" == "ON" ]]; then
             export CC=clang-18 CXX=clang++-18
           fi
           cmake --preset default \
@@ -94,7 +94,14 @@ jobs:
             -DJUZI_ENABLE_SANITIZERS=${{ matrix.sanitizers }}
 
       - name: Build VST3, standalone, tests, and AU on macOS
+        if: matrix.sanitizers == 'OFF'
         run: cmake --build build --target Juzi_All JuziTest --parallel 2
+
+      - name: Build sanitized standalone and tests
+        if: matrix.sanitizers == 'ON'
+        # VST3 manifest generation loads the plugin in an unsanitized JUCE helper.
+        # Regular platform jobs cover VST3/AU; instrument executable hosts here.
+        run: cmake --build build --target Juzi_Standalone JuziTest --parallel 2
 
       - name: Analyse project code
         if: matrix.tidy == 'ON'
