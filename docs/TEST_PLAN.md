@@ -18,7 +18,7 @@ ctest --preset default                       # same, through CTest (one process 
 ```
 
 - Building only `JuziTest` doesn't bump `cmake/BuildNumber.txt`. A full build runs the build-number target, which does.
-- Tests are deterministic and fast: the whole suite currently runs in under a second.
+- Tests use fixed seeds and temporary preset folders. Render-regression renders several seconds of audio for each factory preset, so suite runtime depends on the build and machine.
 - Tests never touch the developer's real presets. Each processor under test points its preset folder at a temporary directory through `PresetManager::setPresetsDirectory`.
 - UI tests (planned) run headless. Tests that need real desktop windows (pop-up menus, the save dialog) will skip when no display is present. To force them on Linux CI, set `JUZI_TEST_REQUIRE_DISPLAY=1` and run under `xvfb-run`.
 - Acceptance tests for open bugs will be written as `DISABLED_` tests, so they don't block merges. Run them with `--gtest_also_run_disabled_tests`. When a bug is fixed, enable its test.
@@ -159,7 +159,7 @@ ctest --preset default                       # same, through CTest (one process 
 - Stable at extreme cutoffs and under fast modulation.
 - Notes don't depend on previous notes.
 
-**`Modulation` ⏳**
+**`Modulation` ✅ (`ModulationTest.cpp`)**
 - LFO→VCA rate, depth and amount (gain stays within the expected bounds); square LFO.
 - Negative VCA amounts never boost.
 - ADSR 2→Filter sweep; negative filter amounts darken; LFO→Filter at the LFO rate.
@@ -167,19 +167,19 @@ ctest --preset default                       # same, through CTest (one process 
 - Clamped sums stay finite.
 - The LFO restarts on each note.
 
-**`Artifact` ⏳**
+**`Artifact` ✅ (`ArtifactTest.cpp`)**
 - Click-free note onset, release, very short notes, legato and same-note retrigger, using a second-difference detector against the steady state.
 - Exact silence after the release.
 - No denormals during long releases.
 - Seeded MIDI/parameter fuzzing stays finite and bounded; after all-notes-off it decays to silence.
 
-**`RenderRegression` ⏳**
+**`RenderRegression` ✅ (`RenderRegressionTest.cpp`)**
 - A statistical fingerprint per factory preset compared against `test/reference/render_fingerprints.json`: peak, RMS, envelope segments, octave-band levels, spectral centroid, release time. Tolerances are set from the measured run-to-run spread, because noise is unseeded.
 - `JUZI_UPDATE_REFERENCES=1` rewrites the reference file; `JUZI_RENDER_DIR=<dir>` exports WAV files for listening.
 
 ### 5. User interface
 
-**`Editor` ⏳**
+**`Editor` ✅ (`EditorTest.cpp`)**
 - Size 900×760.
 - Opening and closing the editor 20 times is safe.
 - Visualiser hooks are set and cleared.
@@ -190,34 +190,34 @@ ctest --preset default                       # same, through CTest (one process 
 - Expected numbers of sliders, buttons, combos and keyboard; keyboard range.
 - Look-and-feel.
 
-**`EditorBinding` ⏳**
+**`EditorBinding` ✅ (`EditorBindingTest.cpp`)**
 - Every control ↔ parameter in both directions.
 - Labels sit above their controls.
 - ADSR/LFO section order.
 - Modulation-matrix rows and columns align with their headers.
 - Text-box formats.
 
-**`EditorInteraction` ⏳**
+**`EditorInteraction` ✅ (`EditorInteractionTest.cpp`)**
 - Dragging knobs and clicking linear sliders changes the parameters.
 - Double-click resets to the default.
 - Radio buttons select the shape and filter type.
 - Playing the on-screen keyboard produces the right pitch, end to end.
 - Mod-slider text.
 
-**`EditorPresetBar` ⏳**
+**`EditorPresetBar` ✅ (`EditorPresetBarTest.cpp`)**
 - Combo items, separator and IDs.
 - Selecting an item loads the preset.
 - Previous/next enable states and clicks.
 - The bar refreshes after a save or a state recall.
 - Save dialog (display only).
 
-**`DisplayComponents` ⏳**
+**`DisplayComponents` ✅ (`DisplayComponentsTest.cpp`)**
 - The ADSR display draws its sustain plateau at the right height.
 - The oscilloscope draws a trace only when it has enough samples.
 - The LFO visualisers receive data.
 - Oscilloscope end to end.
 
-### 6. Known issues (`KnownIssues`, all `DISABLED_`) ⏳
+### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
 
 Acceptance tests that describe the correct behaviour for open bugs. They are expected to fail today.
 

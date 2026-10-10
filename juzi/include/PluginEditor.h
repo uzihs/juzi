@@ -11,6 +11,7 @@ namespace juzi
 {
 
 class PluginProcessor;
+struct PluginEditorTestAccess;
 
 class PluginEditor final : public juce::AudioProcessorEditor,
                            private juce::ChangeListener
@@ -23,6 +24,8 @@ public:
     void resized() override;
 
 private:
+    friend struct PluginEditorTestAccess;
+
     PluginProcessor& processorRef;
     JuziLookAndFeel lookAndFeel;
 
