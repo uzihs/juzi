@@ -97,8 +97,10 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
         {
             auto* other = children.getUnchecked (j);
             if (other->isVisible() && ! other->getBounds().isEmpty())
+            {
                 EXPECT_FALSE (bounds.intersects (other->getBounds()))
                     << child->getName() << " overlaps " << other->getName();
+            }
         }
     }
 
