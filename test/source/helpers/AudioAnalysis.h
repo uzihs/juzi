@@ -55,6 +55,9 @@ double zeroCrossingFrequency (const float* data, int numSamples, double sampleRa
 
 double gainToDb (double gain);
 
+// Interval from referenceHz to frequencyHz in cents (100 cents = one equal-tempered semitone).
+double centsBetween (double frequencyHz, double referenceHz);
+
 inline float peak (SignalView s)                    { return peak (s.data, s.numSamples); }
 inline double rms (SignalView s)                    { return rms (s.data, s.numSamples); }
 inline double mean (SignalView s)                   { return mean (s.data, s.numSamples); }

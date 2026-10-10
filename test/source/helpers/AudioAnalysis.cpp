@@ -207,6 +207,11 @@ double gainToDb (double gain)
     return 20.0 * std::log10 (std::max (gain, 1.0e-15));
 }
 
+double centsBetween (double frequencyHz, double referenceHz)
+{
+    return 1200.0 * std::log2 (frequencyHz / referenceHz);
+}
+
 // ── Spectrum ──────────────────────────────────────────────────────────────────
 
 Spectrum::Spectrum (const float* data, int numSamples, double rate)
