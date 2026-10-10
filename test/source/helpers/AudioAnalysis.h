@@ -15,8 +15,8 @@ struct SignalView
 };
 
 // The samples of `channel` between two times (seconds), clamped to the buffer.
-SignalView view (const juce::AudioBuffer<float>& buffer, double sampleRate,
-                 double startSeconds, double endSeconds, int channel = 0);
+SignalView view (const juce::AudioBuffer<float>& buffer, double sampleRate, double startSeconds, double endSeconds,
+                 int channel = 0);
 
 // The whole channel.
 SignalView view (const juce::AudioBuffer<float>& buffer, int channel = 0);
@@ -58,16 +58,46 @@ double gainToDb (double gain);
 // Interval from referenceHz to frequencyHz in cents (100 cents = one equal-tempered semitone).
 double centsBetween (double frequencyHz, double referenceHz);
 
-inline float peak (SignalView s)                    { return peak (s.data, s.numSamples); }
-inline double rms (SignalView s)                    { return rms (s.data, s.numSamples); }
-inline double mean (SignalView s)                   { return mean (s.data, s.numSamples); }
-inline float maxAbsStep (SignalView s)              { return maxAbsStep (s.data, s.numSamples); }
-inline float maxSecondDifference (SignalView s)     { return maxSecondDifference (s.data, s.numSamples); }
-inline int firstSampleAbove (SignalView s, float t) { return firstSampleAbove (s.data, s.numSamples, t); }
-inline int lastSampleAbove (SignalView s, float t)  { return lastSampleAbove (s.data, s.numSamples, t); }
-inline std::vector<float> peakEnvelope (SignalView s, int windowSize) { return peakEnvelope (s.data, s.numSamples, windowSize); }
-inline std::vector<float> rmsEnvelope (SignalView s, int windowSize)  { return rmsEnvelope (s.data, s.numSamples, windowSize); }
-inline double zeroCrossingFrequency (SignalView s, double sampleRate) { return zeroCrossingFrequency (s.data, s.numSamples, sampleRate); }
+inline float peak (SignalView s)
+{
+    return peak (s.data, s.numSamples);
+}
+inline double rms (SignalView s)
+{
+    return rms (s.data, s.numSamples);
+}
+inline double mean (SignalView s)
+{
+    return mean (s.data, s.numSamples);
+}
+inline float maxAbsStep (SignalView s)
+{
+    return maxAbsStep (s.data, s.numSamples);
+}
+inline float maxSecondDifference (SignalView s)
+{
+    return maxSecondDifference (s.data, s.numSamples);
+}
+inline int firstSampleAbove (SignalView s, float t)
+{
+    return firstSampleAbove (s.data, s.numSamples, t);
+}
+inline int lastSampleAbove (SignalView s, float t)
+{
+    return lastSampleAbove (s.data, s.numSamples, t);
+}
+inline std::vector<float> peakEnvelope (SignalView s, int windowSize)
+{
+    return peakEnvelope (s.data, s.numSamples, windowSize);
+}
+inline std::vector<float> rmsEnvelope (SignalView s, int windowSize)
+{
+    return rmsEnvelope (s.data, s.numSamples, windowSize);
+}
+inline double zeroCrossingFrequency (SignalView s, double sampleRate)
+{
+    return zeroCrossingFrequency (s.data, s.numSamples, sampleRate);
+}
 
 // ── Frequency-domain measurements ─────────────────────────────────────────────
 
@@ -78,11 +108,11 @@ public:
     Spectrum (const float* data, int numSamples, double sampleRate);
     Spectrum (SignalView signal, double rate) : Spectrum (signal.data, signal.numSamples, rate) {}
 
-    double getSampleRate() const noexcept { return sampleRate; }
-    double getBinWidthHz() const noexcept { return binWidthHz; }
+    double getSampleRate () const noexcept { return sampleRate; }
+    double getBinWidthHz () const noexcept { return binWidthHz; }
 
     // Half width of the window's main lobe; a pure tone's energy is spread over ±this.
-    double getLobeHalfWidthHz() const noexcept { return lobeHalfWidthHz; }
+    double getLobeHalfWidthHz () const noexcept { return lobeHalfWidthHz; }
 
     // Interpolated frequency of the strongest peak within [minHz, maxHz].
     double peakFrequency (double minHz, double maxHz) const;
@@ -103,7 +133,7 @@ public:
 
     double bandPower (double lowHz, double highHz) const;
     double bandPowerDb (double lowHz, double highHz) const;
-    double totalPower() const;
+    double totalPower () const;
 
     double spectralCentroid (double minHz, double maxHz) const;
 

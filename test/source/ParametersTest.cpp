@@ -27,51 +27,50 @@ struct ExpectedChoice
     int defaultIndex;
 };
 
-const std::vector<juce::String> expectedOrder {
-    "oscShape1", "oscLevel1", "oscShape2", "oscLevel2", "noiseLevel", "outputVolume",
-    "attack1", "decay1", "sustain1", "release1", "attack2", "decay2", "sustain2", "release2",
-    "filterType", "cutoff",
-    "lfoRate1", "lfoDepth1", "lfoShape1", "lfoRate2", "lfoDepth2", "lfoShape2",
-    "modADSR1ToVCA", "modADSR1ToFilter", "modADSR2ToVCA", "modADSR2ToFilter",
-    "modLFO1ToVCA", "modLFO1ToFilter", "modLFO2ToVCA", "modLFO2ToFilter",
+const std::vector<juce::String> expectedOrder{
+    "oscShape1",     "oscLevel1",        "oscShape2",    "oscLevel2",       "noiseLevel",    "outputVolume",
+    "attack1",       "decay1",           "sustain1",     "release1",        "attack2",       "decay2",
+    "sustain2",      "release2",         "filterType",   "cutoff",          "lfoRate1",      "lfoDepth1",
+    "lfoShape1",     "lfoRate2",         "lfoDepth2",    "lfoShape2",       "modADSR1ToVCA", "modADSR1ToFilter",
+    "modADSR2ToVCA", "modADSR2ToFilter", "modLFO1ToVCA", "modLFO1ToFilter", "modLFO2ToVCA",  "modLFO2ToFilter",
 };
 
-const std::vector<ExpectedFloat> expectedFloats {
-    { "oscLevel1",        "OSC 1 Level",    0.0f,  1.0f,     1.0f,    0.01f, 1.0f },
-    { "oscLevel2",        "OSC 2 Level",    0.0f,  1.0f,     0.0f,    0.01f, 1.0f },
-    { "noiseLevel",       "Noise Level",    0.0f,  1.0f,     0.0f,    0.01f, 1.0f },
-    { "outputVolume",     "Output Volume",  0.0f,  1.0f,     0.8f,    0.01f, 1.0f },
-    { "attack1",          "Attack 1",       0.01f, 5.0f,     0.1f,    0.01f, 0.3f },
-    { "decay1",           "Decay 1",        0.01f, 5.0f,     0.1f,    0.01f, 0.3f },
-    { "sustain1",         "Sustain 1",      0.0f,  1.0f,     0.8f,    0.01f, 1.0f },
-    { "release1",         "Release 1",      0.01f, 5.0f,     0.3f,    0.01f, 0.3f },
-    { "attack2",          "Attack 2",       0.01f, 5.0f,     0.1f,    0.01f, 0.3f },
-    { "decay2",           "Decay 2",        0.01f, 5.0f,     0.1f,    0.01f, 0.3f },
-    { "sustain2",         "Sustain 2",      0.0f,  1.0f,     0.8f,    0.01f, 1.0f },
-    { "release2",         "Release 2",      0.01f, 5.0f,     0.3f,    0.01f, 0.3f },
-    { "cutoff",           "Cutoff",         20.0f, 20000.0f, 2000.0f, 1.0f,  0.25f },
-    { "lfoRate1",         "LFO Rate 1",     0.01f, 20.0f,    1.0f,    0.01f, 0.3f },
-    { "lfoDepth1",        "LFO Depth 1",    0.0f,  1.0f,     0.5f,    0.01f, 1.0f },
-    { "lfoRate2",         "LFO Rate 2",     0.01f, 20.0f,    1.0f,    0.01f, 0.3f },
-    { "lfoDepth2",        "LFO Depth 2",    0.0f,  1.0f,     0.5f,    0.01f, 1.0f },
-    { "modADSR1ToVCA",    "ADSR1 > VCA",    -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modADSR1ToFilter", "ADSR1 > Filter", -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modADSR2ToVCA",    "ADSR2 > VCA",    -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modADSR2ToFilter", "ADSR2 > Filter", -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modLFO1ToVCA",     "LFO1 > VCA",     -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modLFO1ToFilter",  "LFO1 > Filter",  -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modLFO2ToVCA",     "LFO2 > VCA",     -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
-    { "modLFO2ToFilter",  "LFO2 > Filter",  -1.0f, 1.0f,     0.0f,    0.01f, 1.0f },
+const std::vector<ExpectedFloat> expectedFloats{
+    {"oscLevel1", "OSC 1 Level", 0.0f, 1.0f, 1.0f, 0.01f, 1.0f},
+    {"oscLevel2", "OSC 2 Level", 0.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"noiseLevel", "Noise Level", 0.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"outputVolume", "Output Volume", 0.0f, 1.0f, 0.8f, 0.01f, 1.0f},
+    {"attack1", "Attack 1", 0.01f, 5.0f, 0.1f, 0.01f, 0.3f},
+    {"decay1", "Decay 1", 0.01f, 5.0f, 0.1f, 0.01f, 0.3f},
+    {"sustain1", "Sustain 1", 0.0f, 1.0f, 0.8f, 0.01f, 1.0f},
+    {"release1", "Release 1", 0.01f, 5.0f, 0.3f, 0.01f, 0.3f},
+    {"attack2", "Attack 2", 0.01f, 5.0f, 0.1f, 0.01f, 0.3f},
+    {"decay2", "Decay 2", 0.01f, 5.0f, 0.1f, 0.01f, 0.3f},
+    {"sustain2", "Sustain 2", 0.0f, 1.0f, 0.8f, 0.01f, 1.0f},
+    {"release2", "Release 2", 0.01f, 5.0f, 0.3f, 0.01f, 0.3f},
+    {"cutoff", "Cutoff", 20.0f, 20000.0f, 2000.0f, 1.0f, 0.25f},
+    {"lfoRate1", "LFO Rate 1", 0.01f, 20.0f, 1.0f, 0.01f, 0.3f},
+    {"lfoDepth1", "LFO Depth 1", 0.0f, 1.0f, 0.5f, 0.01f, 1.0f},
+    {"lfoRate2", "LFO Rate 2", 0.01f, 20.0f, 1.0f, 0.01f, 0.3f},
+    {"lfoDepth2", "LFO Depth 2", 0.0f, 1.0f, 0.5f, 0.01f, 1.0f},
+    {"modADSR1ToVCA", "ADSR1 > VCA", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modADSR1ToFilter", "ADSR1 > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modADSR2ToVCA", "ADSR2 > VCA", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modADSR2ToFilter", "ADSR2 > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modLFO1ToVCA", "LFO1 > VCA", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modLFO1ToFilter", "LFO1 > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modLFO2ToVCA", "LFO2 > VCA", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modLFO2ToFilter", "LFO2 > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
 };
 
-const std::vector<juce::String> shapes { "Sine", "Saw", "Square", "Triangle" };
+const std::vector<juce::String> shapes{"Sine", "Saw", "Square", "Triangle"};
 
-const std::vector<ExpectedChoice> expectedChoices {
-    { "oscShape1",  "OSC 1 Shape", shapes, 0 },
-    { "oscShape2",  "OSC 2 Shape", shapes, 0 },
-    { "filterType", "Filter Type", { "Off", "Low Pass", "High Pass", "Band Pass" }, 0 },
-    { "lfoShape1",  "LFO Shape 1", shapes, 0 },
-    { "lfoShape2",  "LFO Shape 2", shapes, 0 },
+const std::vector<ExpectedChoice> expectedChoices{
+    {"oscShape1", "OSC 1 Shape", shapes, 0},
+    {"oscShape2", "OSC 2 Shape", shapes, 0},
+    {"filterType", "Filter Type", {"Off", "Low Pass", "High Pass", "Band Pass"}, 0},
+    {"lfoShape1", "LFO Shape 1", shapes, 0},
+    {"lfoShape2", "LFO Shape 2", shapes, 0},
 };
 
 class Parameters : public ::testing::Test
@@ -79,10 +78,10 @@ class Parameters : public ::testing::Test
 protected:
     juce::RangedAudioParameter& get (const juce::String& id)
     {
-        auto* parameter = harness.getProcessor().apvts.getParameter (id);
+        auto* parameter = harness.getProcessor ().apvts.getParameter (id);
 
         if (parameter == nullptr)
-            throw std::runtime_error (("Missing parameter " + id).toStdString());
+            throw std::runtime_error (("Missing parameter " + id).toStdString ());
 
         return *parameter;
     }
@@ -93,16 +92,16 @@ protected:
 
 TEST_F (Parameters, IdsAndOrderMatchTheGoldenList)
 {
-    const auto ids = juzi::test::getAllParameterIds (harness.getProcessor());
-    ASSERT_EQ (static_cast<size_t> (ids.size()), expectedOrder.size());
+    const auto ids = juzi::test::getAllParameterIds (harness.getProcessor ());
+    ASSERT_EQ (static_cast<size_t> (ids.size ()), expectedOrder.size ());
 
-    for (size_t i = 0; i < expectedOrder.size(); ++i)
+    for (size_t i = 0; i < expectedOrder.size (); ++i)
         EXPECT_EQ (ids[static_cast<int> (i)], expectedOrder[i]) << "position " << i;
 }
 
 TEST_F (Parameters, EveryParameterIsCoveredByTheGoldenTables)
 {
-    EXPECT_EQ (expectedFloats.size() + expectedChoices.size(), expectedOrder.size());
+    EXPECT_EQ (expectedFloats.size () + expectedChoices.size (), expectedOrder.size ());
 }
 
 TEST_F (Parameters, FloatRangesDefaultsAndNamesAreUnchanged)
@@ -113,13 +112,13 @@ TEST_F (Parameters, FloatRangesDefaultsAndNamesAreUnchanged)
         auto* parameter = dynamic_cast<juce::AudioParameterFloat*> (&get (expected.id));
         ASSERT_NE (parameter, nullptr) << "not a float parameter";
 
-        const auto& range = parameter->getNormalisableRange();
+        const auto& range = parameter->getNormalisableRange ();
         EXPECT_EQ (parameter->getName (100), juce::String (expected.name));
         EXPECT_FLOAT_EQ (range.start, expected.minimum);
         EXPECT_FLOAT_EQ (range.end, expected.maximum);
         EXPECT_FLOAT_EQ (range.interval, expected.interval);
         EXPECT_FLOAT_EQ (range.skew, expected.skew);
-        const auto defaultValue = static_cast<juce::AudioProcessorParameter&> (*parameter).getDefaultValue();
+        const auto defaultValue = static_cast<juce::AudioProcessorParameter&> (*parameter).getDefaultValue ();
         EXPECT_NEAR (parameter->convertFrom0to1 (defaultValue), expected.defaultValue, 1.0e-4f);
     }
 }
@@ -133,12 +132,12 @@ TEST_F (Parameters, ChoicesDefaultsAndNamesAreUnchanged)
         ASSERT_NE (parameter, nullptr) << "not a choice parameter";
 
         EXPECT_EQ (parameter->getName (100), juce::String (expected.name));
-        ASSERT_EQ (static_cast<size_t> (parameter->choices.size()), expected.choices.size());
+        ASSERT_EQ (static_cast<size_t> (parameter->choices.size ()), expected.choices.size ());
 
-        for (size_t i = 0; i < expected.choices.size(); ++i)
+        for (size_t i = 0; i < expected.choices.size (); ++i)
             EXPECT_EQ (parameter->choices[static_cast<int> (i)], expected.choices[i]);
 
-        const auto defaultValue = static_cast<juce::AudioProcessorParameter&> (*parameter).getDefaultValue();
+        const auto defaultValue = static_cast<juce::AudioProcessorParameter&> (*parameter).getDefaultValue ();
         EXPECT_EQ (juce::roundToInt (parameter->convertFrom0to1 (defaultValue)), expected.defaultIndex);
     }
 }
@@ -146,27 +145,27 @@ TEST_F (Parameters, ChoicesDefaultsAndNamesAreUnchanged)
 TEST_F (Parameters, AllParametersUseVersionHintTwo)
 {
     // Raise the hint for parameters added in a new release; never change existing ones.
-    for (auto* parameter : harness.getProcessor().getParameters())
-        EXPECT_EQ (parameter->getVersionHint(), 2) << parameter->getName (100);
+    for (auto* parameter : harness.getProcessor ().getParameters ())
+        EXPECT_EQ (parameter->getVersionHint (), 2) << parameter->getName (100);
 }
 
 TEST_F (Parameters, IdsAndNamesAreUnique)
 {
     std::set<juce::String> ids, names;
 
-    for (auto* parameter : harness.getProcessor().getParameters())
+    for (auto* parameter : harness.getProcessor ().getParameters ())
     {
         auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter);
         ASSERT_NE (withId, nullptr);
         EXPECT_TRUE (ids.insert (withId->paramID).second) << "duplicate id " << withId->paramID;
         EXPECT_TRUE (names.insert (withId->getName (100)).second) << "duplicate name " << withId->getName (100);
-        EXPECT_TRUE (withId->getName (100).isNotEmpty());
+        EXPECT_TRUE (withId->getName (100).isNotEmpty ());
     }
 }
 
 TEST_F (Parameters, ParametersStructBindsEveryParameter)
 {
-    auto& processor = harness.getProcessor();
+    auto& processor = harness.getProcessor ();
     auto& p = processor.parameters;
     auto& apvts = processor.apvts;
 
@@ -195,7 +194,8 @@ TEST_F (Parameters, ParametersStructBindsEveryParameter)
 
     for (int s = 0; s < juzi::numModSources; ++s)
         for (int d = 0; d < juzi::numModDests; ++d)
-            EXPECT_EQ (p.mod[static_cast<size_t> (s)][static_cast<size_t> (d)], apvts.getParameter (juzi::Parameters::modId (s, d)));
+            EXPECT_EQ (p.mod[static_cast<size_t> (s)][static_cast<size_t> (d)],
+                       apvts.getParameter (juzi::Parameters::modId (s, d)));
 
     EXPECT_EQ (&p.filterType, apvts.getParameter (juzi::Parameters::filterTypeId));
     EXPECT_EQ (&p.cutoff, apvts.getParameter (juzi::Parameters::cutoffId));
@@ -210,7 +210,7 @@ TEST_F (Parameters, AdsrSnapshotReflectsCurrentValues)
     harness.setParameter ("sustain1", 0.4f);
     harness.setParameter ("release1", 2.0f);
 
-    const auto adsr = harness.getProcessor().parameters.adsrs[0].get();
+    const auto adsr = harness.getProcessor ().parameters.adsrs[0].get ();
     EXPECT_FLOAT_EQ (adsr.attack, 1.5f);
     EXPECT_FLOAT_EQ (adsr.decay, 0.25f);
     EXPECT_FLOAT_EQ (adsr.sustain, 0.4f);
@@ -228,12 +228,12 @@ TEST_F (Parameters, ValuesSnapToTheirStepSize)
 
 TEST_F (Parameters, TextConversionRoundTrips)
 {
-    for (auto* parameter : harness.getProcessor().getParameters())
+    for (auto* parameter : harness.getProcessor ().getParameters ())
     {
-        for (auto normalised : { 0.0f, 0.1f, 0.33f, 0.5f, 0.77f, 1.0f })
+        for (auto normalised : {0.0f, 0.1f, 0.33f, 0.5f, 0.77f, 1.0f})
         {
             const auto text = parameter->getText (normalised, 64);
-            EXPECT_TRUE (text.isNotEmpty());
+            EXPECT_TRUE (text.isNotEmpty ());
 
             const auto roundTrip = parameter->getValueForText (text);
             const auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (parameter);
@@ -242,7 +242,8 @@ TEST_F (Parameters, TextConversionRoundTrips)
             // The text is rounded for display, so compare the plain values within a step or 1 %.
             const auto expected = ranged->convertFrom0to1 (normalised);
             const auto actual = ranged->convertFrom0to1 (roundTrip);
-            const auto tolerance = std::max ({ ranged->getNormalisableRange().interval, std::abs (expected) * 0.01f, 0.01f });
+            const auto tolerance =
+                std::max ({ranged->getNormalisableRange ().interval, std::abs (expected) * 0.01f, 0.01f});
             EXPECT_NEAR (actual, expected, tolerance) << parameter->getName (100) << " text \"" << text << "\"";
         }
     }

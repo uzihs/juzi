@@ -28,7 +28,7 @@ void* volatile escapedPointer = nullptr;
 // Uses every part of the voice: both oscillators, noise, a modulated filter and both LFOs.
 void loadHeavyPatch (SynthHarness& harness)
 {
-    harness.loadInit();
+    harness.loadInit ();
     harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
     harness.setChoice ("oscShape2", static_cast<int> (juzi::WaveShape::Square));
     harness.setParameter ("oscLevel2", 0.5f);
@@ -70,20 +70,18 @@ int toSamples (double seconds)
     return juce::roundToInt (seconds * sampleRate);
 }
 
-Session createSession()
+Session createSession ()
 {
     Session session;
     session.numSamples = toSamples (2.0);
 
     auto add = [&session] (double seconds, const juce::MidiMessage& message)
-    {
-        session.events.push_back ({ toSamples (seconds), message });
-    };
+    { session.events.push_back ({toSamples (seconds), message}); };
 
-    const int chord[] { 48, 55, 60, 64 };
-    const int melody[] { 67, 69, 71, 72, 74 };
+    const int chord[]{48, 55, 60, 64};
+    const int melody[]{67, 69, 71, 72, 74};
 
-    for (const auto start : { 0.0, 1.1 })
+    for (const auto start : {0.0, 1.1})
         for (const auto note : chord)
             add (start, juce::MidiMessage::noteOn (1, note, 0.6f));
 
@@ -105,7 +103,7 @@ Session createSession()
     add (0.30, juce::MidiMessage::aftertouchChange (1, 60, 90));
     add (0.35, juce::MidiMessage::channelPressureChange (1, 70));
     add (0.40, juce::MidiMessage::programChange (1, 3));
-    const juce::uint8 sysEx[] { 0x7e, 0x7f, 0x06, 0x01 };
+    const juce::uint8 sysEx[]{0x7e, 0x7f, 0x06, 0x01};
     add (0.45, juce::MidiMessage::createSysExMessage (sysEx, static_cast<int> (sizeof (sysEx))));
     add (0.55, juce::MidiMessage::controllerEvent (1, 64, 127));
     add (0.73, juce::MidiMessage::controllerEvent (1, 64, 0));
@@ -121,21 +119,21 @@ Session createSession()
         add (time, juce::MidiMessage::pitchWheel (1, (i * 997) % 16384));
     }
 
-    std::stable_sort (session.events.begin(), session.events.end(),
+    std::stable_sort (session.events.begin (), session.events.end (),
                       [] (const auto& a, const auto& b) { return a.samplePosition < b.samplePosition; });
 
-    const std::vector<std::pair<juce::String, float>> automation {
-        { "cutoff", 300.0f }, { "filterType", 2.0f }, { "oscShape1", 3.0f }, { "lfoRate1", 15.0f },
-        { "cutoff", 8000.0f }, { "filterType", 3.0f }, { "oscLevel2", 0.9f }, { "noiseLevel", 0.0f },
-        { "lfoShape2", 2.0f }, { "outputVolume", 0.5f }, { "modLFO1ToVCA", -0.5f }, { "attack1", 0.3f },
-        { "sustain1", 0.5f }, { "decay2", 1.0f }, { "filterType", 0.0f }, { "filterType", 1.0f },
-        { "cutoff", 20000.0f }, { "cutoff", 20.0f }, { "oscShape2", 0.0f }, { "lfoDepth1", 1.0f },
+    const std::vector<std::pair<juce::String, float>> automation{
+        {"cutoff", 300.0f},   {"filterType", 2.0f},   {"oscShape1", 3.0f},     {"lfoRate1", 15.0f},
+        {"cutoff", 8000.0f},  {"filterType", 3.0f},   {"oscLevel2", 0.9f},     {"noiseLevel", 0.0f},
+        {"lfoShape2", 2.0f},  {"outputVolume", 0.5f}, {"modLFO1ToVCA", -0.5f}, {"attack1", 0.3f},
+        {"sustain1", 0.5f},   {"decay2", 1.0f},       {"filterType", 0.0f},    {"filterType", 1.0f},
+        {"cutoff", 20000.0f}, {"cutoff", 20.0f},      {"oscShape2", 0.0f},     {"lfoDepth1", 1.0f},
     };
 
     for (int i = 0; i < 40; ++i)
     {
-        const auto& [id, value] = automation[static_cast<size_t> (i) % automation.size()];
-        session.changes.push_back ({ toSamples (0.05 * static_cast<double> (i)), id, value });
+        const auto& [id, value] = automation[static_cast<size_t> (i) % automation.size ()];
+        session.changes.push_back ({toSamples (0.05 * static_cast<double> (i)), id, value});
     }
 
     return session;
@@ -156,7 +154,7 @@ SessionResult play (SynthHarness& harness, const Session& session, const std::ve
     harness.setParameter ("release1", 0.05f);
     harness.setParameter ("release2", 0.05f);
 
-    auto& processor = harness.getProcessor();
+    auto& processor = harness.getProcessor ();
     juce::AudioBuffer<float> buffer (2, maxBlockSize);
     juce::MidiBuffer midi;
     midi.ensureSize (8192);
@@ -168,15 +166,17 @@ SessionResult play (SynthHarness& harness, const Session& session, const std::ve
 
     for (int start = 0; start < session.numSamples; ++blockIndex)
     {
-        const auto numSamples = std::min (blockSizes[static_cast<size_t> (blockIndex) % blockSizes.size()],
-                                          session.numSamples - start);
+        const auto numSamples =
+            std::min (blockSizes[static_cast<size_t> (blockIndex) % blockSizes.size ()], session.numSamples - start);
 
-        for (; nextChange < session.changes.size() && session.changes[nextChange].samplePosition < start + numSamples; ++nextChange)
+        for (; nextChange < session.changes.size () && session.changes[nextChange].samplePosition < start + numSamples;
+             ++nextChange)
             harness.setParameter (session.changes[nextChange].parameterId, session.changes[nextChange].plainValue);
 
-        midi.clear();
+        midi.clear ();
 
-        for (; nextEvent < session.events.size() && session.events[nextEvent].samplePosition < start + numSamples; ++nextEvent)
+        for (; nextEvent < session.events.size () && session.events[nextEvent].samplePosition < start + numSamples;
+             ++nextEvent)
             midi.addEvent (session.events[nextEvent].message, session.events[nextEvent].samplePosition - start);
 
         buffer.setSize (2, numSamples, false, false, true);
@@ -185,8 +185,8 @@ SessionResult play (SynthHarness& harness, const Session& session, const std::ve
             const ScopedAllocationCounter counter;
             processor.processBlock (buffer, midi);
 
-            const auto allocations = counter.getNumAllocations();
-            const auto deallocations = counter.getNumDeallocations();
+            const auto allocations = counter.getNumAllocations ();
+            const auto deallocations = counter.getNumDeallocations ();
 
             if ((allocations > 0 || deallocations > 0) && result.firstBlockThatAllocated < 0)
                 result.firstBlockThatAllocated = blockIndex;
@@ -204,10 +204,10 @@ SessionResult play (SynthHarness& harness, const Session& session, const std::ve
 
 void expectNoAllocations (SynthHarness& harness, const std::vector<int>& blockSizes)
 {
-    if (! ScopedAllocationCounter::isSupported())
-        GTEST_SKIP() << "allocation counting is not available in sanitizer builds";
+    if (!ScopedAllocationCounter::isSupported ())
+        GTEST_SKIP () << "allocation counting is not available in sanitizer builds";
 
-    const auto session = createSession();
+    const auto session = createSession ();
 
     // Warm-up: lets JUCE grow internal containers to their working size once.
     loadHeavyPatch (harness);
@@ -224,8 +224,8 @@ void expectNoAllocations (SynthHarness& harness, const std::vector<int>& blockSi
 
 TEST (RealtimeSafety, TheAllocationCounterSeesAllocations)
 {
-    if (! ScopedAllocationCounter::isSupported())
-        GTEST_SKIP() << "allocation counting is not available in sanitizer builds";
+    if (!ScopedAllocationCounter::isSupported ())
+        GTEST_SKIP () << "allocation counting is not available in sanitizer builds";
 
     {
         const ScopedAllocationCounter counter;
@@ -233,30 +233,30 @@ TEST (RealtimeSafety, TheAllocationCounterSeesAllocations)
         {
             auto value = std::make_unique<int> (42);
             std::vector<float> samples (1000, 0.0f);
-            escapedPointer = value.get();
-            escapedPointer = samples.data();
+            escapedPointer = value.get ();
+            escapedPointer = samples.data ();
         }
 
-        EXPECT_EQ (counter.getNumAllocations(), 2u);
-        EXPECT_EQ (counter.getNumDeallocations(), 2u);
+        EXPECT_EQ (counter.getNumAllocations (), 2u);
+        EXPECT_EQ (counter.getNumDeallocations (), 2u);
     }
 
-    if (ScopedAllocationCounter::countsMallocFamily())
+    if (ScopedAllocationCounter::countsMallocFamily ())
     {
         const ScopedAllocationCounter counter;
         juce::AudioBuffer<float> buffer (2, 1024);
         juce::HeapBlock<float> block (256);
         escapedPointer = buffer.getWritePointer (0);
-        escapedPointer = block.get();
-        EXPECT_EQ (counter.getNumAllocations(), 2u) << "JUCE containers allocate with malloc";
+        escapedPointer = block.get ();
+        EXPECT_EQ (counter.getNumAllocations (), 2u) << "JUCE containers allocate with malloc";
     }
 
     {
         const ScopedAllocationCounter counter;
-        std::array<float, 64> onTheStack {};
+        std::array<float, 64> onTheStack{};
         onTheStack[1] = 1.0f;
         EXPECT_EQ (onTheStack[1] + onTheStack[2], 1.0f);
-        EXPECT_EQ (counter.getNumAllocations(), 0u);
+        EXPECT_EQ (counter.getNumAllocations (), 0u);
     }
 
     escapedPointer = nullptr;
@@ -265,24 +265,24 @@ TEST (RealtimeSafety, TheAllocationCounterSeesAllocations)
 TEST (RealtimeSafety, NoAllocationWithNotesControllersAndParameterChanges)
 {
     SynthHarness harness (sampleRate, maxBlockSize);
-    expectNoAllocations (harness, { maxBlockSize });
+    expectNoAllocations (harness, {maxBlockSize});
 }
 
 TEST (RealtimeSafety, NoAllocationWithTheEditorAttached)
 {
     // The editor's oscilloscope and LFO displays are fed from the audio callback.
     SynthHarness harness (sampleRate, maxBlockSize);
-    const std::unique_ptr<juce::AudioProcessorEditor> editor (harness.getProcessor().createEditorAndMakeActive());
+    const std::unique_ptr<juce::AudioProcessorEditor> editor (harness.getProcessor ().createEditorAndMakeActive ());
     ASSERT_NE (editor, nullptr);
-    ASSERT_NE (harness.getProcessor().oscVisualiser.load(), nullptr);
+    ASSERT_NE (harness.getProcessor ().oscVisualiser.load (), nullptr);
 
-    expectNoAllocations (harness, { maxBlockSize });
+    expectNoAllocations (harness, {maxBlockSize});
 }
 
 TEST (RealtimeSafety, NoAllocationWithVaryingBlockSizes)
 {
     SynthHarness harness (sampleRate, maxBlockSize);
-    expectNoAllocations (harness, { 512, 1, 17, 256, 333, 64, 500, 128, 2, 511 });
+    expectNoAllocations (harness, {512, 1, 17, 256, 333, 64, 500, 128, 2, 511});
 }
 
 TEST (RealtimeSafety, EightVoicesOfAHeavyPatchRenderFasterThanRealTime)
@@ -294,24 +294,24 @@ TEST (RealtimeSafety, EightVoicesOfAHeavyPatchRenderFasterThanRealTime)
 
     std::vector<TimedMidi> chord;
 
-    for (const auto note : { 36, 43, 48, 55, 60, 64, 67, 72 })
+    for (const auto note : {36, 43, 48, 55, 60, 64, 67, 72})
         chord.push_back (noteOn (0.0, note, 0.8f));
 
-    auto fastest = std::numeric_limits<double>::max();
+    auto fastest = std::numeric_limits<double>::max ();
 
     for (int run = 0; run < 3; ++run)
     {
         SynthHarness harness (sampleRate, maxBlockSize);
         loadHeavyPatch (harness);
 
-        const auto start = juce::Time::getMillisecondCounterHiRes();
+        const auto start = juce::Time::getMillisecondCounterHiRes ();
         const auto output = harness.render (seconds, chord);
-        fastest = std::min (fastest, (juce::Time::getMillisecondCounterHiRes() - start) * 0.001);
+        fastest = std::min (fastest, (juce::Time::getMillisecondCounterHiRes () - start) * 0.001);
 
         ASSERT_TRUE (allFinite (output));
     }
 
     const auto realTimeFactor = seconds / fastest;
-    RecordProperty ("realTimeFactor", juce::String (realTimeFactor, 1).toStdString());
+    RecordProperty ("realTimeFactor", juce::String (realTimeFactor, 1).toStdString ());
     EXPECT_GT (realTimeFactor, minimumRealTimeFactor);
 }

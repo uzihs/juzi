@@ -1,26 +1,72 @@
 name: CI
 
 on:
+  push:
   pull_request:
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  tests:
-    name: Linux tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  formatting:
+    name: clang-format 18
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang-format-18
+
+      - name: Check project C++ formatting
+        run: |
+          git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' \
+            | xargs -0 -r clang-format-18 --dry-run --Werror
+
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux plugins and tests
+            os: ubuntu-24.04
+            sanitizers: 'OFF'
+            tidy: 'OFF'
+          - name: macOS plugins and tests
+            os: macos-14
+            sanitizers: 'OFF'
+            tidy: 'OFF'
+          - name: Linux clang-tidy
+            os: ubuntu-24.04
+            sanitizers: 'OFF'
+            tidy: 'ON'
+          - name: Linux ASan and UBSan
+            os: ubuntu-24.04
+            sanitizers: 'ON'
+            tidy: 'OFF'
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
       - name: Install JUCE dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
+            clang-18 \
+            clang-tidy-18 \
             libasound2-dev \
             libfontconfig1-dev \
             libfreetype6-dev \
@@ -38,10 +84,26 @@ jobs:
             xvfb
 
       - name: Configure
-        run: cmake --preset default
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            export CC=clang-18 CXX=clang++-18
+          fi
+          cmake --preset default \
+            -DJUZI_ENABLE_CLANG_TIDY=${{ matrix.tidy }} \
+            -DJUZI_ENABLE_SANITIZERS=${{ matrix.sanitizers }}
 
-      - name: Build tests
-        run: cmake --build build --target JuziTest --parallel 2
+      - name: Build VST3, standalone, tests, and AU on macOS
+        run: cmake --build build --target Juzi_All JuziTest --parallel 2
 
-      - name: Run tests
+      - name: Analyse project code
+        if: matrix.tidy == 'ON'
+        run: cmake --build build --target juzi_clang_tidy --parallel 2
+
+      - name: Run Linux tests with a display
+        if: runner.os == 'Linux'
         run: xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
+
+      - name: Run macOS tests
+        if: runner.os == 'macOS'
+        run: ctest --preset default

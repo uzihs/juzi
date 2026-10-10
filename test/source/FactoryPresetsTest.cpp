@@ -20,7 +20,8 @@ using namespace juzi::test;
 
 // Must list every factory preset; FactoryPresets.EveryEmbeddedPresetDefinesEveryParameterInRange
 // fails when a preset is added without updating this list.
-const std::vector<juce::String> factoryPresetNames { "Init", "Dual Lead", "Noise Sweep", "Pluck", "Saw Pad", "Wobble Bass" };
+const std::vector<juce::String> factoryPresetNames{"Init",  "Dual Lead", "Noise Sweep",
+                                                   "Pluck", "Saw Pad",   "Wobble Bass"};
 
 constexpr double sampleRate = 48000.0;
 
@@ -30,7 +31,7 @@ struct EmbeddedPreset
     std::unique_ptr<juce::XmlElement> xml;
 };
 
-std::vector<EmbeddedPreset> getEmbeddedPresets()
+std::vector<EmbeddedPreset> getEmbeddedPresets ()
 {
     std::vector<EmbeddedPreset> presets;
     const juce::String extension (".juzipreset");
@@ -39,13 +40,13 @@ std::vector<EmbeddedPreset> getEmbeddedPresets()
     {
         const juce::String fileName (PresetData::originalFilenames[i]);
 
-        if (! fileName.endsWithIgnoreCase (extension))
+        if (!fileName.endsWithIgnoreCase (extension))
             continue;
 
         int size = 0;
         const auto* data = PresetData::getNamedResource (PresetData::namedResourceList[i], size);
-        presets.push_back ({ fileName.dropLastCharacters (extension.length()),
-                             juce::parseXML (juce::String::fromUTF8 (data, size)) });
+        presets.push_back (
+            {fileName.dropLastCharacters (extension.length ()), juce::parseXML (juce::String::fromUTF8 (data, size))});
     }
 
     return presets;
@@ -55,7 +56,7 @@ std::map<juce::String, float> getValues (SynthHarness& harness)
 {
     std::map<juce::String, float> values;
 
-    for (const auto& id : getAllParameterIds (harness.getProcessor()))
+    for (const auto& id : getAllParameterIds (harness.getProcessor ()))
         values[id] = harness.getParameter (id);
 
     return values;
@@ -69,25 +70,23 @@ double getLongestRelease (const SynthHarness& harness)
 class FactoryPresets : public ::testing::TestWithParam<juce::String>
 {
 protected:
-    void SetUp() override
-    {
-        ASSERT_TRUE (harness.loadFactoryPreset (GetParam()));
-    }
+    void SetUp () override { ASSERT_TRUE (harness.loadFactoryPreset (GetParam ())); }
 
-    SynthHarness harness { sampleRate };
+    SynthHarness harness{sampleRate};
 };
 
 std::string presetTestName (const ::testing::TestParamInfo<juce::String>& info)
 {
-    return info.param.retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789").toStdString();
+    return info.param.retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+        .toStdString ();
 }
 } // namespace
 
 TEST (FactoryPresets, EveryEmbeddedPresetDefinesEveryParameterInRange)
 {
     SynthHarness harness;
-    auto& apvts = harness.getProcessor().apvts;
-    const auto presets = getEmbeddedPresets();
+    auto& apvts = harness.getProcessor ().apvts;
+    const auto presets = getEmbeddedPresets ();
 
     juce::StringArray names;
 
@@ -125,16 +124,17 @@ TEST (FactoryPresets, EveryEmbeddedPresetDefinesEveryParameterInRange)
                 continue;
 
             const auto text = param->getStringAttribute ("value");
-            ASSERT_TRUE (text.isNotEmpty() && text.containsOnly ("0123456789.-")) << id << " = \"" << text << "\"";
+            ASSERT_TRUE (text.isNotEmpty () && text.containsOnly ("0123456789.-")) << id << " = \"" << text << "\"";
 
-            const auto value = static_cast<float> (text.getDoubleValue());
-            const auto& range = parameter->getNormalisableRange();
+            const auto value = static_cast<float> (text.getDoubleValue ());
+            const auto& range = parameter->getNormalisableRange ();
             EXPECT_GE (value, range.start) << id;
             EXPECT_LE (value, range.end) << id;
-            EXPECT_NEAR (range.snapToLegalValue (value), value, 1.0e-4f * std::max (1.0f, value)) << id << " is between steps";
+            EXPECT_NEAR (range.snapToLegalValue (value), value, 1.0e-4f * std::max (1.0f, value))
+                << id << " is between steps";
         }
 
-        for (const auto& id : getAllParameterIds (harness.getProcessor()))
+        for (const auto& id : getAllParameterIds (harness.getProcessor ()))
             EXPECT_EQ (counts[id], 1) << id << " is missing or repeated";
     }
 }
@@ -143,7 +143,7 @@ TEST_P (FactoryPresets, ASingleHeldNoteIsClean)
 {
     constexpr double noteOffTime = 2.0;
     const auto silentFrom = noteOffTime + getLongestRelease (harness) + 0.02;
-    const auto output = harness.render (silentFrom + 0.5, { noteOn (0.0, 60, 1.0f), noteOff (noteOffTime, 60) });
+    const auto output = harness.render (silentFrom + 0.5, {noteOn (0.0, 60, 1.0f), noteOff (noteOffTime, 60)});
 
     ASSERT_TRUE (allFinite (output));
     EXPECT_FALSE (containsDenormals (output));
@@ -154,7 +154,8 @@ TEST_P (FactoryPresets, ASingleHeldNoteIsClean)
     EXPECT_GT (rms (held), 0.01) << "not audible";
     EXPECT_LT (std::abs (mean (held)), 0.01 * rms (held)) << "DC offset";
 
-    EXPECT_EQ (peak (view (output, sampleRate, silentFrom, silentFrom + 0.5)), 0.0f) << "still sounding after the release";
+    EXPECT_EQ (peak (view (output, sampleRate, silentFrom, silentFrom + 0.5)), 0.0f)
+        << "still sounding after the release";
 }
 
 TEST_P (FactoryPresets, ChordsStayFinite)
@@ -163,7 +164,7 @@ TEST_P (FactoryPresets, ChordsStayFinite)
     // output must stay a usable signal and end after the release.
     std::vector<TimedMidi> events;
 
-    for (const auto note : { 36, 48, 55, 60, 64, 67, 72, 79 })
+    for (const auto note : {36, 48, 55, 60, 64, 67, 72, 79})
     {
         events.push_back (noteOn (0.0, note, 1.0f));
         events.push_back (noteOff (1.5, note));
@@ -181,16 +182,16 @@ TEST_P (FactoryPresets, ChordsStayFinite)
 
 TEST_P (FactoryPresets, AStateRoundTripReproducesThePreset)
 {
-    auto& processor = harness.getProcessor();
+    auto& processor = harness.getProcessor ();
     const auto presetValues = getValues (harness);
     juce::MemoryBlock state;
     processor.getStateInformation (state);
 
-    const auto otherPreset = GetParam() == "Init" ? juce::String ("Saw Pad") : juce::String ("Init");
+    const auto otherPreset = GetParam () == "Init" ? juce::String ("Saw Pad") : juce::String ("Init");
     ASSERT_TRUE (harness.loadFactoryPreset (otherPreset));
     ASSERT_NE (getValues (harness), presetValues);
 
-    processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    processor.setStateInformation (state.getData (), static_cast<int> (state.getSize ()));
 
     for (const auto& [id, value] : getValues (harness))
         EXPECT_NEAR (value, presetValues.at (id), 1.0e-5f * std::max (1.0f, std::abs (value))) << id;

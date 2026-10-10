@@ -9,19 +9,19 @@ namespace juzi
 class Lfo
 {
 public:
-    Lfo() = default;
+    Lfo () = default;
 
-    void reset()                           { osc.reset(); }
-    void setSampleRate (double sampleRate)  { osc.setSampleRate (sampleRate); }
+    void reset () { osc.reset (); }
+    void setSampleRate (double sampleRate) { osc.setSampleRate (sampleRate); }
 
-    void setRate (float rateHz)            { osc.setFrequency (static_cast<double> (rateHz)); }
-    void setDepth (float newDepth)          { depth = newDepth; }
-    void setShape (WaveShape shape)        { osc.setShape (shape); }
+    void setRate (float rateHz) { osc.setFrequency (static_cast<double> (rateHz)); }
+    void setDepth (float newDepth) { depth = newDepth; }
+    void setShape (WaveShape shape) { osc.setShape (shape); }
 
     /** Returns a unipolar (0..depth) sample and advances the phase. */
-    inline float getNextSample()
+    inline float getNextSample ()
     {
-        auto raw = osc.getNextSample();
+        auto raw = osc.getNextSample ();
         return (raw * 0.5f + 0.5f) * depth;
     }
 

@@ -9,28 +9,28 @@
 namespace juzi::test
 {
 
-SignalView view (const juce::AudioBuffer<float>& buffer, double sampleRate,
-                 double startSeconds, double endSeconds, int channel)
+SignalView view (const juce::AudioBuffer<float>& buffer, double sampleRate, double startSeconds, double endSeconds,
+                 int channel)
 {
-    const auto total = buffer.getNumSamples();
+    const auto total = buffer.getNumSamples ();
     const auto start = std::clamp (static_cast<int> (std::lround (startSeconds * sampleRate)), 0, total);
     const auto end = std::clamp (static_cast<int> (std::lround (endSeconds * sampleRate)), start, total);
-    return { buffer.getReadPointer (channel) + start, end - start };
+    return {buffer.getReadPointer (channel) + start, end - start};
 }
 
 SignalView view (const juce::AudioBuffer<float>& buffer, int channel)
 {
-    return { buffer.getReadPointer (channel), buffer.getNumSamples() };
+    return {buffer.getReadPointer (channel), buffer.getNumSamples ()};
 }
 
 bool allFinite (const juce::AudioBuffer<float>& buffer)
 {
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+    for (int ch = 0; ch < buffer.getNumChannels (); ++ch)
     {
         const auto* data = buffer.getReadPointer (ch);
 
-        for (int i = 0; i < buffer.getNumSamples(); ++i)
-            if (! std::isfinite (data[i]))
+        for (int i = 0; i < buffer.getNumSamples (); ++i)
+            if (!std::isfinite (data[i]))
                 return false;
     }
 
@@ -39,11 +39,11 @@ bool allFinite (const juce::AudioBuffer<float>& buffer)
 
 bool containsDenormals (const juce::AudioBuffer<float>& buffer)
 {
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+    for (int ch = 0; ch < buffer.getNumChannels (); ++ch)
     {
         const auto* data = buffer.getReadPointer (ch);
 
-        for (int i = 0; i < buffer.getNumSamples(); ++i)
+        for (int i = 0; i < buffer.getNumSamples (); ++i)
             if (std::fpclassify (data[i]) == FP_SUBNORMAL)
                 return true;
     }
@@ -53,8 +53,8 @@ bool containsDenormals (const juce::AudioBuffer<float>& buffer)
 
 bool isSilent (const juce::AudioBuffer<float>& buffer, float threshold)
 {
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        if (peak (buffer.getReadPointer (ch), buffer.getNumSamples()) > threshold)
+    for (int ch = 0; ch < buffer.getNumChannels (); ++ch)
+        if (peak (buffer.getReadPointer (ch), buffer.getNumSamples ()) > threshold)
             return false;
 
     return true;
@@ -62,9 +62,9 @@ bool isSilent (const juce::AudioBuffer<float>& buffer, float threshold)
 
 bool channelsAreIdentical (const juce::AudioBuffer<float>& buffer)
 {
-    const auto bytes = sizeof (float) * static_cast<size_t> (buffer.getNumSamples());
+    const auto bytes = sizeof (float) * static_cast<size_t> (buffer.getNumSamples ());
 
-    for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
+    for (int ch = 1; ch < buffer.getNumChannels (); ++ch)
         if (std::memcmp (buffer.getReadPointer (0), buffer.getReadPointer (ch), bytes) != 0)
             return false;
 
@@ -75,8 +75,8 @@ float peak (const juce::AudioBuffer<float>& buffer)
 {
     float result = 0.0f;
 
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        result = std::max (result, peak (buffer.getReadPointer (ch), buffer.getNumSamples()));
+    for (int ch = 0; ch < buffer.getNumChannels (); ++ch)
+        result = std::max (result, peak (buffer.getReadPointer (ch), buffer.getNumSamples ()));
 
     return result;
 }
@@ -214,8 +214,7 @@ double centsBetween (double frequencyHz, double referenceHz)
 
 // ── Spectrum ──────────────────────────────────────────────────────────────────
 
-Spectrum::Spectrum (const float* data, int numSamples, double rate)
-    : sampleRate (rate)
+Spectrum::Spectrum (const float* data, int numSamples, double rate) : sampleRate (rate)
 {
     jassert (numSamples > 8);
 
@@ -242,7 +241,7 @@ Spectrum::Spectrum (const float* data, int numSamples, double rate)
     }
 
     juce::dsp::FFT fft (order);
-    fft.performRealOnlyForwardTransform (fftData.data(), true);
+    fft.performRealOnlyForwardTransform (fftData.data (), true);
 
     // Scale so that a full-scale sine reads as 1.0 (0 dB) once its main lobe is summed.
     const auto scale = 4.0 / (static_cast<double> (fftSize) * windowEnergy);
@@ -263,13 +262,13 @@ Spectrum::Spectrum (const float* data, int numSamples, double rate)
 int Spectrum::binForFrequency (double frequencyHz) const
 {
     const auto bin = static_cast<int> (std::lround (frequencyHz / binWidthHz));
-    return std::clamp (bin, 0, static_cast<int> (power.size()) - 1);
+    return std::clamp (bin, 0, static_cast<int> (power.size ()) - 1);
 }
 
 double Spectrum::peakFrequency (double minHz, double maxHz) const
 {
     const auto first = std::max (1, binForFrequency (minHz));
-    const auto last = std::min (static_cast<int> (power.size()) - 2, binForFrequency (maxHz));
+    const auto last = std::min (static_cast<int> (power.size ()) - 2, binForFrequency (maxHz));
 
     auto best = first;
     for (int k = first; k <= last; ++k)
@@ -278,7 +277,7 @@ double Spectrum::peakFrequency (double minHz, double maxHz) const
 
     // Parabolic interpolation on the log spectrum (very accurate for Blackman-Harris).
     const auto alpha = std::log (power[static_cast<size_t> (best - 1)] + 1.0e-300);
-    const auto beta  = std::log (power[static_cast<size_t> (best)] + 1.0e-300);
+    const auto beta = std::log (power[static_cast<size_t> (best)] + 1.0e-300);
     const auto gamma = std::log (power[static_cast<size_t> (best + 1)] + 1.0e-300);
     const auto curvature = alpha - 2.0 * beta + gamma;
     const auto delta = std::abs (curvature) > 1.0e-12 ? 0.5 * (alpha - gamma) / curvature : 0.0;
@@ -342,7 +341,7 @@ double Spectrum::bandPowerDb (double lowHz, double highHz) const
     return 10.0 * std::log10 (std::max (bandPower (lowHz, highHz), 1.0e-30));
 }
 
-double Spectrum::totalPower() const
+double Spectrum::totalPower () const
 {
     return bandPower (0.0, sampleRate * 0.5);
 }

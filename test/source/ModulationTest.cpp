@@ -17,7 +17,7 @@ constexpr int note = 60;
 
 void loadSine (SynthHarness& harness)
 {
-    harness.loadInit();
+    harness.loadInit ();
     harness.setChoice ("oscShape1", static_cast<int> (WaveShape::Sine));
     harness.setParameter ("attack1", 0.01f);
     harness.setParameter ("decay1", 0.01f);
@@ -34,7 +34,7 @@ double windowRms (const juce::AudioBuffer<float>& audio, double from, double to)
 
 TEST (Modulation, LfoVcaRateDepthAndAmountStayWithinExpectedGainBounds)
 {
-    for (const auto shape : { WaveShape::Sine, WaveShape::Square })
+    for (const auto shape : {WaveShape::Sine, WaveShape::Square})
     {
         SCOPED_TRACE (shape == WaveShape::Sine ? "sine" : "square");
 
@@ -46,7 +46,7 @@ TEST (Modulation, LfoVcaRateDepthAndAmountStayWithinExpectedGainBounds)
             harness.setParameter ("lfoDepth1", depth);
             harness.setChoice ("lfoShape1", static_cast<int> (shape));
             harness.setParameter ("modLFO1ToVCA", amount);
-            return harness.render (1.0, { noteOn (0.0, note) });
+            return harness.render (1.0, {noteOn (0.0, note)});
         };
 
         const auto dry = render (2.0f, 1.0f, 0.0f);
@@ -54,31 +54,29 @@ TEST (Modulation, LfoVcaRateDepthAndAmountStayWithinExpectedGainBounds)
         const auto fullDepth = render (2.0f, 1.0f, 1.0f);
         const auto slower = render (1.0f, 1.0f, 1.0f);
 
-        for (const auto* signal : { &quietDepth, &fullDepth, &slower })
+        for (const auto* signal : {&quietDepth, &fullDepth, &slower})
         {
             EXPECT_TRUE (allFinite (*signal));
             EXPECT_LE (peak (*signal), peak (dry) + 1.0e-6f);
         }
 
         EXPECT_LT (windowRms (fullDepth, 0.15, 0.35), windowRms (dry, 0.15, 0.35));
-        EXPECT_GT (std::abs (windowRms (quietDepth, 0.15, 0.35)
-                           - windowRms (dry, 0.15, 0.35)),
-                   std::abs (windowRms (fullDepth, 0.15, 0.35)
-                           - windowRms (dry, 0.15, 0.35)));
+        EXPECT_GT (std::abs (windowRms (quietDepth, 0.15, 0.35) - windowRms (dry, 0.15, 0.35)),
+                   std::abs (windowRms (fullDepth, 0.15, 0.35) - windowRms (dry, 0.15, 0.35)));
         EXPECT_NE (windowRms (slower, 0.1, 0.4), windowRms (fullDepth, 0.1, 0.4));
     }
 }
 
 TEST (Modulation, NegativeVcaAmountsNeverBoost)
 {
-    for (const auto amount : { -1.0f, -0.5f, -0.01f })
+    for (const auto amount : {-1.0f, -0.5f, -0.01f})
     {
         SynthHarness harness (sampleRate);
         loadSine (harness);
         harness.setParameter ("lfoRate1", 7.0f);
         harness.setParameter ("lfoDepth1", 1.0f);
         harness.setParameter ("modLFO1ToVCA", amount);
-        const auto output = harness.render (0.5, { noteOn (0.0, note) });
+        const auto output = harness.render (0.5, {noteOn (0.0, note)});
         EXPECT_LE (peak (output), 1.0f);
         EXPECT_TRUE (allFinite (output));
     }
@@ -98,7 +96,7 @@ TEST (Modulation, Adsr2SweepsFilterAndNegativeFilterAmountDarkens)
         harness.setParameter ("sustain2", 0.0f);
         harness.setParameter ("release2", 0.1f);
         harness.setParameter ("modADSR2ToFilter", amount);
-        return harness.render (0.5, { noteOn (0.0, note) });
+        return harness.render (0.5, {noteOn (0.0, note)});
     };
 
     const auto dry = render (0.0f);
@@ -109,10 +107,8 @@ TEST (Modulation, Adsr2SweepsFilterAndNegativeFilterAmountDarkens)
     const Spectrum positiveLate (view (positiveSweep, sampleRate, 0.35, 0.45), sampleRate);
     const Spectrum negativeEarly (view (negativeSweep, sampleRate, 0.05, 0.15), sampleRate);
 
-    EXPECT_GT (positiveLate.spectralCentroid (20.0, 20000.0),
-               positiveEarly.spectralCentroid (20.0, 20000.0));
-    EXPECT_LT (negativeEarly.spectralCentroid (20.0, 20000.0),
-               drySpectrum.spectralCentroid (20.0, 20000.0));
+    EXPECT_GT (positiveLate.spectralCentroid (20.0, 20000.0), positiveEarly.spectralCentroid (20.0, 20000.0));
+    EXPECT_LT (negativeEarly.spectralCentroid (20.0, 20000.0), drySpectrum.spectralCentroid (20.0, 20000.0));
 
     SynthHarness lfoHarness (sampleRate);
     loadSine (lfoHarness);
@@ -122,7 +118,7 @@ TEST (Modulation, Adsr2SweepsFilterAndNegativeFilterAmountDarkens)
     lfoHarness.setParameter ("lfoRate1", 4.0f);
     lfoHarness.setParameter ("lfoDepth1", 1.0f);
     lfoHarness.setParameter ("modLFO1ToFilter", 1.0f);
-    const auto lfoOutput = lfoHarness.render (1.0, { noteOn (0.0, note) });
+    const auto lfoOutput = lfoHarness.render (1.0, {noteOn (0.0, note)});
     const Spectrum lfoSpectrum (view (lfoOutput, sampleRate, 0.0, 1.0), sampleRate);
     const auto centroid = lfoSpectrum.spectralCentroid (20.0, 20000.0);
     EXPECT_GT (centroid, 0.0);
@@ -139,8 +135,8 @@ TEST (Modulation, ZeroAmountsHaveNoEffect)
     zeroHarness.setParameter ("modLFO1ToVCA", 0.0f);
     zeroHarness.setParameter ("modLFO1ToFilter", 0.0f);
 
-    const auto dry = dryHarness.render (0.25, { noteOn (0.0, note) });
-    const auto zero = zeroHarness.render (0.25, { noteOn (0.0, note) });
+    const auto dry = dryHarness.render (0.25, {noteOn (0.0, note)});
+    const auto zero = zeroHarness.render (0.25, {noteOn (0.0, note)});
     EXPECT_EQ (peak (dry), peak (zero));
     EXPECT_EQ (rms (view (dry)), rms (view (zero)));
 }
@@ -164,7 +160,7 @@ TEST (Modulation, ClampedModulationSumsStayFinite)
         }
     }
 
-    const auto output = harness.render (2.0, { noteOn (0.0, 24), noteOn (0.1, 96) });
+    const auto output = harness.render (2.0, {noteOn (0.0, 24), noteOn (0.1, 96)});
     EXPECT_TRUE (allFinite (output));
     EXPECT_LT (peak (output), 16.0f);
 }
@@ -179,13 +175,13 @@ TEST (Modulation, LfoRestartsOnEachNote)
     harness.setParameter ("release1", 0.01f);
 
     const auto secondStart = harness.secondsToSamples (0.2);
-    const auto output = harness.render (0.4,
-        { noteOn (0.0, note), noteOff (0.1, note), noteOn (0.2, note), noteOff (0.3, note) });
+    const auto output =
+        harness.render (0.4, {noteOn (0.0, note), noteOff (0.1, note), noteOn (0.2, note), noteOff (0.3, note)});
     float maxDifference = 0.0f;
 
     for (int i = 0; i < harness.secondsToSamples (0.08); ++i)
-        maxDifference = std::max (maxDifference, std::abs (output.getSample (0, i)
-                                                          - output.getSample (0, secondStart + i)));
+        maxDifference =
+            std::max (maxDifference, std::abs (output.getSample (0, i) - output.getSample (0, secondStart + i)));
 
     EXPECT_LT (maxDifference, 1.0e-6f);
 }

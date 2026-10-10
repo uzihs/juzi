@@ -13,15 +13,14 @@ namespace juzi
 class PluginProcessor;
 struct PluginEditorTestAccess;
 
-class PluginEditor final : public juce::AudioProcessorEditor,
-                           private juce::ChangeListener
+class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener
 {
 public:
     explicit PluginEditor (PluginProcessor& processor);
-    ~PluginEditor() override;
+    ~PluginEditor () override;
 
     void paint (juce::Graphics& g) override;
-    void resized() override;
+    void resized () override;
 
 private:
     friend struct PluginEditorTestAccess;
@@ -33,14 +32,14 @@ private:
     juce::MidiKeyboardComponent keyboardComponent;
 
     // Preset bar
-    juce::TextButton prevPresetButton { "<" };
-    juce::TextButton nextPresetButton { ">" };
-    juce::TextButton savePresetButton { "Save" };
-    juce::ComboBox   presetCombo;
+    juce::TextButton prevPresetButton{"<"};
+    juce::TextButton nextPresetButton{">"};
+    juce::TextButton savePresetButton{"Save"};
+    juce::ComboBox presetCombo;
 
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
-    void refreshPresetCombo();
-    void promptSavePreset();
+    void refreshPresetCombo ();
+    void promptSavePreset ();
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
@@ -51,23 +50,23 @@ private:
         juce::Label shapeLabel;
         std::unique_ptr<juce::ParameterAttachment> shapeAttachment;
         juce::Slider levelSlider;
-        juce::Label  levelLabel;
+        juce::Label levelLabel;
         std::unique_ptr<SliderAttachment> levelAttachment;
     };
     static constexpr int oscShapeRadioGroupBase = 1001;
     std::array<OscControls, numOscs> oscControls;
 
     // Noise column (level only)
-    juce::Label  noiseLabel;
+    juce::Label noiseLabel;
     juce::Slider noiseLevelSlider;
-    juce::Label  noiseLevelLabel;
+    juce::Label noiseLevelLabel;
     std::unique_ptr<SliderAttachment> noiseLevelAttachment;
 
     // Output volume knob
     juce::Slider outputVolumeKnob;
-    juce::Label  outputVolumeLabel;
+    juce::Label outputVolumeLabel;
     std::unique_ptr<SliderAttachment> outputVolumeAttachment;
-    int outputVolumeDividerY = 0;  // set in resized(), used in paint()
+    int outputVolumeDividerY = 0; // set in resized(), used in paint()
 
     // Filter column
     static constexpr int filterTypeRadioGroupId = 2001;
@@ -76,7 +75,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> filterTypeParamAttachment;
 
     juce::Slider cutoffSlider;
-    juce::Label  cutoffLabel;
+    juce::Label cutoffLabel;
 
     std::unique_ptr<SliderAttachment> cutoffAttachment;
 
@@ -85,9 +84,8 @@ private:
     {
         juce::Label titleLabel;
         juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
-        juce::Label  attackLabel,  decayLabel,  sustainLabel,  releaseLabel;
-        std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment,
-                                          sustainAttachment, releaseAttachment;
+        juce::Label attackLabel, decayLabel, sustainLabel, releaseLabel;
+        std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment, sustainAttachment, releaseAttachment;
         AdsrDisplay display;
     };
     std::array<AdsrControls, numAdsrs> adsrControls;
@@ -104,7 +102,7 @@ private:
         juce::Label shapeLabel;
         std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
 
-        juce::AudioVisualiserComponent visualiser { 1 };
+        juce::AudioVisualiserComponent visualiser{1};
     };
     static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;
@@ -114,10 +112,10 @@ private:
 
     // Mod matrix strip (sources = ADSRs + LFOs)
     juce::Label modMatrixLabel;
-    std::array<juce::Label, numModDests>       modDestHeaders;
-    std::array<juce::Label, numModSources>     modSourceRowLabels;
-    std::array<std::array<juce::Slider, numModDests>, numModSources>                       modSliders;
-    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources>  modAttachments;
+    std::array<juce::Label, numModDests> modDestHeaders;
+    std::array<juce::Label, numModSources> modSourceRowLabels;
+    std::array<std::array<juce::Slider, numModDests>, numModSources> modSliders;
+    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources> modAttachments;
 
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
                       juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,

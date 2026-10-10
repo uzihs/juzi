@@ -119,5 +119,7 @@ target_link_libraries(Juzi
     juce::juce_recommended_warning_flags
 )
 
+include(cmake/QualityChecks.cmake)
+
 enable_testing()
 add_subdirectory(test)

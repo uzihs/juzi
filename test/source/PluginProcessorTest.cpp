@@ -8,7 +8,7 @@ struct PluginProcessorTestAccess
 {
     static int getLfoDisplayBufferSize (const PluginProcessor& processor)
     {
-        return processor.lfoDisplayBuf.getNumSamples();
+        return processor.lfoDisplayBuf.getNumSamples ();
     }
 
     static const float* getLfoDisplayBufferData (const PluginProcessor& processor)
@@ -19,7 +19,7 @@ struct PluginProcessorTestAccess
 
 } // namespace juzi
 
-TEST(PluginProcessorTest, KeepsPreparedLfoDisplayBufferSizeWhileProcessing)
+TEST (PluginProcessorTest, KeepsPreparedLfoDisplayBufferSizeWhileProcessing)
 {
     juzi::PluginProcessor processor;
     constexpr int preparedBlockSize = 64;

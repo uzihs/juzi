@@ -14,14 +14,14 @@ namespace
 constexpr double pi = juce::MathConstants<double>::pi;
 constexpr double twoPi = juce::MathConstants<double>::twoPi;
 
-const std::vector<WaveShape> allShapes { WaveShape::Sine, WaveShape::Saw, WaveShape::Square, WaveShape::Triangle };
+const std::vector<WaveShape> allShapes{WaveShape::Sine, WaveShape::Saw, WaveShape::Square, WaveShape::Triangle};
 
 std::vector<float> generate (Oscillator& osc, int numSamples)
 {
     std::vector<float> samples (static_cast<size_t> (numSamples));
 
     for (auto& s : samples)
-        s = osc.getNextSample();
+        s = osc.getNextSample ();
 
     return samples;
 }
@@ -39,7 +39,8 @@ std::vector<float> generate (WaveShape shape, double frequency, double sampleRat
 TEST (Oscillator, SineMatchesStdSin)
 {
     for (double angle = -10.0; angle < 10.0; angle += 0.137)
-        EXPECT_NEAR (Oscillator::computeWaveform (angle, WaveShape::Sine), std::sin (angle), 1.0e-6) << "angle " << angle;
+        EXPECT_NEAR (Oscillator::computeWaveform (angle, WaveShape::Sine), std::sin (angle), 1.0e-6)
+            << "angle " << angle;
 }
 
 TEST (Oscillator, SawRampsDownFromPlusOneToMinusOneEachCycle)
@@ -89,7 +90,8 @@ TEST (Oscillator, AllShapesArePeriodic)
 {
     for (auto shape : allShapes)
         for (double angle = 0.05; angle < twoPi; angle += 0.3)
-            EXPECT_NEAR (Oscillator::computeWaveform (angle, shape), Oscillator::computeWaveform (angle + 7.0 * twoPi, shape), 1.0e-5)
+            EXPECT_NEAR (Oscillator::computeWaveform (angle, shape),
+                         Oscillator::computeWaveform (angle + 7.0 * twoPi, shape), 1.0e-5)
                 << "shape " << static_cast<int> (shape) << " angle " << angle;
 }
 
@@ -102,23 +104,24 @@ TEST (Oscillator, StartsAtPhaseZeroAndResetRestartsTheCycle)
         osc.setFrequency (1234.0);
         osc.setShape (shape);
 
-        const auto first = osc.getNextSample();
+        const auto first = osc.getNextSample ();
         EXPECT_FLOAT_EQ (first, Oscillator::computeWaveform (0.0, shape));
 
         generate (osc, 1001);
-        osc.reset();
-        EXPECT_FLOAT_EQ (osc.getNextSample(), first);
+        osc.reset ();
+        EXPECT_FLOAT_EQ (osc.getNextSample (), first);
     }
 }
 
 TEST (Oscillator, GeneratesTheRequestedFrequencyAtCommonSampleRates)
 {
-    for (auto sampleRate : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+    for (auto sampleRate : {44100.0, 48000.0, 88200.0, 96000.0, 192000.0})
     {
-        for (auto frequency : { 27.5, 440.0, 1000.0, 4186.0 })
+        for (auto frequency : {27.5, 440.0, 1000.0, 4186.0})
         {
             const auto samples = generate (WaveShape::Sine, frequency, sampleRate, static_cast<int> (sampleRate));
-            const auto measured = juzi::test::zeroCrossingFrequency (samples.data(), static_cast<int> (samples.size()), sampleRate);
+            const auto measured =
+                juzi::test::zeroCrossingFrequency (samples.data (), static_cast<int> (samples.size ()), sampleRate);
             EXPECT_NEAR (measured, frequency, frequency * 1.0e-5) << sampleRate << " Hz sample rate";
         }
     }
@@ -135,7 +138,7 @@ TEST (Oscillator, ShapeChangeKeepsThePhase)
     // After 100 samples the phase is 100 * delta; a new shape continues from there.
     const auto expectedPhase = 100.0 * 440.0 * twoPi / 48000.0;
     osc.setShape (WaveShape::Saw);
-    EXPECT_NEAR (osc.getNextSample(), Oscillator::computeWaveform (expectedPhase, WaveShape::Saw), 1.0e-5);
+    EXPECT_NEAR (osc.getNextSample (), Oscillator::computeWaveform (expectedPhase, WaveShape::Saw), 1.0e-5);
 }
 
 TEST (Oscillator, WaveformsHaveNoSignificantDcOffset)
@@ -144,7 +147,7 @@ TEST (Oscillator, WaveformsHaveNoSignificantDcOffset)
     for (auto shape : allShapes)
     {
         const auto samples = generate (shape, 480.0, 48000.0, 4800);
-        EXPECT_NEAR (juzi::test::mean (samples.data(), static_cast<int> (samples.size())), 0.0, 0.03)
+        EXPECT_NEAR (juzi::test::mean (samples.data (), static_cast<int> (samples.size ())), 0.0, 0.03)
             << "shape " << static_cast<int> (shape);
     }
 }
@@ -160,10 +163,11 @@ TEST (Oscillator, PhaseStaysAccurateDuringVeryLongNotes)
 
     // Two minutes of continuous playback, then measure one more second.
     for (int i = 0; i < static_cast<int> (sampleRate) * 120; ++i)
-        osc.getNextSample();
+        osc.getNextSample ();
 
     const auto samples = generate (osc, static_cast<int> (sampleRate));
-    const auto measured = juzi::test::zeroCrossingFrequency (samples.data(), static_cast<int> (samples.size()), sampleRate);
+    const auto measured =
+        juzi::test::zeroCrossingFrequency (samples.data (), static_cast<int> (samples.size ()), sampleRate);
     EXPECT_NEAR (measured, frequency, 1.0e-3);
-    EXPECT_NEAR (juzi::test::peak (samples.data(), static_cast<int> (samples.size())), 1.0f, 1.0e-3f);
+    EXPECT_NEAR (juzi::test::peak (samples.data (), static_cast<int> (samples.size ())), 1.0f, 1.0e-3f);
 }
