@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
-set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "" FORCE)
-
 if(APPLE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target")
+  set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "macOS architectures to build")
+
   # JUCE can generate a few intentionally empty objects; suppress ranlib noise for these.
   set(CMAKE_C_ARCHIVE_FINISH   "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
   set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
@@ -37,7 +37,7 @@ include(cmake/cpm.cmake)
 
 CPMAddPackage(
   NAME JUCE
-  GIT_TAG 8.0.6
+  GIT_TAG 9.0.0
   GITHUB_REPOSITORY juce-framework/JUCE
   SOURCE_DIR ${LIB_DIR}/juce
 )
