@@ -24,6 +24,8 @@ add_executable(JuziTest
   # Processor behaviour
   source/ProcessorLifecycleTest.cpp
   source/ProcessorStateTest.cpp
+  source/MidiHandlingTest.cpp
+  source/RealtimeSafetyTest.cpp
 )
 
 target_include_directories(JuziTest PRIVATE source)
