@@ -94,13 +94,13 @@ ctest --preset default                       # same, through CTest (one process 
 - The file format is stable; hand-written files load.
 - Default folder location.
 
-**`FactoryPresets` ⏳**
+**`FactoryPresets` ✅**
 - Every embedded preset defines every parameter, in range.
 - For each preset (parameterised test): a single held note is finite, audible, never clips (peak ≤ 0 dBFS), has negligible DC and identical channels, and is silent after its release time.
 - Chords stay finite.
 - A state round trip reproduces the preset.
 
-**`ProcessorState` ⏳**
+**`ProcessorState` ✅**
 - `get`/`setStateInformation` round trip restores every parameter.
 - The XML root is `Parameters`.
 - Recalling a state clears the preset selection.
@@ -109,7 +109,7 @@ ctest --preset default                       # same, through CTest (one process 
 
 ### 3. Processor behaviour
 
-**`ProcessorLifecycle` ⏳**
+**`ProcessorLifecycle` ✅**
 - Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
 - Clean output across 44.1/48/96 kHz × block sizes 16/64/441/512/2048.
 - Zero-length, mono and oversized blocks.
@@ -118,7 +118,7 @@ ctest --preset default                       # same, through CTest (one process 
 - Garbage in the output buffer is cleared.
 - Instances are independent.
 
-**`MidiHandling` ⏳**
+**`MidiHandling` ✅**
 - Note-on and note-off are sample-accurate.
 - Velocity 0 acts as note-off.
 - Omni note-on; channel-specific note-off.
@@ -128,13 +128,13 @@ ctest --preset default                       # same, through CTest (one process 
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
 
-**`RealtimeSafety` ⏳**
+**`RealtimeSafety` ✅**
 - No heap allocation in `processBlock` after warm-up: with notes, CCs and parameter changes, with the editor attached, and with varying block sizes ≤ the prepared size.
 - Performance smoke test: 8 voices of a heavy preset render well faster than real time.
 
 ### 4. Sound quality, correctness and artifacts
 
-**`SoundQuality` ⏳**
+**`SoundQuality` ✅**
 - Pitch within ±1 cent across notes and sample rates.
 - Harmonic signature of each waveform: sine purity (THD), saw 1/n, square odd harmonics 1/n, triangle 1/n².
 - DC level.
@@ -145,14 +145,14 @@ ctest --preset default                       # same, through CTest (one process 
 - Two notes sum linearly without intermodulation.
 - Identical channels.
 
-**`Envelope` ⏳**
+**`Envelope` ✅**
 - Attack, decay, sustain and release times and levels across the range.
 - Parameter changes mid-note.
 - ADSR 2 routing; two envelopes on the VCA multiply.
 - A note-off during the attack is continuous.
 - Release time does not depend on the sample rate.
 
-**`Filter` ⏳**
+**`Filter` ✅**
 - Off is flat.
 - Low-, high- and band-pass attenuation where expected.
 - The spectral centroid rises monotonically with the cutoff.

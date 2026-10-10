@@ -19,8 +19,18 @@ add_executable(JuziTest
   # Parameters and presets
   source/ParametersTest.cpp
   source/PresetManagerTest.cpp
+  source/FactoryPresetsTest.cpp
 
-  # Further suites from docs/TEST_PLAN.md are added here as they are implemented.
+  # Processor behaviour
+  source/ProcessorLifecycleTest.cpp
+  source/ProcessorStateTest.cpp
+  source/MidiHandlingTest.cpp
+  source/RealtimeSafetyTest.cpp
+
+  # Sound quality, correctness and artifacts
+  source/SoundQualityTest.cpp
+  source/EnvelopeTest.cpp
+  source/FilterTest.cpp
 )
 
 target_include_directories(JuziTest PRIVATE source)
