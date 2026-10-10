@@ -147,15 +147,13 @@ void exportWave (const juce::String& preset, const juce::AudioBuffer<float>& aud
     std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
     if (stream == nullptr)
         throw std::runtime_error ("Could not create render WAV: " + file.getFullPathName().toStdString());
-    std::unique_ptr<juce::AudioFormatWriter> writer (
-        wav.createWriterFor (stream.get(), juce::AudioFormatWriterOptions {}
-                                                   .withSampleRate (sampleRate)
-                                                   .withNumChannels (audio.getNumChannels())
-                                                   .withBitsPerSample (24)));
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}
+                                                  .withSampleRate (sampleRate)
+                                                  .withNumChannels (audio.getNumChannels())
+                                                  .withBitsPerSample (24));
     if (writer == nullptr)
         throw std::runtime_error ("Could not create render WAV writer");
 
-    stream.release();
     writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
 }
 
