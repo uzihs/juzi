@@ -4,6 +4,19 @@
 
 namespace juzi
 {
+namespace
+{
+void setDoubleClickDefault (juce::Slider& slider,
+                            juce::AudioProcessorValueTreeState& state,
+                            const juce::String& parameterId)
+{
+    auto* parameter = state.getParameter (parameterId);
+    jassert (parameter != nullptr);
+
+    if (parameter != nullptr)
+        slider.setDoubleClickReturnValue (true, parameter->convertFrom0to1 (parameter->getDefaultValue()));
+}
+}
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (p),
@@ -79,6 +92,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
         osc.levelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
         osc.levelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
+        setDoubleClickDefault (osc.levelSlider, p.apvts, levelId);
         addAndMakeVisible (osc.levelSlider);
         osc.levelLabel.setText (name, juce::dontSendNotification);
         osc.levelLabel.setJustificationType (juce::Justification::centredLeft);
@@ -94,6 +108,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     noiseLevelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     noiseLevelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
+    setDoubleClickDefault (noiseLevelSlider, p.apvts, Parameters::noiseLevelId);
     addAndMakeVisible (noiseLevelSlider);
     noiseLevelLabel.setText ("Noise", juce::dontSendNotification);
     noiseLevelLabel.setJustificationType (juce::Justification::centredLeft);
@@ -102,6 +117,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     outputVolumeKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     outputVolumeKnob.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
+    setDoubleClickDefault (outputVolumeKnob, p.apvts, Parameters::outputVolumeId);
     addAndMakeVisible (outputVolumeKnob);
     outputVolumeLabel.setText ("Volume", juce::dontSendNotification);
     outputVolumeLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
@@ -141,6 +157,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     cutoffSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     cutoffSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 18);
     cutoffSlider.setTextValueSuffix (" Hz");
+    setDoubleClickDefault (cutoffSlider, p.apvts, Parameters::cutoffId);
     addAndMakeVisible (cutoffSlider);
 
     cutoffLabel.setText ("Cutoff", juce::dontSendNotification);
@@ -243,6 +260,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         {
             modSliders[e][d].setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             modSliders[e][d].setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 14);
+            setDoubleClickDefault (modSliders[e][d], p.apvts, Parameters::modId (static_cast<int> (e), static_cast<int> (d)));
             modSliders[e][d].textFromValueFunction = [] (double v)
             {
                 return juce::String (v == 0.0 ? 0.0 : v, 2);
@@ -522,8 +540,8 @@ void PluginEditor::resized()
 
     filterCol.removeFromTop (8);
     cutoffLabel.setBounds (filterCol.removeFromTop (14));
-    auto cutoffSize = filterCol.getWidth() + 20;
-    cutoffSlider.setBounds (filterCol.removeFromTop (cutoffSize).reduced (-10, 0));
+    auto cutoffSize = filterCol.getWidth();
+    cutoffSlider.setBounds (filterCol.removeFromTop (cutoffSize));
 
     // --- Column 3: ADSRs stacked ---
     auto adsrCol = leftInner.removeFromLeft (col3W).reduced (4);
@@ -633,6 +651,7 @@ void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const 
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 14);
+    setDoubleClickDefault (slider, apvts, paramId);
     addAndMakeVisible (slider);
 
     label.setText (text, juce::dontSendNotification);

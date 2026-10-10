@@ -31,9 +31,25 @@ add_executable(JuziTest
   source/SoundQualityTest.cpp
   source/EnvelopeTest.cpp
   source/FilterTest.cpp
+
+  # Modulation, artifacts and render regression
+  source/ModulationTest.cpp
+  source/ArtifactTest.cpp
+  source/RenderRegressionTest.cpp
+  source/KnownIssuesTest.cpp
+
+  # User interface
+  source/EditorTest.cpp
+  source/EditorBindingTest.cpp
+  source/EditorInteractionTest.cpp
+  source/EditorPresetBarTest.cpp
+  source/DisplayComponentsTest.cpp
 )
 
 target_include_directories(JuziTest PRIVATE source)
+target_compile_definitions(JuziTest PRIVATE
+  JUZI_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 target_link_libraries(JuziTest
   PRIVATE
