@@ -22,7 +22,7 @@ juce::NormalisableRange<float> makeRange (float min, float max, float interval, 
         [mapping] (float, float, float value) { return mapping.convertTo0to1 (value); },
         [stepsPerUnit] (float start, float end, float value)
         {
-            return juce::jlimit (start, end, std::round (value * stepsPerUnit) / stepsPerUnit);
+            return juce::jlimit (start, end, std::floor (value * stepsPerUnit + 0.5f) / stepsPerUnit);
         }
     };
 
