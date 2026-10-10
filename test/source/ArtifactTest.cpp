@@ -94,7 +94,7 @@ TEST (Artifact, SeededMidiAndParameterFuzzingStaysBoundedAndSettlesToSilence)
     for (int i = 0; i < 180; ++i)
     {
         const auto key = noteNumber (random);
-        events.push_back (noteOn (time, key, velocity (random) / 127.0f));
+        events.push_back (noteOn (time, key, static_cast<float> (velocity (random)) / 127.0f));
         time += 0.005;
         events.push_back (noteOff (time, key));
         time += 0.005;
