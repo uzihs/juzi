@@ -44,7 +44,7 @@ TEST (DisplayComponents, OscilloscopeDoesNotDrawTraceUntilItHasEnoughSamples)
 
     std::array<float, juzi::WaveformDisplay::displaySamples> enough {};
     for (size_t i = 0; i < enough.size(); ++i)
-        enough[i] = std::sin (2.0 * juce::MathConstants<double>::pi * static_cast<double> (i) / 64.0);
+        enough[i] = static_cast<float> (std::sin (2.0 * juce::MathConstants<double>::pi * static_cast<double> (i) / 64.0));
     display.pushSamples (enough.data(), static_cast<int> (enough.size()));
     const auto withTrace = ui::snapshot (display);
     EXPECT_GT (ui::countPixelsNear (withTrace, juzi::JuziLookAndFeel::accentBright, 20), 20);
