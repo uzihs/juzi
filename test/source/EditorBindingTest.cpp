@@ -21,7 +21,7 @@ std::vector<SliderBinding> getSliderBindings (juzi::PluginEditor& editor)
 {
     std::vector<SliderBinding> result;
     auto& oscillators = PluginEditorTestAccess::oscillators (editor);
-    for (int i = 0; i < juzi::numOscs; ++i)
+    for (int i = 0; i < static_cast<int> (juzi::numOscs); ++i)
         result.push_back ({ juzi::Parameters::oscLevelId (i), &oscillators[static_cast<size_t> (i)].levelSlider });
 
     result.push_back ({ "noiseLevel", &PluginEditorTestAccess::noiseSlider (editor) });
@@ -108,7 +108,7 @@ TEST_F (EditorTestFixture, EverySliderIsBoundToItsParameterInBothDirections)
 TEST_F (EditorTestFixture, EveryChoiceButtonGroupTracksItsParameterBothWays)
 {
     auto& oscillators = PluginEditorTestAccess::oscillators (*editor);
-    for (int index = 0; index < juzi::numOscs; ++index)
+    for (int index = 0; index < static_cast<int> (juzi::numOscs); ++index)
         checkChoiceButtons (*processor, *editor, juzi::Parameters::oscShapeId (index),
                             oscillators[static_cast<size_t> (index)].shapeButtons, 4);
 
@@ -125,7 +125,7 @@ TEST_F (EditorTestFixture, LabelsAndModulationMatrixAlignWithTheirControls)
     auto& adsrs = PluginEditorTestAccess::adsrs (*editor);
     for (auto& adsr : adsrs)
     {
-        for (const auto [label, slider] : {
+        for (const auto& [label, slider] : {
                  std::pair { &adsr.attackLabel, &adsr.attackSlider },
                  std::pair { &adsr.decayLabel, &adsr.decaySlider },
                  std::pair { &adsr.sustainLabel, &adsr.sustainSlider },
