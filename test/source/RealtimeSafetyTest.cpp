@@ -244,11 +244,11 @@ TEST (RealtimeSafety, TheAllocationCounterSeesAllocations)
     if (ScopedAllocationCounter::countsMallocFamily())
     {
         const ScopedAllocationCounter counter;
-        juce::AudioBuffer<float> buffer (2, 1024);
+        juce::HeapBlock<float> samples (1024);
         juce::HeapBlock<float> block (256);
-        escapedPointer = buffer.getWritePointer (0);
+        escapedPointer = samples.get();
         escapedPointer = block.get();
-        EXPECT_EQ (counter.getNumAllocations(), 3u) << "AudioBuffer allocates channel pointers and samples; HeapBlock allocates samples";
+        EXPECT_EQ (counter.getNumAllocations(), 2u) << "JUCE HeapBlocks allocate with malloc";
     }
 
     {
