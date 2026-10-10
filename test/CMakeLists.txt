@@ -26,6 +26,9 @@ add_executable(JuziTest
   source/ProcessorStateTest.cpp
   source/MidiHandlingTest.cpp
   source/RealtimeSafetyTest.cpp
+
+  # Sound quality, correctness and artifacts
+  source/SoundQualityTest.cpp
 )
 
 target_include_directories(JuziTest PRIVATE source)
