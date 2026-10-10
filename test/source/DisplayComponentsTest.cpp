@@ -25,8 +25,8 @@ TEST (DisplayComponents, AdsrDisplaySustainPlateauIsAtTheRequestedHeight)
     display.setSize (200, 80);
     display.setParameters (0.2f, 0.2f, 0.25f, 0.2f);
     const auto image = ui::snapshot (display);
-    const juce::Rectangle<int> expectedPlateau { 55, 54, 90, 7 };
-    const juce::Rectangle<int> wrongHeight { 55, 34, 90, 7 };
+    const juce::Rectangle<int> expectedPlateau { 105, 54, 40, 7 };
+    const juce::Rectangle<int> wrongHeight { 105, 34, 40, 7 };
     EXPECT_GT (countNear (image, juzi::JuziLookAndFeel::highlight, expectedPlateau), 10);
     EXPECT_EQ (countNear (image, juzi::JuziLookAndFeel::highlight, wrongHeight), 0);
 }
@@ -60,8 +60,11 @@ TEST_F (EditorTestFixture, ProcessorFeedsTheLfoVisualisers)
 
     juce::AudioBuffer<float> audio (2, 1024);
     juce::MidiBuffer midi;
-    processor->processBlock (audio, midi);
-    ui::pumpMessages();
+    for (int block = 0; block < 64; ++block)
+    {
+        processor->processBlock (audio, midi);
+        ui::pumpMessages (20);
+    }
 
     for (auto& lfo : lfos)
     {

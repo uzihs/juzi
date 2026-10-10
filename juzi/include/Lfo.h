@@ -12,9 +12,9 @@ public:
     Lfo() = default;
 
     void reset()                           { osc.reset(); }
-    void setSampleRate (double sampleRate)  { osc.setSampleRate (sampleRate); }
+    void setSampleRate (double sampleRate)  { osc.setSampleRate (sampleRate); setRate (rate); }
 
-    void setRate (float rateHz)            { osc.setFrequency (static_cast<double> (rateHz)); }
+    void setRate (float rateHz)            { rate = rateHz; osc.setFrequency (static_cast<double> (rate)); }
     void setDepth (float newDepth)          { depth = newDepth; }
     void setShape (WaveShape shape)        { osc.setShape (shape); }
 
@@ -29,6 +29,7 @@ public:
 
 private:
     Oscillator osc;
+    float rate = 0.0f;
     float depth = 0.0f;
 };
 

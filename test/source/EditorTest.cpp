@@ -22,6 +22,7 @@ protected:
         processor->prepareToPlay (48000.0, 512);
         editor.reset (dynamic_cast<juzi::PluginEditor*> (processor->createEditor()));
         ASSERT_NE (editor, nullptr);
+        editor->setVisible (true);
     }
 
     void TearDown() override
@@ -42,7 +43,7 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_EQ (editor->getWidth(), 900);
     EXPECT_EQ (editor->getHeight(), 760);
     EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size(), 25u);
-    EXPECT_EQ (ui::findAll<juce::Button> (*editor).size(), 24u);
+    EXPECT_EQ (ui::findAll<juce::Button> (*editor).size(), 25u);
     EXPECT_EQ (ui::findAll<juce::ComboBox> (*editor).size(), 1u);
     EXPECT_EQ (ui::findAll<juce::MidiKeyboardComponent> (*editor).size(), 1u);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart(), 21);

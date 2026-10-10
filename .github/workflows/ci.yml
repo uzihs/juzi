@@ -35,6 +35,8 @@ jobs:
             libxinerama-dev \
             libxrandr-dev \
             libxrender-dev \
+            openbox \
+            x11-utils \
             xvfb
 
       - name: Configure
@@ -44,4 +46,18 @@ jobs:
         run: cmake --build build --target JuziTest --parallel 2
 
       - name: Run tests
-        run: xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
+        run: |
+          xvfb-run -a sh -c '
+            openbox --sm-disable > /tmp/juzi-window-manager.log 2>&1 &
+            wm_pid=$!
+            trap "kill $wm_pid 2>/dev/null || true" EXIT
+            for attempt in $(seq 1 100); do
+              if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; then
+                env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
+                exit $?
+              fi
+              sleep 0.1
+            done
+            cat /tmp/juzi-window-manager.log
+            exit 1
+          '

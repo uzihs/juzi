@@ -80,6 +80,21 @@ TEST (Lfo, RateSetsThePeriod)
     EXPECT_GT (std::abs (samples[125] - samples[375]), 0.5f);
 }
 
+TEST (Lfo, SampleRateChangesPreserveTheRequestedRate)
+{
+    Lfo reference;
+    configure (reference, 48000.0, 3.0f, 1.0f, WaveShape::Sine);
+    const auto expected = generate (reference, 4800);
+
+    Lfo changed;
+    configure (changed, 44100.0, 3.0f, 1.0f, WaveShape::Sine);
+    changed.setSampleRate (48000.0);
+    const auto actual = generate (changed, 4800);
+
+    for (size_t i = 0; i < expected.size(); ++i)
+        ASSERT_FLOAT_EQ (actual[i], expected[i]);
+}
+
 TEST (Lfo, SineStartsAtMidpointAndRisesFirst)
 {
     Lfo lfo;

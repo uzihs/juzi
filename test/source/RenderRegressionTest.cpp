@@ -159,6 +159,22 @@ void exportWave (const juce::String& preset, const juce::AudioBuffer<float>& aud
 
 } // namespace
 
+namespace juzi::test
+{
+int updateRenderReferences();
+
+int updateRenderReferences()
+{
+    std::map<juce::String, Fingerprint> measured;
+    for (const auto& name : factoryPresets)
+        measured.emplace (name, renderFingerprint (name));
+
+    const auto file = referenceFile();
+    return file.getParentDirectory().createDirectory()
+        && file.replaceWithText (juce::JSON::toString (makeReferenceDocument (measured), true)) ? 0 : 1;
+}
+}
+
 TEST (RenderRegression, FactoryPresetFingerprintsMatchTheReference)
 {
     std::map<juce::String, Fingerprint> measured;

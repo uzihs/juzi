@@ -22,6 +22,7 @@ protected:
         processor->prepareToPlay (48000.0, 512);
         editor.reset (dynamic_cast<PluginEditor*> (processor->createEditor()));
         ASSERT_NE (editor, nullptr);
+        editor->setVisible (true);
     }
 
     void TearDown() override

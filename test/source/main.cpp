@@ -3,6 +3,11 @@
 
 #include "helpers/UiDriver.h"
 
+namespace juzi::test
+{
+int updateRenderReferences();
+}
+
 namespace
 {
 
@@ -31,6 +36,12 @@ private:
 
 int main (int argc, char** argv)
 {
+    if (argc == 2 && juce::String (argv[1]) == "--juzi-update-references")
+    {
+        const juce::ScopedJuceInitialiser_GUI initialiser;
+        return juzi::test::updateRenderReferences();
+    }
+
     ::testing::InitGoogleTest (&argc, argv);
     ::testing::AddGlobalTestEnvironment (new JuceEnvironment());
     return RUN_ALL_TESTS();

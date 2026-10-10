@@ -350,10 +350,11 @@ void PluginEditor::promptSavePreset()
     auto* dialogPtr = dialog.get();
     dialogPtr->enterModalState (true,
         juce::ModalCallbackFunction::create (
-            [this, owned = std::move (dialog)] (int result) mutable
+            [editor = juce::Component::SafePointer<PluginEditor> (this),
+             owned = std::move (dialog)] (int result) mutable
             {
-                if (result == 1)
-                    processorRef.presetManager.savePreset (owned->getTextEditorContents ("name"));
+                if (result == 1 && editor != nullptr)
+                    editor->processorRef.presetManager.savePreset (owned->getTextEditorContents ("name"));
             }),
         false);
 }
@@ -519,7 +520,7 @@ void PluginEditor::resized()
                                    { &oscControls[1].levelLabel, &oscControls[1].levelSlider },
                                    { &noiseLevelLabel, &noiseLevelSlider } })
     {
-        auto row = srcArea.removeFromTop (20);
+        auto row = srcArea.removeFromTop (24);
         label->setBounds (row.removeFromLeft (mixLabelW));
         slider->setBounds (row);
         srcArea.removeFromTop (4);
@@ -527,7 +528,7 @@ void PluginEditor::resized()
 
     // Output volume knob centred below mixer
     srcArea.removeFromTop (8);
-    auto outKnobSize = 90;
+    auto outKnobSize = 64;
     outputVolumeDividerY = srcArea.getY();
     srcArea.removeFromTop (10);
     outputVolumeLabel.setBounds (srcArea.removeFromTop (16));
