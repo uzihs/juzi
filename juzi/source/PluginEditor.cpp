@@ -1,6 +1,7 @@
 #include "../include/PluginEditor.h"
 #include "../include/PluginProcessor.h"
 #include <Version.h>
+#include <cmath>
 
 namespace juzi
 {
@@ -245,7 +246,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             modSliders[e][d].setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 14);
             modSliders[e][d].textFromValueFunction = [] (double v)
             {
-                return juce::String (v == 0.0 ? 0.0 : v, 2);
+                return juce::String (std::fpclassify (v) == FP_ZERO ? 0.0 : v, 2);
             };
             addAndMakeVisible (modSliders[e][d]);
 

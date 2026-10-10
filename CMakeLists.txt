@@ -101,7 +101,10 @@ add_dependencies(Juzi IncrementBuildNumber)
 
 target_include_directories(juzi INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-target_compile_options(juzi INTERFACE "${PROJECT_WARNINGS_CXX}")
+target_compile_options(juzi INTERFACE
+  "$<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS_CXX}>"
+  "$<$<COMPILE_LANGUAGE:C>:${PROJECT_WARNINGS_C}>"
+)
 
 target_link_libraries(Juzi
   PRIVATE
