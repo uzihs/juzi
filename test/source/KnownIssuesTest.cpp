@@ -110,7 +110,7 @@ TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)
     harness.loadInit();
     harness.setParameter ("noiseLevel", 0.7f);
     auto state = harness.getProcessor().apvts.copyState();
-    auto* noise = state.getChildWithProperty ("id", "noiseLevel");
+    const auto noise = state.getChildWithProperty ("id", "noiseLevel");
     if (noise.isValid())
         state.removeChild (noise, nullptr);
     harness.getProcessor().apvts.replaceState (state);

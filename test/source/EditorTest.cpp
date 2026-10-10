@@ -47,7 +47,7 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_EQ (ui::findAll<juce::MidiKeyboardComponent> (*editor).size(), 1u);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart(), 21);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeEnd(), 108);
-    EXPECT_NE (editor->getLookAndFeel(), nullptr);
+    EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel()), nullptr);
 }
 
 TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)
