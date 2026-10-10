@@ -16,6 +16,8 @@ namespace juzi
 class SynthVoice final : public juce::SynthesiserVoice
 {
 public:
+    using juce::SynthesiserVoice::renderNextBlock;
+
     bool canPlaySound (juce::SynthesiserSound* sound) override;
 
     void startNote (int midiNoteNumber, float velocity,

@@ -50,6 +50,10 @@ CPMAddPackage(
   OPTIONS "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
 )
 
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(gtest PRIVATE -Wno-character-conversion)
+endif()
+
 include(cmake/CompilerWarnings.cmake)
 
 juce_add_plugin(Juzi
@@ -101,7 +105,10 @@ add_dependencies(Juzi IncrementBuildNumber)
 
 target_include_directories(juzi INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-target_compile_options(juzi INTERFACE "${PROJECT_WARNINGS_CXX}")
+target_compile_options(juzi INTERFACE
+  "$<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS_CXX}>"
+  "$<$<COMPILE_LANGUAGE:C>:${PROJECT_WARNINGS_C}>"
+)
 
 target_link_libraries(Juzi
   PRIVATE

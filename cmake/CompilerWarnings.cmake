@@ -91,3 +91,16 @@ else()
 endif()
 
 set(PROJECT_WARNINGS_C "${PROJECT_WARNINGS_CXX}")
+if(MSVC)
+  list(REMOVE_ITEM PROJECT_WARNINGS_C /permissive-)
+else()
+  # GCC enables this warning through -Wextra, but the bundled libjpeg C source triggers it.
+  list(REMOVE_ITEM PROJECT_WARNINGS_C
+    -Wnon-virtual-dtor
+    -Woverloaded-virtual
+    -Wzero-as-null-pointer-constant
+    -Wreorder
+    -Wimplicit-fallthrough
+  )
+  list(APPEND PROJECT_WARNINGS_C -Wno-implicit-fallthrough)
+endif()
