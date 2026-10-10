@@ -4,6 +4,7 @@
 #include "helpers/AudioAnalysis.h"
 #include "helpers/SynthHarness.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
@@ -16,6 +17,7 @@ using namespace juzi::test;
 constexpr double sampleRate = 48000.0;
 constexpr double noteOffTime = 1.0;
 constexpr double renderTime = 4.25;
+constexpr double bandComparisonFloorDb = -60.0;
 constexpr std::array<double, 10> octaveBandEdges {
     20.0, 40.0, 80.0, 160.0, 315.0, 630.0, 1250.0, 2500.0, 5000.0, 10000.0
 };
@@ -219,7 +221,8 @@ TEST (RenderRegression, FactoryPresetFingerprintsMatchTheReference)
             EXPECT_NEAR (actual.envelope[i], expected.envelope[i],
                          static_cast<double> (tolerances["envelope"])) << "envelope segment " << i;
         for (size_t i = 0; i < actual.octaveBandsDb.size(); ++i)
-            EXPECT_NEAR (actual.octaveBandsDb[i], expected.octaveBandsDb[i],
+            EXPECT_NEAR (std::max (actual.octaveBandsDb[i], bandComparisonFloorDb),
+                         std::max (expected.octaveBandsDb[i], bandComparisonFloorDb),
                          static_cast<double> (tolerances["octaveBandsDb"])) << "octave band " << i;
     }
 }

@@ -243,6 +243,13 @@ TEST (RealtimeSafety, TheAllocationCounterSeesAllocations)
 
     if (ScopedAllocationCounter::countsMallocFamily())
     {
+        {
+            const ScopedAllocationCounter counter;
+            juce::AudioBuffer<float> buffer (2, 1024);
+            escapedPointer = buffer.getWritePointer (0);
+            EXPECT_GE (counter.getNumAllocations(), 1u) << "AudioBuffer storage must be observed";
+        }
+
         const ScopedAllocationCounter counter;
         juce::HeapBlock<float> samples (1024);
         juce::HeapBlock<float> block (256);

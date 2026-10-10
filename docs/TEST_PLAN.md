@@ -177,6 +177,7 @@ ctest --preset default                       # same, through CTest (one process 
 - A statistical fingerprint per factory preset compared against `test/reference/render_fingerprints.json`: peak, RMS, envelope segments, octave-band levels, spectral centroid, release time. Tolerances are set from the measured run-to-run spread, because noise is unseeded.
 - `JUZI_UPDATE_REFERENCES=1` rewrites the reference file; `JUZI_RENDER_DIR=<dir>` exports WAV files for listening.
 - `build/test/JuziTest --juzi-update-references` regenerates the factory-preset reference file without running tests. Review baseline changes before committing them.
+- Octave-band comparisons floor levels at −60 dB so negligible, unseeded noise in stop bands does not fail a render regression; bands above that floor retain the reference tolerance.
 
 ### 5. User interface
 
