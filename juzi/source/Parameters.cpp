@@ -1,7 +1,43 @@
 #include "../include/Parameters.h"
+#include <cmath>
 
 namespace juzi
 {
+
+namespace
+{
+// Snaps with a single rounding step so that values such as 1.0 and 0.1 are exact. JUCE's default
+// snapping (start + interval * n) may be contracted into a fused multiply-add (e.g. by clang on
+// Apple Silicon), which turns 1.0 into 0.99999994 and keeps a fully modulated VCA from closing.
+juce::NormalisableRange<float> makeRange (float min, float max, float interval, float skew)
+{
+    const auto stepsPerUnit = std::round (1.0f / interval);
+
+    juce::NormalisableRange<float> range {
+        min, max,
+        [skew] (float start, float end, float proportion)
+        {
+            if (! juce::exactlyEqual (skew, 1.0f) && proportion > 0.0f)
+                proportion = std::exp (std::log (proportion) / skew);
+
+            return start + (end - start) * proportion;
+        },
+        [skew] (float start, float end, float value)
+        {
+            const auto proportion = juce::jlimit (0.0f, 1.0f, (value - start) / (end - start));
+            return juce::exactlyEqual (skew, 1.0f) ? proportion : std::pow (proportion, skew);
+        },
+        [stepsPerUnit] (float start, float end, float value)
+        {
+            return juce::jlimit (start, end, std::round (value * stepsPerUnit) / stepsPerUnit);
+        }
+    };
+
+    range.interval = interval;
+    range.skew = skew;
+    return range;
+}
+} // namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterLayout()
 {
@@ -13,7 +49,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 2 }, name,
-            juce::NormalisableRange<float> (min, max, step, skew), defaultVal));
+            makeRange (min, max, step, skew), defaultVal));
     };
 
     auto addBipolarFloat = [&layout] (const juce::String& id, const juce::String& name,
@@ -22,7 +58,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 2 }, name,
-            juce::NormalisableRange<float> (min, max, step, skew), defaultVal,
+            makeRange (min, max, step, skew), defaultVal,
             juce::AudioParameterFloatAttributes{}.withStringFromValueFunction (
                 [] (float v, int) { return juce::String (std::abs (v) < 0.005f ? 0.0f : v, 2); })));
     };
