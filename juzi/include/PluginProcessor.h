@@ -9,6 +9,8 @@
 namespace juzi
 {
 
+struct PluginProcessorTestAccess;
+
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
@@ -49,6 +51,8 @@ public:
     std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers {};
 
 private:
+    friend struct PluginProcessorTestAccess;
+
     juce::Synthesiser synthesiser;
 
     static constexpr int numVoices = 8;
