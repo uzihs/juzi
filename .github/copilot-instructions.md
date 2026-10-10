@@ -53,6 +53,7 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 - Use static analysis (clang-tidy) and sanitizers (ASan, UBSan) during development.
 - Keep public headers lean; hide implementation details.
 - Integrate CI for build validation when the project matures.
+- Make sure that there are no warnings in the build
 
 ## Code Style
 
