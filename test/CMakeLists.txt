@@ -30,6 +30,7 @@ add_executable(JuziTest
   # Sound quality, correctness and artifacts
   source/SoundQualityTest.cpp
   source/EnvelopeTest.cpp
+  source/FilterTest.cpp
 )
 
 target_include_directories(JuziTest PRIVATE source)
