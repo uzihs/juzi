@@ -1,7 +1,36 @@
 #include "../include/Parameters.h"
+#include <cmath>
 
 namespace juzi
 {
+
+namespace
+{
+// JUCE's default snapping (start + interval * n) may be contracted into a fused multiply-add
+// (e.g. by clang on Apple Silicon), which snaps 1.0 to 0.99999994 and keeps a fully modulated
+// VCA from closing. Snapping with a single division yields the float nearest to each step.
+// Requires 1 / interval to be a whole number.
+juce::NormalisableRange<float> makeRange (float min, float max, float interval, float skew)
+{
+    const juce::NormalisableRange<float> mapping (min, max, 0.0f, skew);
+    const auto stepsPerUnit = std::round (1.0f / interval);
+    jassert (juce::approximatelyEqual (stepsPerUnit * interval, 1.0f));
+
+    juce::NormalisableRange<float> range {
+        min, max,
+        [mapping] (float, float, float proportion) { return mapping.convertFrom0to1 (proportion); },
+        [mapping] (float, float, float value) { return mapping.convertTo0to1 (value); },
+        [stepsPerUnit] (float start, float end, float value)
+        {
+            return juce::jlimit (start, end, std::round (value * stepsPerUnit) / stepsPerUnit);
+        }
+    };
+
+    range.interval = interval;
+    range.skew = skew;
+    return range;
+}
+} // namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterLayout()
 {
@@ -13,7 +42,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 2 }, name,
-            juce::NormalisableRange<float> (min, max, step, skew), defaultVal));
+            makeRange (min, max, step, skew), defaultVal));
     };
 
     auto addBipolarFloat = [&layout] (const juce::String& id, const juce::String& name,
@@ -22,7 +51,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { id, 2 }, name,
-            juce::NormalisableRange<float> (min, max, step, skew), defaultVal,
+            makeRange (min, max, step, skew), defaultVal,
             juce::AudioParameterFloatAttributes{}.withStringFromValueFunction (
                 [] (float v, int) { return juce::String (std::abs (v) < 0.005f ? 0.0f : v, 2); })));
     };
