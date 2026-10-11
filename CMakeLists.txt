@@ -4,6 +4,24 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target")
   set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "macOS architectures to build")
 
+  if("x86_64" IN_LIST CMAKE_OSX_ARCHITECTURES)
+    set(_JUZI_ARM64_RUNTIME_PATH "(^|[ \t])-L/opt/homebrew/opt/llvm@18/lib([ \t]|$)")
+    foreach(_JUZI_LINKER_TYPE EXE MODULE SHARED)
+      set(_JUZI_LINKER_FLAGS "CMAKE_${_JUZI_LINKER_TYPE}_LINKER_FLAGS")
+      if("${${_JUZI_LINKER_FLAGS}}" MATCHES "${_JUZI_ARM64_RUNTIME_PATH}")
+        string(REGEX REPLACE "${_JUZI_ARM64_RUNTIME_PATH}" "\\1\\2"
+          _JUZI_CLEAN_LINKER_FLAGS "${${_JUZI_LINKER_FLAGS}}")
+        set(${_JUZI_LINKER_FLAGS} "${_JUZI_CLEAN_LINKER_FLAGS}" CACHE STRING "Linker flags" FORCE)
+        message(STATUS "Removed arm64-only Homebrew LLVM runtime path from ${_JUZI_LINKER_FLAGS}")
+      endif()
+    endforeach()
+    if("$ENV{LDFLAGS}" MATCHES "${_JUZI_ARM64_RUNTIME_PATH}")
+      string(REGEX REPLACE "${_JUZI_ARM64_RUNTIME_PATH}" "\\1\\2"
+        _JUZI_CLEAN_LINKER_FLAGS "$ENV{LDFLAGS}")
+      set(ENV{LDFLAGS} "${_JUZI_CLEAN_LINKER_FLAGS}")
+    endif()
+  endif()
+
   # JUCE can generate a few intentionally empty objects; suppress ranlib noise for these.
   set(CMAKE_C_ARCHIVE_FINISH   "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
   set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
