@@ -1,0 +1,247 @@
+# Juzi Test Plan
+
+This plan lists every automated regression test Juzi needs so that each pull request can be checked
+before it is merged. The aim is to catch regressions in the user interface, the parameters and presets,
+and the sound engine (correctness, quality and artifacts). It also prepares for running the suite in CI
+(see also [`.github/JUCE_Synth_CI_Testing_Plan.md`](../.github/JUCE_Synth_CI_Testing_Plan.md)).
+
+Status legend: ✅ implemented · ⏳ planned (not written yet)
+
+## How to run
+
+```bash
+cmake --preset default                       # configure (JUCE + GoogleTest via CPM)
+cmake --build build --target JuziTest        # build only the tests
+build/test/JuziTest                          # run everything
+build/test/JuziTest --gtest_filter='Preset*' # run one area
+ctest --preset default                       # same, through CTest (one process per test)
+```
+
+- Building only `JuziTest` doesn't bump `cmake/BuildNumber.txt`. A full build runs the build-number target, which does.
+- Tests use fixed seeds and temporary preset folders. Render-regression renders several seconds of audio for each factory preset, so suite runtime depends on the build and machine.
+- Tests never touch the developer's real presets. Each processor under test points its preset folder at a temporary directory through `PresetManager::setPresetsDirectory`.
+- UI tests (planned) run headless. Tests that need real desktop windows (pop-up menus) will skip when no display is present. To force them on Linux CI, set `JUZI_TEST_REQUIRE_DISPLAY=1` and run under `xvfb-run`.
+- Acceptance tests for open bugs will be written as `DISABLED_` tests, so they don't block merges. Run them with `--gtest_also_run_disabled_tests`. When a bug is fixed, enable its test.
+
+## Test infrastructure (`test/source`)
+
+| File | Purpose | Status |
+|---|---|---|
+| `main.cpp` | GoogleTest entry point that sets up the JUCE GUI/message manager for the whole run. | ✅ |
+| `helpers/SynthHarness.*` | Wraps `PluginProcessor` the way a host does: prepare, set parameters (plain values), load factory presets, render offline with sample-accurate MIDI and any block-size pattern. Uses a private temporary preset folder. | ✅ |
+| `helpers/AudioAnalysis.*` | Signal measurements: finite/denormal/silence checks, peak, RMS, DC, step and second difference (click detector), envelopes, zero-crossing pitch, windowed spectrum (tone level, harmonics, THD, inharmonic power, band power, centroid). | ✅ |
+| `helpers/AllocationCounter.*` | Counts heap allocations per thread (operator new and, on glibc, the malloc family) to prove the audio callback is real-time safe. Disabled in sanitizer builds. | ✅ |
+| `helpers/UiDriver.*` | Headless UI driver: find components, click, double-click, drag and press with simulated mouse events (checks the target is really reachable), move sliders like a user, take snapshots and count pixels. | ✅ |
+
+## Test catalogue
+
+### 1. DSP building blocks
+
+**`Oscillator` ✅ (`OscillatorTest.cpp`)**
+- Sine, saw, square and triangle follow their formulas sample by sample.
+- Output stays in [-1, 1] for every shape and many frequencies.
+- Waveforms are periodic at the requested frequency (checked at 44.1, 48, 88.2, 96 and 192 kHz).
+- `reset()` restarts the phase; changing the shape keeps the phase continuous.
+- Only the expected DC offset for each shape.
+- Phase accuracy over a 2-minute render (no drift).
+
+**`Lfo` ✅ (`LfoTest.cpp`)**
+- Silent until a depth is set; zero depth gives zero output.
+- Output is unipolar in [0, depth].
+- The period matches the rate.
+- The sine starts at mid level; the square alternates between exactly 0 and depth.
+- `reset()` restarts the cycle.
+- Holds over the whole parameter range.
+
+**`SynthVoice` ✅ (`SynthVoiceTest.cpp`)**
+- `canPlaySound`; silence without a note.
+- Exact MIDI pitch.
+- Linear velocity.
+- Adds into the buffer instead of overwriting it; renders only the requested region.
+- Identical channels.
+- The voice becomes free after the release; a hard stop is immediate.
+- VCA amount blends between dry and enveloped; a negative amount can't boost.
+- OSC 2 and noise are mixed in.
+- ADSR changes take effect from the next note (no clicks mid-note).
+
+### 2. Parameters, state and presets
+
+**`Parameters` ✅ (`ParametersTest.cpp`)**
+- A golden table of all 30 parameters: ID, order, name, range, step, skew, default, choices. This guards host automation and saved sessions against accidental changes.
+- Version hint 2 everywhere.
+- Unique IDs and names.
+- The `Parameters` struct binds every parameter.
+- ADSR snapshot.
+- Step snapping.
+- Value↔text round trip; modulation amounts display as "0.00"; choice names.
+
+**`PresetManager` ✅ (`PresetManagerTest.cpp`)**
+- Starts on Init; factory presets listed first with Init on top.
+- Save:
+  - creates a file, selects it and restores every parameter;
+  - trims names and rejects empty names;
+  - keeps illegal names inside the presets folder;
+  - overwrites an existing preset;
+  - keeps a user "Init" separate from the factory one;
+  - sorts case-insensitively.
+- Other file types are ignored.
+- Corrupt or wrong-root files are listed but fail to load without changing anything; so does a file deleted after scanning.
+- Out-of-range indices are rejected.
+- Next/previous stop at the ends; next with no selection loads the first preset.
+- Clearing the selection keeps values.
+- The selection follows the preset across rescans; a deleted preset clears it.
+- Change notifications are sent.
+- The file format is stable; hand-written files load.
+- Default folder location.
+
+**`FactoryPresets` ✅**
+- Every embedded preset defines every parameter, in range.
+- For each preset (parameterised test): a single held note is finite, audible, never clips (peak ≤ 0 dBFS), has negligible DC and identical channels, and is silent after its release time.
+- Chords stay finite.
+- A state round trip reproduces the preset.
+
+**`ProcessorState` ✅**
+- `get`/`setStateInformation` round trip restores every parameter.
+- The XML root is `Parameters`.
+- Recalling a state clears the preset selection.
+- Garbage, empty or wrong-root data is ignored.
+- The standalone wrapper ignores state recall (by design).
+
+### 3. Processor behaviour
+
+**`ProcessorLifecycle` ✅**
+- Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
+- Clean output across 44.1/48/96 kHz × block sizes 16/64/441/512/2048.
+- Zero-length, mono and oversized blocks.
+- Output does not depend on the block size (also with irregular block sizes).
+- Re-prepare and sample-rate changes keep the pitch correct.
+- Garbage in the output buffer is cleared.
+- Instances are independent.
+
+**`MidiHandling` ✅**
+- Note-on and note-off are sample-accurate.
+- Velocity 0 acts as note-off.
+- Omni note-on; channel-specific note-off.
+- Sustain pedal; CC120/CC123.
+- 8-voice polyphony mixes linearly; the 9th note steals the oldest unprotected voice.
+- On-screen keyboard notes are injected.
+- Non-note messages are harmless.
+- Many events in one block; extreme notes (0, 127).
+
+**`RealtimeSafety` ✅**
+- No heap allocation in `processBlock` after warm-up: with notes, CCs and parameter changes, with the editor attached, and with varying block sizes ≤ the prepared size.
+- Performance smoke test: 8 voices of a heavy preset render well faster than real time.
+
+### 4. Sound quality, correctness and artifacts
+
+**`SoundQuality` ✅**
+- Pitch within ±1 cent across notes and sample rates.
+- Harmonic signature of each waveform: sine purity (THD), saw 1/n, square odd harmonics 1/n, triangle 1/n².
+- DC level.
+- Linearity of velocity, volume and mixer levels.
+- Noise is spectrally flat.
+- Results are independent of the sample rate.
+- 30 s stability.
+- Two notes sum linearly without intermodulation.
+- Identical channels.
+
+**`Envelope` ✅**
+- Attack, decay, sustain and release times and levels across the range.
+- Parameter changes mid-note.
+- ADSR 2 routing; two envelopes on the VCA multiply.
+- A note-off during the attack is continuous.
+- Release time does not depend on the sample rate.
+
+**`Filter` ✅**
+- Off is flat.
+- Low-, high- and band-pass attenuation where expected.
+- The spectral centroid rises monotonically with the cutoff.
+- Stable at extreme cutoffs and under fast modulation.
+- Notes don't depend on previous notes.
+
+**`Modulation` ✅ (`ModulationTest.cpp`)**
+- LFO→VCA rate, depth and amount (gain stays within the expected bounds); square LFO.
+- Negative VCA amounts never boost.
+- ADSR 2→Filter sweep; negative filter amounts darken; LFO→Filter at the LFO rate.
+- Zero amounts have no effect.
+- Clamped sums stay finite.
+- The LFO restarts on each note.
+
+**`Artifact` ✅ (`ArtifactTest.cpp`)**
+- Click-free note onset, release, very short notes, legato and same-note retrigger, using a second-difference detector against the steady state.
+- Exact silence after the release.
+- No denormals during long releases.
+- Seeded MIDI/parameter fuzzing stays finite and bounded; after all-notes-off it decays to silence.
+
+**`RenderRegression` ✅ (`RenderRegressionTest.cpp`)**
+- A statistical fingerprint per factory preset compared against `test/reference/render_fingerprints.json`: peak, RMS, envelope segments, octave-band levels, spectral centroid, release time. Tolerances are set from the measured run-to-run spread, because noise is unseeded.
+- `JUZI_UPDATE_REFERENCES=1` rewrites the reference file; `JUZI_RENDER_DIR=<dir>` exports WAV files for listening.
+
+### 5. User interface
+
+**`Editor` ✅ (`EditorTest.cpp`)**
+- Size 900×760.
+- Opening and closing the editor 20 times is safe.
+- Visualiser hooks are set and cleared.
+- Background colour.
+- All controls lie inside the window, can be reached with the mouse and don't overlap.
+- Minimum control sizes.
+- Version label; section labels.
+- Expected numbers of sliders, buttons, combos and keyboard; keyboard range.
+- Look-and-feel.
+
+**`EditorBinding` ✅ (`EditorBindingTest.cpp`)**
+- Every control ↔ parameter in both directions.
+- Labels sit above their controls.
+- ADSR/LFO section order.
+- Modulation-matrix rows and columns align with their headers.
+- Text-box formats.
+
+**`EditorInteraction` ✅ (`EditorInteractionTest.cpp`)**
+- Dragging knobs and clicking linear sliders changes the parameters.
+- Double-click resets to the default.
+- Radio buttons select the shape and filter type.
+- Mod-slider text.
+
+**`EditorPresetBar` ✅ (`EditorPresetBarTest.cpp`)**
+- Combo items, separator and IDs.
+- Selecting an item loads the preset.
+- Previous/next enable states and clicks.
+- The bar refreshes after a save or a state recall.
+
+**`DisplayComponents` ✅ (`DisplayComponentsTest.cpp`)**
+- The ADSR display draws its sustain plateau at the right height.
+- The oscilloscope draws a trace only when it has enough samples.
+- Oscilloscope end to end.
+
+### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
+
+Acceptance tests that describe the correct behaviour for open bugs. They are expected to fail today.
+
+| Test | Issue |
+|---|---|
+| Chords don't clip | #18, #9 |
+| Retriggering the same note doesn't build up | #17 |
+| Voice stealing is click-free and doesn't allocate | voice stealing (`juce::Synthesiser`) |
+| No stuck on-screen-keyboard note after re-prepare | #63 |
+| Pitch bend and mod wheel respond | #64 |
+| No audible aliasing on high saw notes | #7 |
+| Default parameter state has an envelope (no click) | default state vs Init |
+| Volume and mixer changes are smoothed (no zipper noise) | — |
+| Presets with missing parameters reset them to defaults | — |
+| Filter stays stable at low sample rates | to confirm |
+
+## CI recommendations
+
+- Linux job: install the JUCE dependencies, build `JuziTest`, run `xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 build/test/JuziTest --gtest_output=xml:test-results.xml`, and publish the XML report.
+- Build both Debug (JUCE assertions on) and Release (optimised DSP).
+- Add an ASan/UBSan build. Allocation counting switches itself off there. A TSan build is tracked in #26.
+- Validate the VST3 with pluginval as a separate step.
+- Merge only when every test passes.
+
+## Maintenance rules
+
+- Every bug fix comes with a test that fails before the fix. Enable the matching `DISABLED_` known-issue test.
+- Every new parameter, preset or control extends the golden tables and UI checks in the same PR.
+- Keep tests deterministic: no wall-clock timing in assertions, a fixed random seed, temporary directories only.
+- Prefer measuring behaviour (pitch, level, spectrum, timing) over comparing raw samples, so harmless refactors don't break tests.
