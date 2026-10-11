@@ -61,3 +61,140 @@ jobs:
             cat /tmp/juzi-window-manager.log
             exit 1
           '
+
+  plugin-validation:
+    name: Plugin validation (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            pluginval_archive: pluginval_Linux.zip
+            pluginval_executable: tools/pluginval/pluginval
+          - os: macos-latest
+            pluginval_archive: pluginval_macOS.zip
+            pluginval_executable: tools/pluginval/pluginval.app/Contents/MacOS/pluginval
+          - os: windows-latest
+            pluginval_archive: pluginval_Windows.zip
+            pluginval_executable: tools/pluginval/pluginval.exe
+    env:
+      PLUGINVAL_VERSION: v1.0.4
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install JUCE dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libglu1-mesa-dev \
+            libgtk-3-dev \
+            libjack-jackd2-dev \
+            libwebkit2gtk-4.1-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libxrender-dev
+
+      - name: Download pluginval
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p tools/pluginval artifacts/pluginval
+          curl --fail --location --silent --show-error \
+            "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/${{ matrix.pluginval_archive }}" \
+            --output pluginval.zip
+          unzip -q pluginval.zip -d tools/pluginval
+          chmod +x "${{ matrix.pluginval_executable }}"
+
+      - name: Download pluginval
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tools/pluginval, artifacts/pluginval | Out-Null
+          Invoke-WebRequest `
+            -Uri "https://github.com/Tracktion/pluginval/releases/download/${{ env.PLUGINVAL_VERSION }}/${{ matrix.pluginval_archive }}" `
+            -OutFile pluginval.zip
+          Expand-Archive -Path pluginval.zip -DestinationPath tools/pluginval -Force
+
+      - name: Configure
+        run: cmake --preset release
+
+      - name: Build VST3
+        run: cmake --build release-build --config Release --target Juzi_VST3 --parallel 2
+
+      - name: Build AU
+        id: build_au
+        if: runner.os == 'macOS'
+        run: cmake --build release-build --config Release --target Juzi_AU --parallel 2
+
+      - name: Install AU component
+        id: install_au
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.build_au.outcome == 'success' }}
+        shell: bash
+        run: |
+          plugin="$(find release-build -name Juzi.component -print -quit)"
+          if [ -z "$plugin" ]; then
+            echo "Could not find the built Juzi AU component."
+            exit 1
+          fi
+          component_dir="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$component_dir"
+          ditto "$plugin" "$component_dir/Juzi.component"
+          killall AudioComponentRegistrar 2>/dev/null || true
+
+      - name: Validate VST3 with pluginval
+        shell: bash
+        run: |
+          set -o pipefail
+          plugin="$(find release-build -name Juzi.vst3 -print -quit)"
+          if [ -z "$plugin" ]; then
+            echo "Could not find the built Juzi VST3 plugin."
+            exit 1
+          fi
+          "${{ matrix.pluginval_executable }}" \
+            --strictness-level 10 \
+            --random-seed 12345 \
+            --skip-gui-tests \
+            --output-dir artifacts/pluginval \
+            --output-filename Juzi-VST3.log \
+            --validate "$plugin" 2>&1 | tee artifacts/pluginval/Juzi-VST3-console.log
+
+      - name: Validate AU with pluginval
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.install_au.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          plugin="$HOME/Library/Audio/Plug-Ins/Components/Juzi.component"
+          "${{ matrix.pluginval_executable }}" \
+            --strictness-level 10 \
+            --random-seed 12345 \
+            --skip-gui-tests \
+            --output-dir artifacts/pluginval \
+            --output-filename Juzi-AU.log \
+            --validate "$plugin" 2>&1 | tee artifacts/pluginval/Juzi-AU-console.log
+
+      - name: Validate AU with auval
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.install_au.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          auval -v aumu Juzi Juza 2>&1 | tee artifacts/pluginval/Juzi-auval.log
+
+      - name: Upload plugin validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-validation-${{ matrix.os }}
+          path: artifacts/pluginval/
+          if-no-files-found: warn
+          retention-days: 14
