@@ -65,10 +65,29 @@ find_tool()
     fi
 }
 
-clang_format="$(find_tool clang-format-18)"
-clang="$(find_tool clang-18)"
-clangxx="$(find_tool clang++-18)"
-clang_tidy="$(find_tool clang-tidy-18)"
+find_llvm18_tool()
+{
+    local versioned_name="$1"
+    local homebrew_name="$2"
+
+    if command -v "$versioned_name" >/dev/null 2>&1; then
+        command -v "$versioned_name"
+    elif [[ -n "$llvm_bin" && -x "$llvm_bin/$versioned_name" ]]; then
+        printf '%s\n' "$llvm_bin/$versioned_name"
+    elif [[ -n "$llvm_bin" && -x "$llvm_bin/$homebrew_name" ]]; then
+        # Homebrew versions the LLVM formula but not the binaries in its keg.
+        printf '%s\n' "$llvm_bin/$homebrew_name"
+    else
+        echo "Required LLVM 18 tool '$versioned_name' not found." >&2
+        echo "Install it with: brew install llvm@18" >&2
+        exit 1
+    fi
+}
+
+clang_format="$(find_llvm18_tool clang-format-18 clang-format)"
+clang="$(find_llvm18_tool clang-18 clang)"
+clangxx="$(find_llvm18_tool clang++-18 clang++)"
+clang_tidy="$(find_llvm18_tool clang-tidy-18 clang-tidy)"
 for tool in cmake ctest curl unzip git; do
     find_tool "$tool" >/dev/null
 done
