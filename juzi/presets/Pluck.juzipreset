@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<JuziPreset>
+  <Parameters>
+    <PARAM id="oscShape1" value="0"/>
+    <PARAM id="oscLevel1" value="1.0"/>
+    <PARAM id="oscShape2" value="0"/>
+    <PARAM id="oscLevel2" value="0.0"/>
+    <PARAM id="noiseLevel" value="0.0"/>
+    <PARAM id="outputVolume" value="0.7"/>
+    <PARAM id="attack1" value="0.01"/>
+    <PARAM id="decay1" value="0.4"/>
+    <PARAM id="sustain1" value="0.0"/>
+    <PARAM id="release1" value="0.3"/>
+    <PARAM id="attack2" value="0.1"/>
+    <PARAM id="decay2" value="0.1"/>
+    <PARAM id="sustain2" value="0.8"/>
+    <PARAM id="release2" value="0.3"/>
+    <PARAM id="filterType" value="0"/>
+    <PARAM id="cutoff" value="2000.0"/>
+    <PARAM id="lfoRate1" value="1.0"/>
+    <PARAM id="lfoDepth1" value="0.5"/>
+    <PARAM id="lfoShape1" value="0"/>
+    <PARAM id="lfoRate2" value="1.0"/>
+    <PARAM id="lfoDepth2" value="0.5"/>
+    <PARAM id="lfoShape2" value="0"/>
+    <PARAM id="modADSR1ToVCA" value="1.0"/>
+    <PARAM id="modADSR1ToFilter" value="0.0"/>
+    <PARAM id="modADSR2ToVCA" value="0.0"/>
+    <PARAM id="modADSR2ToFilter" value="0.0"/>
+    <PARAM id="modLFO1ToVCA" value="0.0"/>
+    <PARAM id="modLFO1ToFilter" value="0.0"/>
+    <PARAM id="modLFO2ToVCA" value="0.0"/>
+    <PARAM id="modLFO2ToFilter" value="0.0"/>
+  </Parameters>
+</JuziPreset>

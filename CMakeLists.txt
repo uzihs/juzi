@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
-set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "" FORCE)
-
 if(APPLE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target")
+  set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "macOS architectures to build")
+
   # JUCE can generate a few intentionally empty objects; suppress ranlib noise for these.
   set(CMAKE_C_ARCHIVE_FINISH   "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
   set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
@@ -14,7 +14,7 @@ project(Juzi VERSION ${JUZI_VERSION})
 
 if(PROJECT_IS_TOP_LEVEL)
   if(NOT CMAKE_CXX_STANDARD)
-    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD 20)
   endif()
 endif()
 
@@ -37,7 +37,7 @@ include(cmake/cpm.cmake)
 
 CPMAddPackage(
   NAME JUCE
-  GIT_TAG 8.0.6
+  GIT_TAG 9.0.0
   GITHUB_REPOSITORY juce-framework/JUCE
   SOURCE_DIR ${LIB_DIR}/juce
 )
@@ -49,6 +49,14 @@ CPMAddPackage(
   SOURCE_DIR ${LIB_DIR}/googletest
   OPTIONS "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
 )
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag("-Wcharacter-conversion" JUZI_HAS_CHARACTER_CONVERSION_WARNING)
+  if(JUZI_HAS_CHARACTER_CONVERSION_WARNING)
+    target_compile_options(gtest PRIVATE -Wno-character-conversion)
+  endif()
+endif()
 
 include(cmake/CompilerWarnings.cmake)
 
@@ -72,6 +80,21 @@ target_compile_definitions(Juzi PRIVATE
 
 juce_add_module(juzi ALIAS_NAMESPACE juzi_ns)
 
+# Factory presets embedded as binary resources. Add new *.juzipreset files
+# here to ship them with the plugin.
+juce_add_binary_data(JuziPresetData
+  HEADER_NAME PresetData.h
+  NAMESPACE   PresetData
+  SOURCES
+    "juzi/presets/Init.juzipreset"
+    "juzi/presets/Pluck.juzipreset"
+    "juzi/presets/Saw Pad.juzipreset"
+    "juzi/presets/Wobble Bass.juzipreset"
+    "juzi/presets/Noise Sweep.juzipreset"
+    "juzi/presets/Dual Lead.juzipreset"
+)
+target_link_libraries(juzi INTERFACE JuziPresetData)
+
 # --- Auto-increment build number on every build ---
 add_custom_target(IncrementBuildNumber ALL
   COMMAND ${CMAKE_COMMAND}
@@ -86,7 +109,10 @@ add_dependencies(Juzi IncrementBuildNumber)
 
 target_include_directories(juzi INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-target_compile_options(juzi INTERFACE "${PROJECT_WARNINGS_CXX}")
+target_compile_options(juzi INTERFACE
+  "$<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS_CXX}>"
+  "$<$<COMPILE_LANGUAGE:C>:${PROJECT_WARNINGS_C}>"
+)
 
 target_link_libraries(Juzi
   PRIVATE
@@ -96,6 +122,8 @@ target_link_libraries(Juzi
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
 )
+
+include(cmake/QualityChecks.cmake)
 
 enable_testing()
 add_subdirectory(test)

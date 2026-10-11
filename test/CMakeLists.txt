@@ -1,24 +1,75 @@
 enable_testing()
 
-add_executable(JuziTest source/SynthVoiceTest.cpp)
+# All tests live in one executable: every target that links the juzi module compiles the
+# JUCE sources again, so a single binary keeps build times reasonable.
+add_executable(JuziTest
+  source/main.cpp
+
+  # Shared test infrastructure
+  source/helpers/AllocationCounter.cpp
+  source/helpers/AudioAnalysis.cpp
+  source/helpers/SynthHarness.cpp
+  source/helpers/UiDriver.cpp
+
+  # DSP building blocks
+  source/OscillatorTest.cpp
+  source/LfoTest.cpp
+  source/SynthVoiceTest.cpp
+
+  # Parameters and presets
+  source/ParametersTest.cpp
+  source/PresetManagerTest.cpp
+  source/FactoryPresetsTest.cpp
+
+  # Processor behaviour
+  source/ProcessorLifecycleTest.cpp
+  source/ProcessorStateTest.cpp
+  source/MidiHandlingTest.cpp
+  source/RealtimeSafetyTest.cpp
+
+  # Sound quality, correctness and artifacts
+  source/SoundQualityTest.cpp
+  source/EnvelopeTest.cpp
+  source/FilterTest.cpp
+
+  # Modulation, artifacts and render regression
+  source/ModulationTest.cpp
+  source/ArtifactTest.cpp
+  source/RenderRegressionTest.cpp
+  source/KnownIssuesTest.cpp
+
+  # User interface
+  source/EditorTest.cpp
+  source/EditorBindingTest.cpp
+  source/EditorInteractionTest.cpp
+  source/EditorPresetBarTest.cpp
+  source/DisplayComponentsTest.cpp
+)
+
+target_include_directories(JuziTest PRIVATE source)
+target_compile_definitions(JuziTest PRIVATE
+  JUZI_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 target_link_libraries(JuziTest
   PRIVATE
     juzi_ns::juzi
-    GTest::gtest_main
+    GTest::gtest
 )
 
 target_compile_definitions(JuziTest PRIVATE
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
+  # Lets UI tests run the message loop (MessageManager::runDispatchLoopUntil).
+  JUCE_MODAL_LOOPS_PERMITTED=1
 )
 
 include(GoogleTest)
 
 if(CMAKE_GENERATOR STREQUAL Xcode)
-  gtest_discover_tests(JuziTest DISCOVERY_TIMEOUT 60 DISCOVERY_MODE PRE_TEST)
+  gtest_discover_tests(JuziTest DISCOVERY_TIMEOUT 60 DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 300)
 else()
-  gtest_discover_tests(JuziTest)
+  gtest_discover_tests(JuziTest DISCOVERY_TIMEOUT 60 PROPERTIES TIMEOUT 300)
 endif()
 
 # # Run all tests as part of the regular build process.

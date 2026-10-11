@@ -9,14 +9,17 @@ namespace juzi
 class Oscillator
 {
 public:
-    Oscillator() = default;
+    Oscillator () = default;
 
-    void reset()                            { phase = 0.0; }
+    void reset () { phase = 0.0; }
     void setSampleRate (double newSampleRate) { sampleRate = newSampleRate; }
-    void setFrequency (double frequencyHz)   { angleDelta = frequencyHz * juce::MathConstants<double>::twoPi / sampleRate; }
-    void setShape (WaveShape newShape)       { shape = newShape; }
+    void setFrequency (double frequencyHz)
+    {
+        angleDelta = frequencyHz * juce::MathConstants<double>::twoPi / sampleRate;
+    }
+    void setShape (WaveShape newShape) { shape = newShape; }
 
-    inline float getNextSample()
+    inline float getNextSample ()
     {
         auto sample = computeWaveform (phase, shape);
         phase += angleDelta;
@@ -27,29 +30,31 @@ public:
     {
         switch (shape)
         {
-            case WaveShape::Sine:
-                return static_cast<float> (std::sin (angle));
+        case WaveShape::Sine:
+            return static_cast<float> (std::sin (angle));
 
-            case WaveShape::Saw:
-            {
-                auto p = std::fmod (angle, juce::MathConstants<double>::twoPi);
-                if (p < 0.0) p += juce::MathConstants<double>::twoPi;
-                return static_cast<float> (1.0 - p / juce::MathConstants<double>::pi);
-            }
+        case WaveShape::Saw:
+        {
+            auto p = std::fmod (angle, juce::MathConstants<double>::twoPi);
+            if (p < 0.0)
+                p += juce::MathConstants<double>::twoPi;
+            return static_cast<float> (1.0 - p / juce::MathConstants<double>::pi);
+        }
 
-            case WaveShape::Square:
-                return std::sin (angle) >= 0.0 ? 1.0f : -1.0f;
+        case WaveShape::Square:
+            return std::sin (angle) >= 0.0 ? 1.0f : -1.0f;
 
-            case WaveShape::Triangle:
-            {
-                auto p = std::fmod (angle, juce::MathConstants<double>::twoPi);
-                if (p < 0.0) p += juce::MathConstants<double>::twoPi;
-                auto normalised = p / juce::MathConstants<double>::twoPi;
-                return static_cast<float> (4.0 * std::abs (normalised - 0.5) - 1.0);
-            }
+        case WaveShape::Triangle:
+        {
+            auto p = std::fmod (angle, juce::MathConstants<double>::twoPi);
+            if (p < 0.0)
+                p += juce::MathConstants<double>::twoPi;
+            auto normalised = p / juce::MathConstants<double>::twoPi;
+            return static_cast<float> (4.0 * std::abs (normalised - 0.5) - 1.0);
+        }
 
-            default:
-                return static_cast<float> (std::sin (angle));
+        default:
+            return static_cast<float> (std::sin (angle));
         }
     }
 
