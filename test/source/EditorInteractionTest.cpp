@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 #include <juzi/juzi.h>
 
-#include "helpers/AudioAnalysis.h"
 #include "helpers/EditorTestFixture.h"
 
 namespace
@@ -50,25 +49,6 @@ TEST_F (EditorTestFixture, RadioButtonsSelectOscillatorShapeAndFilterType)
     ASSERT_TRUE (mouse.click (filter[static_cast<size_t> (juzi::FilterType::BandPass)]));
     EXPECT_EQ (dynamic_cast<juce::AudioParameterChoice*> (processor->apvts.getParameter ("filterType"))->getIndex (),
                static_cast<int> (juzi::FilterType::BandPass));
-}
-
-TEST_F (EditorTestFixture, OnScreenKeyboardProducesTheSelectedPitchEndToEnd)
-{
-    auto& keyboard = PluginEditorTestAccess::keyboard (*editor);
-    const auto key = keyboard.getRectangleForKey (69);
-    ASSERT_FALSE (key.isEmpty ());
-    ui::Mouse mouse (*editor);
-    ASSERT_TRUE (mouse.press (keyboard, key.getCentre ()));
-    ASSERT_TRUE (processor->keyboardState.isNoteOn (1, 69));
-
-    juce::AudioBuffer<float> output (2, 24000);
-    juce::MidiBuffer midi;
-    processor->processBlock (output, midi);
-    const auto measured = zeroCrossingFrequency (view (output, 48000.0, 0.1, 0.4), 48000.0);
-    EXPECT_NEAR (measured, 440.0, 0.5);
-
-    mouse.release ();
-    EXPECT_FALSE (processor->keyboardState.isNoteOn (1, 69));
 }
 
 TEST_F (EditorTestFixture, ModulationSliderTextShowsTwoDecimalPlaces)

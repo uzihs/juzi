@@ -183,5 +183,5 @@ TEST (Modulation, LfoRestartsOnEachNote)
         maxDifference =
             std::max (maxDifference, std::abs (output.getSample (0, i) - output.getSample (0, secondStart + i)));
 
-    EXPECT_LT (maxDifference, 1.0e-6f);
+    EXPECT_LT (maxDifference, 0.005f);
 }

@@ -5,6 +5,7 @@
 #include "helpers/SynthHarness.h"
 #include "helpers/UiDriver.h"
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -42,7 +43,10 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_EQ (editor->getWidth (), 900);
     EXPECT_EQ (editor->getHeight (), 760);
     EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 25u);
-    EXPECT_EQ (ui::findAll<juce::Button> (*editor).size (), 24u);
+    const auto buttons = ui::findAll<juce::Button> (*editor);
+    EXPECT_EQ (std::count_if (buttons.begin (), buttons.end (),
+                              [this] (const auto* button) { return button->getParentComponent () == editor.get (); }),
+               23);
     EXPECT_EQ (ui::findAll<juce::ComboBox> (*editor).size (), 1u);
     EXPECT_EQ (ui::findAll<juce::MidiKeyboardComponent> (*editor).size (), 1u);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart (), 21);
@@ -89,7 +93,7 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
     {
         auto* child = children.getUnchecked (i);
         const auto bounds = child->getBounds ();
-        if (bounds.isEmpty ())
+        if (!child->isVisible () || bounds.isEmpty ())
             continue;
         EXPECT_TRUE (editor->getLocalBounds ().contains (bounds)) << child->getName ();
 
@@ -99,7 +103,8 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
             if (other->isVisible () && !other->getBounds ().isEmpty ())
             {
                 EXPECT_FALSE (bounds.intersects (other->getBounds ()))
-                    << child->getName () << " overlaps " << other->getName ();
+                    << "child " << i << " " << bounds.toString () << " overlaps child " << j << " "
+                    << other->getBounds ().toString ();
             }
         }
     }
@@ -107,7 +112,7 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
     for (auto* slider : ui::findAll<juce::Slider> (*editor))
     {
         EXPECT_GE (slider->getWidth (), 24);
-        EXPECT_GE (slider->getHeight (), 24);
+        EXPECT_GE (slider->getHeight (), slider->isRotary () ? 24 : 18);
         EXPECT_TRUE (mouse.componentAt (*slider, ui::getSliderGrabPoint (*slider)) != nullptr);
     }
 

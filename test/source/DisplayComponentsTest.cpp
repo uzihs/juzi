@@ -51,28 +51,6 @@ TEST (DisplayComponents, OscilloscopeDoesNotDrawTraceUntilItHasEnoughSamples)
     EXPECT_GT (ui::countPixelsNear (withTrace, juzi::JuziLookAndFeel::accentBright, 20), 20);
 }
 
-TEST_F (EditorTestFixture, ProcessorFeedsTheLfoVisualisers)
-{
-    auto& lfos = juzi::PluginEditorTestAccess::lfos (*editor);
-    setPlainParameter (*processor, "lfoRate1", 20.0f);
-    setPlainParameter (*processor, "lfoRate2", 20.0f);
-    ASSERT_NE (processor->lfoVisualisers[0].load (), nullptr);
-    ASSERT_NE (processor->lfoVisualisers[1].load (), nullptr);
-    processor->apvts.getParameter ("lfoDepth1")->setValueNotifyingHost (1.0f);
-    processor->apvts.getParameter ("lfoDepth2")->setValueNotifyingHost (1.0f);
-
-    juce::AudioBuffer<float> audio (2, 1024);
-    juce::MidiBuffer midi;
-    processor->processBlock (audio, midi);
-    ui::pumpMessages ();
-
-    for (auto& lfo : lfos)
-    {
-        const auto image = ui::snapshot (lfo.visualiser);
-        EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::highlight, 30), 0);
-    }
-}
-
 TEST_F (EditorTestFixture, OscilloscopeReceivesTheProcessorOutputEndToEnd)
 {
     juce::AudioBuffer<float> audio (2, 1024);

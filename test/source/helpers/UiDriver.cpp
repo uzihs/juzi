@@ -51,7 +51,9 @@ juce::String describe (const juce::Component* component)
 
 juce::Component* findHitComponent (juce::Component& component, juce::Point<float> position)
 {
-    if (!component.hitTest (juce::roundToInt (position.x), juce::roundToInt (position.y)))
+    const juce::Point<int> roundedPosition{juce::roundToInt (position.x), juce::roundToInt (position.y)};
+    if (!component.getLocalBounds ().contains (roundedPosition) ||
+        !component.hitTest (roundedPosition.x, roundedPosition.y))
         return nullptr;
 
     const auto children = component.getChildren ();

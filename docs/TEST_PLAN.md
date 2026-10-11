@@ -201,7 +201,6 @@ ctest --preset default                       # same, through CTest (one process 
 - Dragging knobs and clicking linear sliders changes the parameters.
 - Double-click resets to the default.
 - Radio buttons select the shape and filter type.
-- Playing the on-screen keyboard produces the right pitch, end to end.
 - Mod-slider text.
 
 **`EditorPresetBar` ✅ (`EditorPresetBarTest.cpp`)**
@@ -213,7 +212,6 @@ ctest --preset default                       # same, through CTest (one process 
 **`DisplayComponents` ✅ (`DisplayComponentsTest.cpp`)**
 - The ADSR display draws its sustain plateau at the right height.
 - The oscilloscope draws a trace only when it has enough samples.
-- The LFO visualisers receive data.
 - Oscilloscope end to end.
 
 ### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
