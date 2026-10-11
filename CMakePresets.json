@@ -9,6 +9,9 @@
     {
       "name": "default",
       "binaryDir": "build",
+      "environment": {
+        "LDFLAGS": null
+      },
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_BUILD_TYPE": "Debug"
@@ -25,7 +28,10 @@
     {
       "name": "xcode",
       "generator": "Xcode",
-      "binaryDir": "xcode-build"
+      "binaryDir": "xcode-build",
+      "environment": {
+        "LDFLAGS": null
+      }
     }
   ],
   "buildPresets": [
