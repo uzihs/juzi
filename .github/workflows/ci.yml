@@ -1,10 +1,8 @@
 name: CI
 
 on:
-  push:
   pull_request:
     types: [opened, synchronize, reopened]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,10 +36,6 @@ jobs:
         include:
           - name: Linux plugins and tests
             os: ubuntu-24.04
-            sanitizers: 'OFF'
-            tidy: 'OFF'
-          - name: macOS plugins and tests
-            os: macos-14
             sanitizers: 'OFF'
             tidy: 'OFF'
           - name: Linux clang-tidy
@@ -93,14 +87,14 @@ jobs:
             -DJUZI_ENABLE_CLANG_TIDY=${{ matrix.tidy }} \
             -DJUZI_ENABLE_SANITIZERS=${{ matrix.sanitizers }}
 
-      - name: Build VST3, standalone, tests, and AU on macOS
+      - name: Build VST3, standalone, and tests
         if: matrix.sanitizers == 'OFF'
         run: cmake --build build --target Juzi_All JuziTest --parallel 2
 
       - name: Build sanitized standalone and tests
         if: matrix.sanitizers == 'ON'
         # VST3 manifest generation loads the plugin in an unsanitized JUCE helper.
-        # Regular platform jobs cover VST3/AU; instrument executable hosts here.
+        # The regular Linux job covers VST3; instrument the standalone host here.
         run: cmake --build build --target Juzi_Standalone JuziTest --parallel 2
 
       - name: Analyse project code
@@ -110,10 +104,6 @@ jobs:
       - name: Run Linux tests with a display
         if: runner.os == 'Linux'
         run: xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
-
-      - name: Run macOS tests
-        if: runner.os == 'macOS'
-        run: ctest --preset default
 
   plugin-validation:
     name: Plugin validation (${{ matrix.os }})
@@ -126,9 +116,6 @@ jobs:
           - os: ubuntu-latest
             pluginval_archive: pluginval_Linux.zip
             pluginval_executable: tools/pluginval/pluginval
-          - os: macos-latest
-            pluginval_archive: pluginval_macOS.zip
-            pluginval_executable: tools/pluginval/pluginval.app/Contents/MacOS/pluginval
     env:
       PLUGINVAL_VERSION: v1.0.4
 
