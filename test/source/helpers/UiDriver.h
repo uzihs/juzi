@@ -11,12 +11,6 @@ namespace juzi::test::ui
 // Runs the JUCE message loop for a while, so async updates, timers and modal callbacks run.
 void pumpMessages (int milliseconds = 20);
 
-// True when top-level windows (dialogs, pop-up menus) can be created: always on macOS and
-// Windows; on Linux only with an X server (e.g. under xvfb-run). Tests that need a real window
-// skip themselves otherwise — or fail if JUZI_TEST_REQUIRE_DISPLAY=1 is set.
-bool canCreateDesktopWindows ();
-bool isDisplayRequired ();
-
 // Depth-first search of root's descendants (root itself is not included).
 template <typename ComponentType> std::vector<ComponentType*> findAll (juce::Component& root)
 {

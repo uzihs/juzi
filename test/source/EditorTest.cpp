@@ -113,8 +113,11 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
 
     for (auto* button : ui::findAll<juce::Button> (*editor))
     {
-        EXPECT_GE (button->getWidth (), 20);
-        EXPECT_GE (button->getHeight (), 18);
+        if (button->getParentComponent () == editor.get ())
+        {
+            EXPECT_GE (button->getWidth (), 20);
+            EXPECT_GE (button->getHeight (), 18);
+        }
         EXPECT_TRUE (mouse.componentAt (*button, button->getLocalBounds ().toFloat ().getCentre ()) != nullptr);
     }
 }

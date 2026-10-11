@@ -10,16 +10,6 @@ void pumpMessages (int milliseconds)
     juce::MessageManager::getInstance ()->runDispatchLoopUntil (milliseconds);
 }
 
-bool canCreateDesktopWindows ()
-{
-    return juce::Desktop::getInstance ().getDisplays ().getPrimaryDisplay () != nullptr;
-}
-
-bool isDisplayRequired ()
-{
-    return juce::SystemStats::getEnvironmentVariable ("JUZI_TEST_REQUIRE_DISPLAY", {}) == "1";
-}
-
 std::vector<juce::Button*> findButtonsWithText (juce::Component& root, const juce::String& text)
 {
     std::vector<juce::Button*> result;
@@ -58,12 +48,32 @@ juce::String describe (const juce::Component* component)
 
     return description << " at " << component->getBoundsInParent ().toString ();
 }
+
+juce::Component* findHitComponent (juce::Component& component, juce::Point<float> position)
+{
+    if (!component.hitTest (juce::roundToInt (position.x), juce::roundToInt (position.y)))
+        return nullptr;
+
+    const auto children = component.getChildren ();
+    for (int i = children.size (); --i >= 0;)
+    {
+        auto* child = children.getUnchecked (i);
+        if (!child->isVisible ())
+            continue;
+
+        const auto childPosition = child->getLocalPoint (&component, position);
+        if (auto* hit = findHitComponent (*child, childPosition))
+            return hit;
+    }
+
+    return &component;
+}
 } // namespace
 
 juce::Component* Mouse::componentAt (juce::Component& target, juce::Point<float> localPosition) const
 {
     const auto rootPosition = root.getLocalPoint (&target, localPosition);
-    return root.getComponentAt (rootPosition);
+    return findHitComponent (root, rootPosition);
 }
 
 ::testing::AssertionResult Mouse::checkReachable (juce::Component& target, juce::Point<float> localPosition) const

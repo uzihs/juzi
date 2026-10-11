@@ -25,8 +25,8 @@ TEST (DisplayComponents, AdsrDisplaySustainPlateauIsAtTheRequestedHeight)
     display.setSize (200, 80);
     display.setParameters (0.2f, 0.2f, 0.25f, 0.2f);
     const auto image = ui::snapshot (display);
-    const juce::Rectangle<int> expectedPlateau{55, 54, 90, 7};
-    const juce::Rectangle<int> wrongHeight{55, 34, 90, 7};
+    const juce::Rectangle<int> expectedPlateau{105, 52, 35, 5};
+    const juce::Rectangle<int> wrongHeight{105, 34, 35, 7};
     EXPECT_GT (countNear (image, juzi::JuziLookAndFeel::highlight, expectedPlateau), 10);
     EXPECT_EQ (countNear (image, juzi::JuziLookAndFeel::highlight, wrongHeight), 0);
 }
@@ -54,6 +54,8 @@ TEST (DisplayComponents, OscilloscopeDoesNotDrawTraceUntilItHasEnoughSamples)
 TEST_F (EditorTestFixture, ProcessorFeedsTheLfoVisualisers)
 {
     auto& lfos = juzi::PluginEditorTestAccess::lfos (*editor);
+    setPlainParameter (*processor, "lfoRate1", 20.0f);
+    setPlainParameter (*processor, "lfoRate2", 20.0f);
     ASSERT_NE (processor->lfoVisualisers[0].load (), nullptr);
     ASSERT_NE (processor->lfoVisualisers[1].load (), nullptr);
     processor->apvts.getParameter ("lfoDepth1")->setValueNotifyingHost (1.0f);

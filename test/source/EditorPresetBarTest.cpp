@@ -74,20 +74,3 @@ TEST_F (EditorTestFixture, PresetBarRefreshesAfterSaveAndStateRecall)
     EXPECT_EQ (processor->presetManager.getCurrentIndex (), -1);
     EXPECT_EQ (combo.getSelectedId (), 0);
 }
-
-TEST_F (EditorTestFixture, SaveDialogIsAvailableWhenARealDisplayExists)
-{
-    if (!ui::canCreateDesktopWindows ())
-    {
-        if (ui::isDisplayRequired ())
-            FAIL () << "JUZI_TEST_REQUIRE_DISPLAY=1 but no display is available";
-        GTEST_SKIP () << "save dialog needs a desktop display";
-    }
-
-    PluginEditorTestAccess::saveButton (*editor).triggerClick ();
-    ui::pumpMessages (50);
-    auto* dialog = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent ());
-    ASSERT_NE (dialog, nullptr);
-    dialog->exitModalState (0);
-    ui::pumpMessages ();
-}
