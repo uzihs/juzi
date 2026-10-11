@@ -60,7 +60,7 @@ TEST_F (EditorTestFixture, ProcessorFeedsTheLfoVisualisers)
 
     juce::AudioBuffer<float> audio (2, 1024);
     juce::MidiBuffer midi;
-    for (int block = 0; block < 64; ++block)
+    for (int block = 0; block < 160; ++block)
     {
         processor->processBlock (audio, midi);
         ui::pumpMessages (20);

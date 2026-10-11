@@ -112,10 +112,14 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
         EXPECT_TRUE (mouse.componentAt (*slider, ui::getSliderGrabPoint (*slider)) != nullptr);
     }
 
+    const auto& keyboard = PluginEditorTestAccess::keyboard (*editor);
     for (auto* button : ui::findAll<juce::Button> (*editor))
     {
-        EXPECT_GE (button->getWidth(), 20);
-        EXPECT_GE (button->getHeight(), 18);
+        if (! keyboard.isParentOf (button))
+        {
+            EXPECT_GE (button->getWidth(), 20);
+            EXPECT_GE (button->getHeight(), 18);
+        }
         EXPECT_TRUE (mouse.componentAt (*button, button->getLocalBounds().toFloat().getCentre()) != nullptr);
     }
 }

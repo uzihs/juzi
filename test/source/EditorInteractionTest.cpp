@@ -57,8 +57,24 @@ TEST_F (EditorTestFixture, OnScreenKeyboardProducesTheSelectedPitchEndToEnd)
     auto& keyboard = PluginEditorTestAccess::keyboard (*editor);
     const auto key = keyboard.getRectangleForKey (69);
     ASSERT_FALSE (key.isEmpty());
-    ui::Mouse mouse (*editor);
-    ASSERT_TRUE (mouse.press (keyboard, key.getCentre()));
+    const auto position = key.getCentre();
+    const auto now = juce::Time::getCurrentTime();
+    const juce::MouseEvent press (juce::Desktop::getInstance().getMainMouseSource(),
+                                  position,
+                                  juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier),
+                                  juce::MouseInputSource::defaultPressure,
+                                  juce::MouseInputSource::defaultOrientation,
+                                  juce::MouseInputSource::defaultRotation,
+                                  juce::MouseInputSource::defaultTiltX,
+                                  juce::MouseInputSource::defaultTiltY,
+                                  &keyboard,
+                                  &keyboard,
+                                  now,
+                                  position,
+                                  now,
+                                  1,
+                                  false);
+    keyboard.mouseDown (press);
     ASSERT_TRUE (processor->keyboardState.isNoteOn (1, 69));
 
     juce::AudioBuffer<float> output (2, 24000);
@@ -67,7 +83,7 @@ TEST_F (EditorTestFixture, OnScreenKeyboardProducesTheSelectedPitchEndToEnd)
     const auto measured = zeroCrossingFrequency (view (output, 48000.0, 0.1, 0.4), 48000.0);
     EXPECT_NEAR (measured, 440.0, 0.5);
 
-    mouse.release();
+    keyboard.mouseUp (press);
     EXPECT_FALSE (processor->keyboardState.isNoteOn (1, 69));
 }
 
