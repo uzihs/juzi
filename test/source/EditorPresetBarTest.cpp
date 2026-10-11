@@ -93,3 +93,24 @@ TEST_F (EditorTestFixture, SaveDialogIsAvailableWhenARealDisplayExists)
     dialog->exitModalState (0);
     ui::pumpMessages();
 }
+
+TEST_F (EditorTestFixture, SaveDialogCanBeDismissedAfterEditorIsDestroyed)
+{
+    if (! ui::canCreateDesktopWindows())
+    {
+        if (ui::isDisplayRequired())
+            FAIL() << "JUZI_TEST_REQUIRE_DISPLAY=1 but no display is available";
+        GTEST_SKIP() << "save dialog needs a desktop display";
+    }
+
+    PluginEditorTestAccess::saveButton (*editor).triggerClick();
+    ui::pumpMessages (50);
+    auto* dialog = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+    ASSERT_NE (dialog, nullptr);
+
+    editor.reset();
+    dialog->exitModalState (1);
+    ui::pumpMessages();
+
+    EXPECT_EQ (juce::Component::getCurrentlyModalComponent(), nullptr);
+}
