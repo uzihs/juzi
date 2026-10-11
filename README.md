@@ -22,6 +22,10 @@ Every push and pull request runs clang-format 18, Linux and macOS builds of
 checks. macOS builds universal x86_64/arm64 VST3, AU, and standalone targets; Linux
 builds VST3 and standalone. Linux tests run under Xvfb so UI coverage is not skipped.
 
+On a Mac, run the local CI-equivalent checks with `scripts/ci-macos.sh`.
+Install Xcode Command Line Tools, CMake, and LLVM 18 tools first; see
+`scripts/ci-macos.sh --help` for prerequisites and what it runs.
+
 Format only tracked project C++ (not JUCE, build output, or legacy examples):
 
 ```bash
