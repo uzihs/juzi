@@ -19,7 +19,12 @@ cmake --preset default        # configure (downloads JUCE + GoogleTest via CPM)
 cmake --build build --target Juzi_All JuziTest --parallel 2
 ```
 
-Do not run tests locally; launch the standalone app instead. CI runs the CTest suite.
+After writing or changing code, run the platform-appropriate local CI script from the repository root:
+- Linux (`uname -s` = `Linux`): `scripts/ci-linux.sh`
+- macOS (`uname -s` = `Darwin`): `scripts/ci-macos.sh`
+
+Run the script's `--help` for prerequisites. These scripts check formatting, distributable builds, CTest regressions, clang-tidy, ASan/UBSan, and Release VST3 pluginval validation. Fix failures caused by your changes and rerun before declaring completion. If the environment is unsupported or a check is blocked, report the exact limitation and checks not run; do not claim validation passed.
+Also launch the standalone application when verifying interactive or audible behavior.
 Plugin builds increment tracked `cmake/BuildNumber.txt`; do not commit incidental local increments.
 
 ### CI quality gates

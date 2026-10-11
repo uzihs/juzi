@@ -3,7 +3,8 @@
 Synth project built with the JUCE framework, managed with CMake.
 
 ## General workflow and guidelines
-- When you finish making changes, do NOT run the tests. Instead, build the project and run the standalone application.
+- After writing or changing code, run the platform-appropriate local CI script from the repository root: `scripts/ci-linux.sh` on Linux (`uname -s` = `Linux`) or `scripts/ci-macos.sh` on macOS (`uname -s` = `Darwin`).
+- These scripts run the regression tests and quality gates (formatting, distributable builds, clang-tidy, sanitizers, and pluginval). Check `--help` for prerequisites, fix failures caused by your changes, and rerun before declaring the work complete. If the environment is unsupported or a check is blocked, report the exact limitation and any checks not run; do not claim validation passed.
 - When creating a pull request, create it open and ready for review; do not create draft pull requests.
 
 ## Framework and Build System
@@ -63,7 +64,7 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 - Enable project-only static analysis with `cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=ON`, then build `juzi_clang_tidy`. Use clang-tidy 18 and the root `.clang-tidy`; fix project diagnostics rather than weakening checks or analysing JUCE/generated translation units.
 - Validate sanitizer compatibility in a separate build: `cmake --preset default -B sanitizer-build -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DJUZI_ENABLE_SANITIZERS=ON`. Use RAII, correct object lifetimes, bounds-safe access, and defined arithmetic; do not suppress project ASan/UBSan findings.
 - CI runs formatting, Linux/macOS builds and tests, clang-tidy, and ASan/UBSan on every push and pull request. CMake analysis/sanitizer options are opt-in locally, but their CI jobs are required (not allowed to fail).
-- Continue to build and launch the standalone application locally rather than running tests; CI runs CTest with a virtual display on Linux, including sanitizer runtime checks.
+- Use the platform-specific local CI script after code changes, including its CTest regression runs; Linux tests use a virtual display. Also launch the standalone application when verifying interactive or audible behavior.
 - Plugin builds increment tracked `cmake/BuildNumber.txt`; do not commit incidental local build-number changes.
 
 ## Code Style
