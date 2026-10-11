@@ -22,13 +22,16 @@ if(APPLE)
     endif()
   endif()
 
-  # JUCE can generate a few intentionally empty objects; suppress ranlib noise for these.
-  set(CMAKE_C_ARCHIVE_FINISH   "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
-  set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
 endif()
 
 include(cmake/Version.cmake)
 project(Juzi VERSION ${JUZI_VERSION})
+
+if(APPLE AND CMAKE_RANLIB STREQUAL "/usr/bin/ranlib")
+  # JUCE can generate a few intentionally empty objects; suppress ranlib noise for these.
+  set(CMAKE_C_ARCHIVE_FINISH   "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
+  set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols <TARGET>")
+endif()
 
 if(PROJECT_IS_TOP_LEVEL)
   if(NOT CMAKE_CXX_STANDARD)

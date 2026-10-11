@@ -14,10 +14,11 @@ Run Juzi's macOS CI checks locally.
 
 Usage: scripts/ci-macos.sh
 
-Requires macOS, CMake 3.25+, Xcode Command Line Tools, clang/clang-tidy/
+Requires macOS, CMake 3.25+, Xcode Command Line Tools, clang-tidy 21,
 clang-format 18, curl, unzip, and JUCE's macOS build dependencies.
-Install LLVM tools with Homebrew (brew install llvm@18); if Homebrew keeps
+Install LLVM tools with Homebrew (brew install llvm@18 llvm@21); if Homebrew keeps
 them keg-only, the script will locate them in the formula's bin directory.
+Only this local workflow uses clang-tidy 21; CI remains on version 18.
 
 The script runs formatting, universal Debug plugin/standalone and test builds,
 CTest, clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
@@ -85,9 +86,12 @@ find_llvm18_tool()
 }
 
 clang_format="$(find_llvm18_tool clang-format-18 clang-format)"
-clang="$(find_llvm18_tool clang-18 clang)"
-clangxx="$(find_llvm18_tool clang++-18 clang++)"
-clang_tidy="$(find_llvm18_tool clang-tidy-18 clang-tidy)"
+llvm21_prefix="$(brew --prefix llvm@21)"
+clang_tidy="$llvm21_prefix/bin/clang-tidy"
+if [[ ! -x "$clang_tidy" ]]; then
+    echo "Local macOS analysis requires clang-tidy 21. Install it with: brew install llvm@21" >&2
+    exit 1
+fi
 for tool in cmake ctest curl unzip git; do
     find_tool "$tool" >/dev/null
 done
@@ -126,8 +130,10 @@ ctest --preset default
 
 echo "== clang-tidy =="
 cmake --preset default -B "$repo_root/build/clang-tidy" \
-    -DCMAKE_C_COMPILER="$clang" \
-    -DCMAKE_CXX_COMPILER="$clangxx" \
+    -DCMAKE_C_COMPILER=/usr/bin/clang \
+    -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+    -DCMAKE_OSX_ARCHITECTURES="$(uname -m)" \
+    -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)" \
     -DJUZI_CLANG_TIDY="$clang_tidy" \
     -DJUZI_ENABLE_CLANG_TIDY=ON \
     -DJUZI_ENABLE_SANITIZERS=OFF
@@ -135,8 +141,8 @@ cmake --build "$repo_root/build/clang-tidy" --target juzi_clang_tidy --parallel 
 
 echo "== ASan/UBSan build and tests =="
 cmake --preset default -B "$repo_root/sanitizer-build" \
-    -DCMAKE_C_COMPILER="$clang" \
-    -DCMAKE_CXX_COMPILER="$clangxx" \
+    -DCMAKE_C_COMPILER=/usr/bin/clang \
+    -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
     -DCMAKE_OSX_ARCHITECTURES="$(uname -m)" \
     -DJUZI_ENABLE_CLANG_TIDY=OFF \
     -DJUZI_ENABLE_SANITIZERS=ON
