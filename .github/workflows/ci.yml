@@ -150,7 +150,16 @@ jobs:
           component_dir="$HOME/Library/Audio/Plug-Ins/Components"
           mkdir -p "$component_dir"
           ditto "$plugin" "$component_dir/Juzi.component"
-          killall AudioComponentRegistrar 2>/dev/null || true
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          for attempt in $(seq 1 30); do
+            if auval -v aumu Juzi Juza > /tmp/juzi-auval-registration.log 2>&1; then
+              cat /tmp/juzi-auval-registration.log
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/juzi-auval-registration.log
+          exit 1
 
       - name: Validate VST3 with pluginval
         shell: bash

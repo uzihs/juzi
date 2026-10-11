@@ -57,10 +57,12 @@ TEST_F (EditorTestFixture, ProcessorFeedsTheLfoVisualisers)
     ASSERT_NE (processor->lfoVisualisers[1].load(), nullptr);
     processor->apvts.getParameter ("lfoDepth1")->setValueNotifyingHost (1.0f);
     processor->apvts.getParameter ("lfoDepth2")->setValueNotifyingHost (1.0f);
+    processor->apvts.getParameter ("lfoRate1")->setValueNotifyingHost (1.0f);
+    processor->apvts.getParameter ("lfoRate2")->setValueNotifyingHost (1.0f);
 
     juce::AudioBuffer<float> audio (2, 1024);
     juce::MidiBuffer midi;
-    for (int block = 0; block < 160; ++block)
+    for (int block = 0; block < 64; ++block)
     {
         processor->processBlock (audio, midi);
         ui::pumpMessages (20);

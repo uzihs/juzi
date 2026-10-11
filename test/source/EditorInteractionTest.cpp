@@ -55,9 +55,11 @@ TEST_F (EditorTestFixture, RadioButtonsSelectOscillatorShapeAndFilterType)
 TEST_F (EditorTestFixture, OnScreenKeyboardProducesTheSelectedPitchEndToEnd)
 {
     auto& keyboard = PluginEditorTestAccess::keyboard (*editor);
+    keyboard.setScrollButtonsVisible (false);
     const auto key = keyboard.getRectangleForKey (69);
     ASSERT_FALSE (key.isEmpty());
     const auto position = key.getCentre();
+    ASSERT_EQ (keyboard.getNoteAndVelocityAtPosition (position).note, 69);
     const auto now = juce::Time::getCurrentTime();
     const juce::MouseEvent press (juce::Desktop::getInstance().getMainMouseSource(),
                                   position,
