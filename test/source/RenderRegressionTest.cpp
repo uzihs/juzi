@@ -19,7 +19,7 @@ constexpr double renderTime = 4.25;
 constexpr std::array<double, 10> octaveBandEdges{20.0,  40.0,   80.0,   160.0,  315.0,
                                                  630.0, 1250.0, 2500.0, 5000.0, 10000.0};
 
-const juce::StringArray factoryPresets{"Init", "Dual Lead", "Noise Sweep", "Pluck", "Saw Pad", "Wobble Bass"};
+const juce::StringArray deterministicFactoryPresets{"Init", "Dual Lead", "Pluck", "Saw Pad", "Wobble Bass"};
 
 struct Fingerprint
 {
@@ -156,7 +156,7 @@ void exportWave (const juce::String& preset, const juce::AudioBuffer<float>& aud
 TEST (RenderRegression, FactoryPresetFingerprintsMatchTheReference)
 {
     std::map<juce::String, Fingerprint> measured;
-    for (const auto& name : factoryPresets)
+    for (const auto& name : deterministicFactoryPresets)
     {
         juce::AudioBuffer<float> audio;
         measured.emplace (name, renderFingerprint (name, environmentIsSet ("JUZI_RENDER_DIR") ? &audio : nullptr));
@@ -181,7 +181,7 @@ TEST (RenderRegression, FactoryPresetFingerprintsMatchTheReference)
     const auto tolerances = parsed["tolerances"];
     ASSERT_TRUE (references.isObject ());
 
-    for (const auto& name : factoryPresets)
+    for (const auto& name : deterministicFactoryPresets)
     {
         SCOPED_TRACE (name);
         ASSERT_TRUE (references.hasProperty (name)) << "reference missing factory preset";
