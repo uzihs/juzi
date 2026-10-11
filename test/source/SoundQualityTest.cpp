@@ -34,13 +34,12 @@ struct Note
 
 // Renders one held note from the Init patch after `configure` has adjusted it. Every render
 // uses a new processor so that no voice from an earlier render is still sounding.
-template <typename Configure>
-juce::AudioBuffer<float> renderInit (Configure&& configure, Note note = {})
+template <typename Configure> juce::AudioBuffer<float> renderInit (Configure&& configure, Note note = {})
 {
     SynthHarness harness (note.rate);
-    harness.loadInit();
+    harness.loadInit ();
     configure (harness);
-    return harness.render (note.seconds, { noteOn (0.0, note.number, note.velocity) });
+    return harness.render (note.seconds, {noteOn (0.0, note.number, note.velocity)});
 }
 
 juce::AudioBuffer<float> renderInit (Note note = {})
@@ -71,12 +70,12 @@ double harmonicDb (int n)
 
 TEST (SoundQuality, PitchIsWithinOneCentAcrossNotesAndSampleRates)
 {
-    for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+    for (const auto rate : {44100.0, 48000.0, 96000.0})
     {
-        for (const auto note : { 21, 45, 69, 93, 108 })
+        for (const auto note : {21, 45, 69, 93, 108})
         {
             SCOPED_TRACE (juce::String (rate) + " Hz, note " + juce::String (note));
-            const auto output = renderInit ({ .number = note, .rate = rate });
+            const auto output = renderInit ({.number = note, .rate = rate});
             const auto measured = zeroCrossingFrequency (steady (output, rate), rate);
             EXPECT_NEAR (centsBetween (measured, noteHz (note)), 0.0, 1.0);
         }
@@ -85,7 +84,7 @@ TEST (SoundQuality, PitchIsWithinOneCentAcrossNotesAndSampleRates)
 
 TEST (SoundQuality, SineIsPure)
 {
-    const Spectrum spectrum (steady (renderInit()), sampleRate);
+    const Spectrum spectrum (steady (renderInit ()), sampleRate);
     EXPECT_LT (spectrum.thdDb (noteHz (a3), 10), -90.0);
     EXPECT_LT (spectrum.inharmonicPowerDb (noteHz (a3)), -80.0);
 }
@@ -126,7 +125,7 @@ TEST (SoundQuality, TriangleHasOddHarmonicsAtOneOverNSquared)
 
 TEST (SoundQuality, NoWaveformHasADcOffset)
 {
-    for (const auto shape : { WaveShape::Sine, WaveShape::Saw, WaveShape::Square, WaveShape::Triangle })
+    for (const auto shape : {WaveShape::Sine, WaveShape::Saw, WaveShape::Square, WaveShape::Triangle})
     {
         SCOPED_TRACE (juzi::waveShapeNames[static_cast<int> (shape)]);
         const auto output = renderInit (withShape (shape));
@@ -137,13 +136,13 @@ TEST (SoundQuality, NoWaveformHasADcOffset)
 
 TEST (SoundQuality, VelocityScalesTheLevelLinearly)
 {
-    const auto full = rms (steady (renderInit()));
+    const auto full = rms (steady (renderInit ()));
 
-    for (const auto velocity : { 0.1f, 0.5f, 0.9f })
+    for (const auto velocity : {0.1f, 0.5f, 0.9f})
     {
         // MIDI carries 7-bit velocities, so compare against the velocity the synth receives.
-        const auto received = juce::MidiMessage::noteOn (1, a3, velocity).getFloatVelocity();
-        const auto level = rms (steady (renderInit ({ .velocity = velocity })));
+        const auto received = juce::MidiMessage::noteOn (1, a3, velocity).getFloatVelocity ();
+        const auto level = rms (steady (renderInit ({.velocity = velocity})));
         EXPECT_NEAR (gainToDb (level / full), gainToDb (received), 0.01) << velocity;
     }
 }
@@ -151,14 +150,13 @@ TEST (SoundQuality, VelocityScalesTheLevelLinearly)
 TEST (SoundQuality, OutputVolumeScalesTheLevelLinearly)
 {
     auto withVolume = [] (float volume)
-    {
-        return [volume] (SynthHarness& harness) { harness.setParameter ("outputVolume", volume); };
-    };
+    { return [volume] (SynthHarness& harness) { harness.setParameter ("outputVolume", volume); }; };
 
     const auto full = rms (steady (renderInit (withVolume (1.0f))));
 
-    for (const auto volume : { 0.1f, 0.5f, 0.8f })
-        EXPECT_NEAR (gainToDb (rms (steady (renderInit (withVolume (volume)))) / full), gainToDb (volume), 0.01) << volume;
+    for (const auto volume : {0.1f, 0.5f, 0.8f})
+        EXPECT_NEAR (gainToDb (rms (steady (renderInit (withVolume (volume)))) / full), gainToDb (volume), 0.01)
+            << volume;
 
     EXPECT_TRUE (isSilent (renderInit (withVolume (0.0f))));
 }
@@ -167,13 +165,14 @@ TEST (SoundQuality, MixerLevelsScaleAndSumLinearly)
 {
     auto render = [] (float level1, float level2)
     {
-        return renderInit ([=] (SynthHarness& harness)
-        {
-            harness.setChoice ("oscShape1", static_cast<int> (WaveShape::Saw));
-            harness.setChoice ("oscShape2", static_cast<int> (WaveShape::Square));
-            harness.setParameter ("oscLevel1", level1);
-            harness.setParameter ("oscLevel2", level2);
-        });
+        return renderInit (
+            [=] (SynthHarness& harness)
+            {
+                harness.setChoice ("oscShape1", static_cast<int> (WaveShape::Saw));
+                harness.setChoice ("oscShape2", static_cast<int> (WaveShape::Square));
+                harness.setParameter ("oscLevel1", level1);
+                harness.setParameter ("oscLevel2", level2);
+            });
     };
 
     const auto saw = rms (steady (render (1.0f, 0.0f)));
@@ -187,8 +186,9 @@ TEST (SoundQuality, MixerLevelsScaleAndSumLinearly)
     const auto mix = render (0.6f, 0.4f);
     float maxError = 0.0f;
 
-    for (int i = 0; i < mix.getNumSamples(); ++i)
-        maxError = std::max (maxError, std::abs (mix.getSample (0, i) - sawPart.getSample (0, i) - squarePart.getSample (0, i)));
+    for (int i = 0; i < mix.getNumSamples (); ++i)
+        maxError = std::max (maxError,
+                             std::abs (mix.getSample (0, i) - sawPart.getSample (0, i) - squarePart.getSample (0, i)));
 
     EXPECT_LT (maxError, 1.0e-6f);
 }
@@ -198,11 +198,13 @@ TEST (SoundQuality, NoiseIsWhiteAndScalesWithItsLevel)
     // The noise generator is randomly seeded, so every margin is many standard deviations wide.
     auto renderNoise = [] (float level)
     {
-        return renderInit ([level] (SynthHarness& harness)
-        {
-            harness.setParameter ("oscLevel1", 0.0f);
-            harness.setParameter ("noiseLevel", level);
-        }, { .seconds = 2.2 });
+        return renderInit (
+            [level] (SynthHarness& harness)
+            {
+                harness.setParameter ("oscLevel1", 0.0f);
+                harness.setParameter ("noiseLevel", level);
+            },
+            {.seconds = 2.2});
     };
 
     const auto output = renderNoise (1.0f);
@@ -210,9 +212,7 @@ TEST (SoundQuality, NoiseIsWhiteAndScalesWithItsLevel)
     const Spectrum spectrum (signal, sampleRate);
 
     auto densityDb = [&spectrum] (double low, double high)
-    {
-        return 10.0 * std::log10 (spectrum.bandPower (low, high) / (high - low));
-    };
+    { return 10.0 * std::log10 (spectrum.bandPower (low, high) / (high - low)); };
 
     const auto reference = densityDb (1000.0, 5000.0);
     EXPECT_NEAR (densityDb (100.0, 1000.0), reference, 1.0);
@@ -231,15 +231,17 @@ TEST (SoundQuality, ResultsDoNotDependOnTheSampleRate)
     // A saw through the low-pass filter: oscillator, envelope and filter all scale with the rate.
     auto measure = [] (double rate)
     {
-        const auto output = renderInit ([] (SynthHarness& harness)
-        {
-            harness.setChoice ("oscShape1", static_cast<int> (WaveShape::Saw));
-            harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
-            harness.setParameter ("cutoff", 1000.0f);
-        }, { .rate = rate });
+        const auto output = renderInit (
+            [] (SynthHarness& harness)
+            {
+                harness.setChoice ("oscShape1", static_cast<int> (WaveShape::Saw));
+                harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
+                harness.setParameter ("cutoff", 1000.0f);
+            },
+            {.rate = rate});
 
         const Spectrum spectrum (steady (output, rate), rate);
-        std::vector<double> levels { gainToDb (rms (steady (output, rate))) };
+        std::vector<double> levels{gainToDb (rms (steady (output, rate)))};
 
         for (int n = 1; n <= 8; ++n)
             levels.push_back (spectrum.toneDb (noteHz (a3) * n));
@@ -249,27 +251,29 @@ TEST (SoundQuality, ResultsDoNotDependOnTheSampleRate)
 
     const auto reference = measure (48000.0);
 
-    for (const auto rate : { 44100.0, 96000.0 })
+    for (const auto rate : {44100.0, 96000.0})
     {
         const auto levels = measure (rate);
-        ASSERT_EQ (levels.size(), reference.size());
+        ASSERT_EQ (levels.size (), reference.size ());
 
-        for (size_t i = 0; i < levels.size(); ++i)
-            EXPECT_NEAR (levels[i], reference[i], 0.2) << rate << " Hz, " << (i == 0 ? "RMS" : "harmonic " + std::to_string (i));
+        for (size_t i = 0; i < levels.size (); ++i)
+            EXPECT_NEAR (levels[i], reference[i], 0.2)
+                << rate << " Hz, " << (i == 0 ? "RMS" : "harmonic " + std::to_string (i));
     }
 }
 
 TEST (SoundQuality, ALongNoteStaysStable)
 {
     constexpr int a5 = 81; // 880 Hz
-    const auto output = renderInit ({ .number = a5, .seconds = 30.0 });
+    const auto output = renderInit ({.number = a5, .seconds = 30.0});
 
     ASSERT_TRUE (allFinite (output));
     EXPECT_FALSE (containsDenormals (output));
 
     const auto early = view (output, sampleRate, 1.0, 2.0);
     const auto late = view (output, sampleRate, 29.0, 30.0);
-    EXPECT_NEAR (centsBetween (zeroCrossingFrequency (late, sampleRate), zeroCrossingFrequency (early, sampleRate)), 0.0, 0.1);
+    EXPECT_NEAR (centsBetween (zeroCrossingFrequency (late, sampleRate), zeroCrossingFrequency (early, sampleRate)),
+                 0.0, 0.1);
     EXPECT_NEAR (gainToDb (rms (late) / rms (early)), 0.0, 0.01);
     EXPECT_LT (Spectrum (late, sampleRate).thdDb (noteHz (a5), 10), -90.0);
 }
@@ -278,8 +282,8 @@ TEST (SoundQuality, TwoNotesDoNotIntermodulate)
 {
     constexpr int e4 = 64;
     SynthHarness harness;
-    harness.loadInit();
-    const auto output = harness.render (steadyEnd, { noteOn (0.0, a3, 1.0f), noteOn (0.0, e4, 1.0f) });
+    harness.loadInit ();
+    const auto output = harness.render (steadyEnd, {noteOn (0.0, a3, 1.0f), noteOn (0.0, e4, 1.0f)});
     const Spectrum spectrum (steady (output), sampleRate);
 
     const auto f1 = noteHz (a3);
@@ -287,14 +291,14 @@ TEST (SoundQuality, TwoNotesDoNotIntermodulate)
     const auto toneLevel = spectrum.toneDb (f1);
     EXPECT_NEAR (spectrum.toneDb (f2), toneLevel, 0.01);
 
-    for (const auto product : { f2 - f1, f1 + f2, 2.0 * f1 - f2, 2.0 * f2 - f1 })
+    for (const auto product : {f2 - f1, f1 + f2, 2.0 * f1 - f2, 2.0 * f2 - f1})
         EXPECT_LT (spectrum.toneDb (product), toneLevel - 90.0) << product << " Hz";
 }
 
 TEST (SoundQuality, ChannelsAreIdentical)
 {
     SynthHarness harness;
-    harness.loadInit();
+    harness.loadInit ();
     harness.setChoice ("oscShape1", static_cast<int> (WaveShape::Saw));
     harness.setParameter ("oscLevel2", 0.5f);
     harness.setParameter ("noiseLevel", 0.3f);
@@ -302,9 +306,10 @@ TEST (SoundQuality, ChannelsAreIdentical)
     harness.setParameter ("modLFO1ToFilter", 0.5f);
     harness.setParameter ("modLFO2ToVCA", 0.5f);
 
-    const auto output = harness.render (1.0, { noteOn (0.0, 48, 0.9f), noteOn (0.0, 55, 0.7f), noteOn (0.1, 64, 0.5f), noteOff (0.6, 55) });
+    const auto output = harness.render (
+        1.0, {noteOn (0.0, 48, 0.9f), noteOn (0.0, 55, 0.7f), noteOn (0.1, 64, 0.5f), noteOff (0.6, 55)});
 
-    ASSERT_EQ (output.getNumChannels(), 2);
+    ASSERT_EQ (output.getNumChannels (), 2);
     EXPECT_GT (rms (view (output)), 0.01);
     EXPECT_TRUE (channelsAreIdentical (output));
 }

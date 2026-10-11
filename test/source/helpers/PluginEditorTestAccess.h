@@ -21,7 +21,6 @@ struct PluginEditorTestAccess
     static auto& presetCombo (PluginEditor& editor) { return editor.presetCombo; }
     static auto& previousButton (PluginEditor& editor) { return editor.prevPresetButton; }
     static auto& nextButton (PluginEditor& editor) { return editor.nextPresetButton; }
-    static auto& saveButton (PluginEditor& editor) { return editor.savePresetButton; }
     static auto& oscilloscope (PluginEditor& editor) { return editor.oscVisualiser; }
     static auto& version (PluginEditor& editor) { return editor.versionLabel; }
     static auto& filterLabel (PluginEditor& editor) { return editor.filterTypeLabel; }

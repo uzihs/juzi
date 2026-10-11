@@ -7,48 +7,46 @@
 namespace juzi::test
 {
 
-TemporaryDirectory::TemporaryDirectory()
-    : directory (juce::File::createTempFile ("juzi-test"))
+TemporaryDirectory::TemporaryDirectory () : directory (juce::File::createTempFile ("juzi-test"))
 {
-    directory.createDirectory();
+    directory.createDirectory ();
 }
 
-TemporaryDirectory::~TemporaryDirectory()
+TemporaryDirectory::~TemporaryDirectory ()
 {
-    directory.deleteRecursively();
+    directory.deleteRecursively ();
 }
 
 TimedMidi noteOn (double timeSeconds, int note, float velocity, int channel)
 {
-    return { timeSeconds, juce::MidiMessage::noteOn (channel, note, velocity) };
+    return {timeSeconds, juce::MidiMessage::noteOn (channel, note, velocity)};
 }
 
 TimedMidi noteOff (double timeSeconds, int note, int channel)
 {
-    return { timeSeconds, juce::MidiMessage::noteOff (channel, note) };
+    return {timeSeconds, juce::MidiMessage::noteOff (channel, note)};
 }
 
 TimedMidi controller (double timeSeconds, int controllerNumber, int value, int channel)
 {
-    return { timeSeconds, juce::MidiMessage::controllerEvent (channel, controllerNumber, value) };
+    return {timeSeconds, juce::MidiMessage::controllerEvent (channel, controllerNumber, value)};
 }
 
 TimedMidi pitchWheel (double timeSeconds, int position, int channel)
 {
-    return { timeSeconds, juce::MidiMessage::pitchWheel (channel, position) };
+    return {timeSeconds, juce::MidiMessage::pitchWheel (channel, position)};
 }
 
-SynthHarness::SynthHarness (double rate, int size)
-    : processor (std::make_unique<PluginProcessor>())
+SynthHarness::SynthHarness (double rate, int size) : processor (std::make_unique<PluginProcessor> ())
 {
-    processor->presetManager.setPresetsDirectory (presetsDirectory.getFile());
+    processor->presetManager.setPresetsDirectory (presetsDirectory.getFile ());
     midiScratch.ensureSize (8192);
     prepare (rate, size);
 }
 
-SynthHarness::~SynthHarness()
+SynthHarness::~SynthHarness ()
 {
-    processor->releaseResources();
+    processor->releaseResources ();
 }
 
 void SynthHarness::prepare (double newSampleRate, int newBlockSize)
@@ -65,7 +63,7 @@ juce::RangedAudioParameter& SynthHarness::getParameterObject (const juce::String
     jassert (parameter != nullptr);
 
     if (parameter == nullptr)
-        throw std::invalid_argument (("Unknown parameter: " + parameterId).toStdString());
+        throw std::invalid_argument (("Unknown parameter: " + parameterId).toStdString ());
 
     return *parameter;
 }
@@ -79,7 +77,7 @@ void SynthHarness::setParameter (const juce::String& parameterId, float plainVal
 float SynthHarness::getParameter (const juce::String& parameterId) const
 {
     auto& parameter = getParameterObject (parameterId);
-    return parameter.convertFrom0to1 (parameter.getValue());
+    return parameter.convertFrom0to1 (parameter.getValue ());
 }
 
 void SynthHarness::setChoice (const juce::String& parameterId, int index)
@@ -87,30 +85,30 @@ void SynthHarness::setChoice (const juce::String& parameterId, int index)
     setParameter (parameterId, static_cast<float> (index));
 }
 
-void SynthHarness::setAllParametersToDefaults()
+void SynthHarness::setAllParametersToDefaults ()
 {
-    for (auto* parameter : processor->getParameters())
-        parameter->setValueNotifyingHost (parameter->getDefaultValue());
+    for (auto* parameter : processor->getParameters ())
+        parameter->setValueNotifyingHost (parameter->getDefaultValue ());
 }
 
 bool SynthHarness::loadFactoryPreset (const juce::String& name)
 {
     auto& presets = processor->presetManager;
-    const auto names = presets.getPresetNames();
+    const auto names = presets.getPresetNames ();
 
-    for (int i = 0; i < presets.getNumInternalPresets(); ++i)
+    for (int i = 0; i < presets.getNumInternalPresets (); ++i)
         if (names[i] == name)
             return presets.loadPreset (i);
 
     return false;
 }
 
-void SynthHarness::loadInit()
+void SynthHarness::loadInit ()
 {
     const auto loaded = loadFactoryPreset ("Init");
     jassert (loaded);
 
-    if (! loaded)
+    if (!loaded)
         throw std::runtime_error ("The Init preset is missing");
 }
 
@@ -121,21 +119,20 @@ int SynthHarness::secondsToSamples (double seconds) const
 
 juce::AudioBuffer<float> SynthHarness::render (double seconds, const std::vector<TimedMidi>& events)
 {
-    return renderWithBlockSizes (seconds, events, { blockSize });
+    return renderWithBlockSizes (seconds, events, {blockSize});
 }
 
-juce::AudioBuffer<float> SynthHarness::renderWithBlockSizes (double seconds,
-                                                             const std::vector<TimedMidi>& events,
+juce::AudioBuffer<float> SynthHarness::renderWithBlockSizes (double seconds, const std::vector<TimedMidi>& events,
                                                              const std::vector<int>& blockSizes)
 {
-    jassert (! blockSizes.empty());
+    jassert (!blockSizes.empty ());
 
     const auto totalSamples = secondsToSamples (seconds);
     juce::AudioBuffer<float> output (2, totalSamples);
-    output.clear();
+    output.clear ();
 
     auto sorted = events;
-    std::stable_sort (sorted.begin(), sorted.end(),
+    std::stable_sort (sorted.begin (), sorted.end (),
                       [] (const TimedMidi& a, const TimedMidi& b) { return a.timeSeconds < b.timeSeconds; });
 
     size_t nextEvent = 0;
@@ -143,13 +140,13 @@ juce::AudioBuffer<float> SynthHarness::renderWithBlockSizes (double seconds,
 
     for (int start = 0; start < totalSamples;)
     {
-        const auto requested = blockSizes[blockIndex++ % blockSizes.size()];
+        const auto requested = blockSizes[blockIndex++ % blockSizes.size ()];
         jassert (requested > 0 && requested <= blockSize);
         const auto length = std::min (std::max (requested, 1), totalSamples - start);
 
-        midiScratch.clear();
+        midiScratch.clear ();
 
-        while (nextEvent < sorted.size())
+        while (nextEvent < sorted.size ())
         {
             const auto position = secondsToSamples (sorted[nextEvent].timeSeconds);
 
@@ -160,7 +157,7 @@ juce::AudioBuffer<float> SynthHarness::renderWithBlockSizes (double seconds,
             ++nextEvent;
         }
 
-        juce::AudioBuffer<float> block (output.getArrayOfWritePointers(), output.getNumChannels(), start, length);
+        juce::AudioBuffer<float> block (output.getArrayOfWritePointers (), output.getNumChannels (), start, length);
         processBlock (block, midiScratch);
         start += length;
     }
@@ -177,7 +174,7 @@ juce::StringArray getAllParameterIds (juce::AudioProcessor& processor)
 {
     juce::StringArray ids;
 
-    for (auto* parameter : processor.getParameters())
+    for (auto* parameter : processor.getParameters ())
         if (auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter))
             ids.add (withId->paramID);
 

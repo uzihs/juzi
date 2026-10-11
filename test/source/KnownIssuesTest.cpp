@@ -10,7 +10,7 @@ using namespace juzi::test;
 
 void loadInit (SynthHarness& harness)
 {
-    harness.loadInit();
+    harness.loadInit ();
     harness.setParameter ("outputVolume", 1.0f);
 }
 } // namespace
@@ -21,7 +21,7 @@ TEST (KnownIssues, DISABLED_ChordsDoNotClip)
     SynthHarness harness;
     loadInit (harness);
     std::vector<TimedMidi> events;
-    for (const auto note : { 48, 55, 60, 64, 67, 72, 76, 79 })
+    for (const auto note : {48, 55, 60, 64, 67, 72, 76, 79})
         events.push_back (noteOn (0.0, note));
     const auto audio = harness.render (0.5, events);
     EXPECT_LE (peak (audio), 1.0f);
@@ -67,7 +67,7 @@ TEST (KnownIssues, DISABLED_PitchBendAndModWheelRespond)
     // Issue #64: pitch wheel changes oscillator pitch and mod wheel changes the modulation signal.
     SynthHarness harness;
     loadInit (harness);
-    const auto audio = harness.render (0.5, { noteOn (0.0, 69), pitchWheel (0.2, 16383) });
+    const auto audio = harness.render (0.5, {noteOn (0.0, 69), pitchWheel (0.2, 16383)});
     EXPECT_GT (zeroCrossingFrequency (view (audio, 48000.0, 0.3, 0.45), 48000.0), 440.0);
 }
 
@@ -77,7 +77,7 @@ TEST (KnownIssues, DISABLED_HighSawNotesHaveNoAudibleAliasing)
     SynthHarness harness;
     loadInit (harness);
     harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
-    const auto audio = harness.render (0.5, { noteOn (0.0, 108) });
+    const auto audio = harness.render (0.5, {noteOn (0.0, 108)});
     EXPECT_LT (Spectrum (view (audio, 48000.0, 0.1, 0.45), 48000.0)
                    .inharmonicPowerDb (juce::MidiMessage::getMidiNoteInHertz (108)),
                -60.0);
@@ -87,7 +87,7 @@ TEST (KnownIssues, DISABLED_DefaultParameterStateStartsWithClickFreeEnvelope)
 {
     // Default state vs Init: the processor's parameter defaults must not start a note abruptly.
     SynthHarness harness;
-    const auto audio = harness.render (0.5, { noteOn (0.0, 60) });
+    const auto audio = harness.render (0.5, {noteOn (0.0, 60)});
     EXPECT_LT (maxSecondDifference (view (audio, 48000.0, 0.0, 0.01)), 0.02f);
 }
 
@@ -96,10 +96,10 @@ TEST (KnownIssues, DISABLED_VolumeAndMixerChangesAreSmoothed)
     // Smoothing: output volume and oscillator mixer automation must not create zipper-noise steps.
     SynthHarness harness;
     loadInit (harness);
-    const auto before = harness.render (0.1, { noteOn (0.0, 60) });
+    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
     harness.setParameter ("outputVolume", 0.0f);
     const auto after = harness.render (0.1);
-    const auto jump = std::abs (after.getSample (0, 0) - before.getSample (0, before.getNumSamples() - 1));
+    const auto jump = std::abs (after.getSample (0, 0) - before.getSample (0, before.getNumSamples () - 1));
     EXPECT_LT (jump, 0.02f);
 }
 
@@ -107,15 +107,15 @@ TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)
 {
     // Missing preset params: loading an older/incomplete state must restore omitted values to defaults.
     SynthHarness harness;
-    harness.loadInit();
+    harness.loadInit ();
     harness.setParameter ("noiseLevel", 0.7f);
-    auto state = harness.getProcessor().apvts.copyState();
+    auto state = harness.getProcessor ().apvts.copyState ();
     const auto noise = state.getChildWithProperty ("id", "noiseLevel");
-    if (noise.isValid())
+    if (noise.isValid ())
         state.removeChild (noise, nullptr);
-    harness.getProcessor().apvts.replaceState (state);
+    harness.getProcessor ().apvts.replaceState (state);
     EXPECT_FLOAT_EQ (harness.getParameter ("noiseLevel"),
-                     harness.getProcessor().apvts.getParameter ("noiseLevel")->getDefaultValue());
+                     harness.getProcessor ().apvts.getParameter ("noiseLevel")->getDefaultValue ());
 }
 
 TEST (KnownIssues, DISABLED_FilterRemainsStableAtLowSampleRates)
@@ -125,7 +125,7 @@ TEST (KnownIssues, DISABLED_FilterRemainsStableAtLowSampleRates)
     loadInit (harness);
     harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
     harness.setParameter ("cutoff", 20000.0f);
-    const auto audio = harness.render (1.0, { noteOn (0.0, 108) });
+    const auto audio = harness.render (1.0, {noteOn (0.0, 108)});
     EXPECT_TRUE (allFinite (audio));
     EXPECT_LT (peak (audio), 2.0f);
 }

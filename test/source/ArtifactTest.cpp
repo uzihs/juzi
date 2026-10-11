@@ -17,7 +17,7 @@ constexpr int note = 60;
 
 void loadPatch (SynthHarness& harness)
 {
-    harness.loadInit();
+    harness.loadInit ();
     harness.setParameter ("attack1", 0.02f);
     harness.setParameter ("decay1", 0.01f);
     harness.setParameter ("sustain1", 0.8f);
@@ -34,12 +34,12 @@ float secondDifferenceAround (const juce::AudioBuffer<float>& audio, int centre,
 
 TEST (Artifact, NoteTransitionsStayNearSteadyStateSecondDifference)
 {
-    for (const auto& events : {
-             std::vector<TimedMidi> { noteOn (0.0, note), noteOff (0.5, note) },
-             std::vector<TimedMidi> { noteOn (0.0, note), noteOff (0.0002, note) },
-             std::vector<TimedMidi> { noteOn (0.0, note), noteOn (0.4, 64), noteOff (0.7, note), noteOff (0.7, 64) },
-             std::vector<TimedMidi> { noteOn (0.0, note), noteOff (0.2, note), noteOn (0.3, note), noteOff (0.6, note) },
-             std::vector<TimedMidi> { noteOn (0.0, note), noteOff (0.2, note), noteOn (0.3, note), noteOff (0.6, note) } })
+    for (const auto& events :
+         {std::vector<TimedMidi>{noteOn (0.0, note), noteOff (0.5, note)},
+          std::vector<TimedMidi>{noteOn (0.0, note), noteOff (0.0002, note)},
+          std::vector<TimedMidi>{noteOn (0.0, note), noteOn (0.4, 64), noteOff (0.7, note), noteOff (0.7, 64)},
+          std::vector<TimedMidi>{noteOn (0.0, note), noteOff (0.2, note), noteOn (0.3, note), noteOff (0.6, note)},
+          std::vector<TimedMidi>{noteOn (0.0, note), noteOff (0.2, note), noteOn (0.3, note), noteOff (0.6, note)}})
     {
         SynthHarness harness (sampleRate);
         loadPatch (harness);
@@ -49,11 +49,11 @@ TEST (Artifact, NoteTransitionsStayNearSteadyStateSecondDifference)
         const auto steady = maxSecondDifference (view (output, sampleRate, 0.12, 0.18));
         for (const auto& event : events)
         {
-            if (! event.message.isNoteOnOrOff())
+            if (!event.message.isNoteOnOrOff ())
                 continue;
 
             const auto centre = harness.secondsToSamples (event.timeSeconds);
-            if (centre < 4 || centre + 4 >= output.getNumSamples())
+            if (centre < 4 || centre + 4 >= output.getNumSamples ())
                 continue;
             EXPECT_LE (secondDifferenceAround (output, centre, 3), steady * 2.0f + 0.02f)
                 << "transition at " << event.timeSeconds;
@@ -65,7 +65,7 @@ TEST (Artifact, OutputIsExactlySilentAfterBothReleasesFinish)
 {
     SynthHarness harness (sampleRate);
     loadPatch (harness);
-    const auto output = harness.render (1.0, { noteOn (0.0, note), noteOff (0.2, note) });
+    const auto output = harness.render (1.0, {noteOn (0.0, note), noteOff (0.2, note)});
     EXPECT_EQ (peak (view (output, sampleRate, 0.26, 1.0)), 0.0f);
 }
 
@@ -75,7 +75,7 @@ TEST (Artifact, LongReleasesDoNotProduceDenormals)
     loadPatch (harness);
     harness.setParameter ("release1", 5.0f);
     harness.setParameter ("release2", 5.0f);
-    const auto output = harness.render (7.0, { noteOn (0.0, note), noteOff (1.0, note) });
+    const auto output = harness.render (7.0, {noteOn (0.0, note), noteOff (1.0, note)});
     EXPECT_TRUE (allFinite (output));
     EXPECT_FALSE (containsDenormals (output));
     EXPECT_EQ (peak (view (output, sampleRate, 6.1, 7.0)), 0.0f);
@@ -102,8 +102,8 @@ TEST (Artifact, SeededMidiAndParameterFuzzingStaysBoundedAndSettlesToSilence)
 
     SynthHarness harness (sampleRate);
     loadPatch (harness);
-    for (const auto& parameter : { "modADSR1ToVCA", "modADSR2ToVCA", "modLFO1ToVCA", "modLFO2ToVCA",
-                                   "modADSR1ToFilter", "modADSR2ToFilter", "modLFO1ToFilter", "modLFO2ToFilter" })
+    for (const auto& parameter : {"modADSR1ToVCA", "modADSR2ToVCA", "modLFO1ToVCA", "modLFO2ToVCA", "modADSR1ToFilter",
+                                  "modADSR2ToFilter", "modLFO1ToFilter", "modLFO2ToFilter"})
         harness.setParameter (parameter, amount (random));
     harness.setParameter ("lfoRate1", 20.0f);
     harness.setParameter ("lfoRate2", 20.0f);

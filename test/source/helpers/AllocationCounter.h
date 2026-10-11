@@ -15,14 +15,14 @@ namespace juzi::test
 class ScopedAllocationCounter
 {
 public:
-    ScopedAllocationCounter() noexcept;
-    ~ScopedAllocationCounter() noexcept;
+    ScopedAllocationCounter () noexcept;
+    ~ScopedAllocationCounter () noexcept;
 
-    std::size_t getNumAllocations() const noexcept;
-    std::size_t getNumDeallocations() const noexcept;
+    std::size_t getNumAllocations () const noexcept;
+    std::size_t getNumDeallocations () const noexcept;
 
-    static bool isSupported() noexcept;
-    static bool countsMallocFamily() noexcept;
+    static bool isSupported () noexcept;
+    static bool countsMallocFamily () noexcept;
 
     ScopedAllocationCounter (const ScopedAllocationCounter&) = delete;
     ScopedAllocationCounter& operator= (const ScopedAllocationCounter&) = delete;

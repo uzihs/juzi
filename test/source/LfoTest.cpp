@@ -14,7 +14,7 @@ std::vector<float> generate (Lfo& lfo, int numSamples)
     std::vector<float> samples (static_cast<size_t> (numSamples));
 
     for (auto& s : samples)
-        s = lfo.getNextSample();
+        s = lfo.getNextSample ();
 
     return samples;
 }
@@ -40,14 +40,14 @@ TEST (Lfo, IsSilentUntilDepthIsSet)
 
 TEST (Lfo, OutputIsUnipolarAndScaledByDepth)
 {
-    for (auto depth : { 0.25f, 0.5f, 1.0f })
+    for (auto depth : {0.25f, 0.5f, 1.0f})
     {
-        for (auto shape : { WaveShape::Sine, WaveShape::Saw, WaveShape::Square, WaveShape::Triangle })
+        for (auto shape : {WaveShape::Sine, WaveShape::Saw, WaveShape::Square, WaveShape::Triangle})
         {
             Lfo lfo;
             configure (lfo, 1000.0, 2.0f, depth, shape);
             const auto samples = generate (lfo, 2000);
-            const auto [minIt, maxIt] = std::minmax_element (samples.begin(), samples.end());
+            const auto [minIt, maxIt] = std::minmax_element (samples.begin (), samples.end ());
 
             EXPECT_GE (*minIt, 0.0f);
             EXPECT_LE (*maxIt, depth + 1.0e-6f);
@@ -107,22 +107,22 @@ TEST (Lfo, ResetRestartsTheCycle)
     const auto first = generate (lfo, 100);
 
     generate (lfo, 77);
-    lfo.reset();
+    lfo.reset ();
     const auto again = generate (lfo, 100);
 
-    for (size_t i = 0; i < first.size(); ++i)
+    for (size_t i = 0; i < first.size (); ++i)
         ASSERT_FLOAT_EQ (first[i], again[i]);
 }
 
 TEST (Lfo, CoversTheWholeParameterRange)
 {
     // Slowest and fastest rates the parameter allows.
-    for (auto rate : { 0.01f, 20.0f })
+    for (auto rate : {0.01f, 20.0f})
     {
         Lfo lfo;
         configure (lfo, 48000.0, rate, 1.0f, WaveShape::Sine);
         const auto samples = generate (lfo, 48000);
-        const auto [minIt, maxIt] = std::minmax_element (samples.begin(), samples.end());
+        const auto [minIt, maxIt] = std::minmax_element (samples.begin (), samples.end ());
 
         EXPECT_GE (*minIt, 0.0f);
         EXPECT_LE (*maxIt, 1.0f);

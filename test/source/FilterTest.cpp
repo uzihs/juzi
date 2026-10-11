@@ -20,7 +20,7 @@ using juzi::WaveShape;
 
 constexpr double sampleRate = 48000.0;
 constexpr int a2 = 45; // 110 Hz
-constexpr std::array filterTypes { FilterType::LowPass, FilterType::HighPass, FilterType::BandPass };
+constexpr std::array filterTypes{FilterType::LowPass, FilterType::HighPass, FilterType::BandPass};
 
 juce::String nameOf (FilterType type)
 {
@@ -39,7 +39,7 @@ struct Patch
 
 void loadPatch (SynthHarness& harness, const Patch& patch)
 {
-    harness.loadInit();
+    harness.loadInit ();
     harness.setChoice ("oscShape1", static_cast<int> (patch.shape));
     harness.setChoice ("filterType", static_cast<int> (patch.type));
     harness.setParameter ("cutoff", patch.cutoff);
@@ -49,7 +49,7 @@ juce::AudioBuffer<float> renderNote (const Patch& patch)
 {
     SynthHarness harness (patch.rate);
     loadPatch (harness, patch);
-    return harness.render (patch.seconds, { noteOn (0.0, patch.note) });
+    return harness.render (patch.seconds, {noteOn (0.0, patch.note)});
 }
 
 // After Init's attack and decay, and long after the filter has settled.
@@ -72,10 +72,14 @@ double designResponseDb (FilterType type, double frequency, double cutoff, doubl
 
     switch (type)
     {
-        case FilterType::Off:      return 0.0;
-        case FilterType::LowPass:  return gainToDb (1.0 / denominator);
-        case FilterType::HighPass: return gainToDb (omega * omega / denominator);
-        case FilterType::BandPass: return gainToDb (omega / denominator);
+    case FilterType::Off:
+        return 0.0;
+    case FilterType::LowPass:
+        return gainToDb (1.0 / denominator);
+    case FilterType::HighPass:
+        return gainToDb (omega * omega / denominator);
+    case FilterType::BandPass:
+        return gainToDb (omega / denominator);
     }
 
     return 0.0;
@@ -94,9 +98,9 @@ float maxDifference (const juce::AudioBuffer<float>& a, int startA, const juce::
 
 TEST (Filter, OffLeavesTheSignalUnfiltered)
 {
-    const auto lowCutoff = renderNote ({ .cutoff = 20.0f });
-    const auto highCutoff = renderNote ({ .cutoff = 20000.0f });
-    EXPECT_EQ (maxDifference (lowCutoff, 0, highCutoff, lowCutoff.getNumSamples()), 0.0f);
+    const auto lowCutoff = renderNote ({.cutoff = 20.0f});
+    const auto highCutoff = renderNote ({.cutoff = 20000.0f});
+    EXPECT_EQ (maxDifference (lowCutoff, 0, highCutoff, lowCutoff.getNumSamples ()), 0.0f);
 
     // The saw keeps its 1/n harmonics all the way up.
     const Spectrum spectrum (steady (lowCutoff), sampleRate);
@@ -113,7 +117,7 @@ TEST (Filter, ResponseFollowsTheTwelveDecibelPerOctaveDesign)
     for (const auto type : filterTypes)
     {
         SCOPED_TRACE (nameOf (type));
-        const Spectrum filtered (steady (renderNote ({ .type = type, .cutoff = cutoff })), sampleRate);
+        const Spectrum filtered (steady (renderNote ({.type = type, .cutoff = cutoff})), sampleRate);
 
         for (int n = 1; n <= 40; ++n)
         {
@@ -122,7 +126,8 @@ TEST (Filter, ResponseFollowsTheTwelveDecibelPerOctaveDesign)
 
             if (expected > -60.0)
             {
-                EXPECT_NEAR (filtered.toneDb (frequency) - unfiltered.toneDb (frequency), expected, 0.2) << frequency << " Hz";
+                EXPECT_NEAR (filtered.toneDb (frequency) - unfiltered.toneDb (frequency), expected, 0.2)
+                    << frequency << " Hz";
             }
         }
     }
@@ -132,11 +137,11 @@ TEST (Filter, AttenuatesWhereExpected)
 {
     // A 440 Hz sine with the cutoff at, two octaves above and two octaves below it.
     constexpr int a4 = 69;
-    const auto reference = rms (steady (renderNote ({ .shape = WaveShape::Sine, .note = a4 })));
+    const auto reference = rms (steady (renderNote ({.shape = WaveShape::Sine, .note = a4})));
 
     auto levelDb = [reference] (FilterType type, float cutoff)
     {
-        const auto output = renderNote ({ .type = type, .cutoff = cutoff, .shape = WaveShape::Sine, .note = a4 });
+        const auto output = renderNote ({.type = type, .cutoff = cutoff, .shape = WaveShape::Sine, .note = a4});
         return gainToDb (rms (steady (output)) / reference);
     };
 
@@ -162,9 +167,9 @@ TEST (Filter, SpectralCentroidRisesWithTheCutoff)
         SCOPED_TRACE (nameOf (type));
         double previous = 0.0;
 
-        for (const auto cutoff : { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 19000.0f })
+        for (const auto cutoff : {50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 19000.0f})
         {
-            const auto output = renderNote ({ .type = type, .cutoff = cutoff, .note = a1 });
+            const auto output = renderNote ({.type = type, .cutoff = cutoff, .note = a1});
             const auto centroid = Spectrum (steady (output), sampleRate).spectralCentroid (20.0, 24000.0);
             EXPECT_GT (centroid, previous) << "cutoff " << cutoff;
             previous = centroid;
@@ -174,17 +179,18 @@ TEST (Filter, SpectralCentroidRisesWithTheCutoff)
 
 TEST (Filter, StableAtExtremeCutoffs)
 {
-    for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+    for (const auto rate : {44100.0, 48000.0, 96000.0})
     {
         for (const auto type : filterTypes)
         {
-            for (const auto cutoff : { 20.0f, 20000.0f })
+            for (const auto cutoff : {20.0f, 20000.0f})
             {
                 SCOPED_TRACE (juce::String (rate) + " Hz, " + nameOf (type) + ", cutoff " + juce::String (cutoff));
                 SynthHarness harness (rate);
-                loadPatch (harness, { .type = type, .cutoff = cutoff });
+                loadPatch (harness, {.type = type, .cutoff = cutoff});
                 harness.setParameter ("noiseLevel", 1.0f);
-                const auto output = harness.render (1.0, { noteOn (0.0, 21), noteOn (0.0, 108), noteOff (0.5, 21), noteOff (0.5, 108) });
+                const auto output =
+                    harness.render (1.0, {noteOn (0.0, 21), noteOn (0.0, 108), noteOff (0.5, 21), noteOff (0.5, 108)});
 
                 ASSERT_TRUE (allFinite (output));
                 EXPECT_FALSE (containsDenormals (output));
@@ -200,7 +206,7 @@ TEST (Filter, StableUnderFastModulation)
     {
         SCOPED_TRACE (nameOf (type));
         SynthHarness harness;
-        loadPatch (harness, { .type = type, .cutoff = 1000.0f });
+        loadPatch (harness, {.type = type, .cutoff = 1000.0f});
         harness.setParameter ("noiseLevel", 1.0f);
 
         // Square and sine LFOs at the maximum rate and depth, and a snappy envelope, all
@@ -217,7 +223,8 @@ TEST (Filter, StableUnderFastModulation)
         harness.setParameter ("modLFO2ToFilter", -1.0f);
         harness.setParameter ("modADSR2ToFilter", 1.0f);
 
-        const auto output = harness.render (2.0, { noteOn (0.0, 36), noteOn (0.3, 60), noteOn (0.6, 84), noteOff (1.5, 36), noteOff (1.5, 60), noteOff (1.5, 84) });
+        const auto output = harness.render (2.0, {noteOn (0.0, 36), noteOn (0.3, 60), noteOn (0.6, 84),
+                                                  noteOff (1.5, 36), noteOff (1.5, 60), noteOff (1.5, 84)});
 
         ASSERT_TRUE (allFinite (output));
         EXPECT_FALSE (containsDenormals (output));
@@ -233,7 +240,7 @@ TEST (Filter, NotesDoNotDependOnPreviousNotes)
     for (const auto type : filterTypes)
     {
         SCOPED_TRACE (nameOf (type));
-        const Patch patch { .type = type, .cutoff = 500.0f, .seconds = 0.5 };
+        const Patch patch{.type = type, .cutoff = 500.0f, .seconds = 0.5};
         const auto fresh = renderNote (patch);
 
         SynthHarness harness;
@@ -242,10 +249,10 @@ TEST (Filter, NotesDoNotDependOnPreviousNotes)
         harness.setParameter ("release2", 0.05f);
 
         const auto noteStart = harness.secondsToSamples (1.0);
-        const auto output = harness.render (1.5, { noteOn (0.0, 96), noteOff (0.5, 96), noteOn (1.0, patch.note) });
+        const auto output = harness.render (1.5, {noteOn (0.0, 96), noteOff (0.5, 96), noteOn (1.0, patch.note)});
 
         EXPECT_GT (peak (view (output, sampleRate, 0.0, 0.5)), 0.01f);
         EXPECT_EQ (peak (view (output, sampleRate, 0.7, 1.0)), 0.0f);
-        EXPECT_EQ (maxDifference (output, noteStart, fresh, fresh.getNumSamples()), 0.0f);
+        EXPECT_EQ (maxDifference (output, noteStart, fresh, fresh.getNumSamples ()), 0.0f);
     }
 }

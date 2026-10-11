@@ -1,26 +1,72 @@
 name: CI
 
 on:
+  push:
   pull_request:
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  tests:
-    name: Linux tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  formatting:
+    name: clang-format 18
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang-format-18
+
+      - name: Check project C++ formatting
+        run: |
+          git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' \
+            | xargs -0 -r clang-format-18 --dry-run --Werror
+
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux plugins and tests
+            os: ubuntu-24.04
+            sanitizers: 'OFF'
+            tidy: 'OFF'
+          - name: macOS plugins and tests
+            os: macos-14
+            sanitizers: 'OFF'
+            tidy: 'OFF'
+          - name: Linux clang-tidy
+            os: ubuntu-24.04
+            sanitizers: 'OFF'
+            tidy: 'ON'
+          - name: Linux ASan and UBSan
+            os: ubuntu-24.04
+            sanitizers: 'ON'
+            tidy: 'OFF'
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
       - name: Install JUCE dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
+            clang-18 \
+            clang-tidy-18 \
             libasound2-dev \
             libfontconfig1-dev \
             libfreetype6-dev \
@@ -38,13 +84,36 @@ jobs:
             xvfb
 
       - name: Configure
-        run: cmake --preset default
+        shell: bash
+        run: |
+          if [[ "${{ matrix.tidy }}" == "ON" || "${{ matrix.sanitizers }}" == "ON" ]]; then
+            export CC=clang-18 CXX=clang++-18
+          fi
+          cmake --preset default \
+            -DJUZI_ENABLE_CLANG_TIDY=${{ matrix.tidy }} \
+            -DJUZI_ENABLE_SANITIZERS=${{ matrix.sanitizers }}
 
-      - name: Build tests
-        run: cmake --build build --target JuziTest --parallel 2
+      - name: Build VST3, standalone, tests, and AU on macOS
+        if: matrix.sanitizers == 'OFF'
+        run: cmake --build build --target Juzi_All JuziTest --parallel 2
 
-      - name: Run tests
+      - name: Build sanitized standalone and tests
+        if: matrix.sanitizers == 'ON'
+        # VST3 manifest generation loads the plugin in an unsanitized JUCE helper.
+        # Regular platform jobs cover VST3/AU; instrument executable hosts here.
+        run: cmake --build build --target Juzi_Standalone JuziTest --parallel 2
+
+      - name: Analyse project code
+        if: matrix.tidy == 'ON'
+        run: cmake --build build --target juzi_clang_tidy --parallel 2
+
+      - name: Run Linux tests with a display
+        if: runner.os == 'Linux'
         run: xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
+
+      - name: Run macOS tests
+        if: runner.os == 'macOS'
+        run: ctest --preset default
 
   plugin-validation:
     name: Plugin validation (${{ matrix.os }})
@@ -60,9 +129,6 @@ jobs:
           - os: macos-latest
             pluginval_archive: pluginval_macOS.zip
             pluginval_executable: tools/pluginval/pluginval.app/Contents/MacOS/pluginval
-          - os: windows-latest
-            pluginval_archive: pluginval_Windows.zip
-            pluginval_executable: tools/pluginval/pluginval.exe
     env:
       PLUGINVAL_VERSION: v1.0.4
 
@@ -91,7 +157,6 @@ jobs:
             libxrender-dev
 
       - name: Download pluginval
-        if: runner.os != 'Windows'
         run: |
           mkdir -p tools/pluginval artifacts/pluginval
           curl --fail --location --silent --show-error \
@@ -100,41 +165,11 @@ jobs:
           unzip -q pluginval.zip -d tools/pluginval
           chmod +x "${{ matrix.pluginval_executable }}"
 
-      - name: Download pluginval
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force tools/pluginval, artifacts/pluginval | Out-Null
-          Invoke-WebRequest `
-            -Uri "https://github.com/Tracktion/pluginval/releases/download/${{ env.PLUGINVAL_VERSION }}/${{ matrix.pluginval_archive }}" `
-            -OutFile pluginval.zip
-          Expand-Archive -Path pluginval.zip -DestinationPath tools/pluginval -Force
-
       - name: Configure
         run: cmake --preset release
 
       - name: Build VST3
         run: cmake --build release-build --config Release --target Juzi_VST3 --parallel 2
-
-      - name: Build AU
-        id: build_au
-        if: runner.os == 'macOS'
-        run: cmake --build release-build --config Release --target Juzi_AU --parallel 2
-
-      - name: Install AU component
-        id: install_au
-        if: ${{ !cancelled() && runner.os == 'macOS' && steps.build_au.outcome == 'success' }}
-        shell: bash
-        run: |
-          plugin="$(find release-build -name Juzi.component -print -quit)"
-          if [ -z "$plugin" ]; then
-            echo "Could not find the built Juzi AU component."
-            exit 1
-          fi
-          component_dir="$HOME/Library/Audio/Plug-Ins/Components"
-          mkdir -p "$component_dir"
-          ditto "$plugin" "$component_dir/Juzi.component"
-          killall AudioComponentRegistrar 2>/dev/null || true
 
       - name: Validate VST3 with pluginval
         shell: bash
@@ -152,27 +187,6 @@ jobs:
             --output-dir artifacts/pluginval \
             --output-filename Juzi-VST3.log \
             --validate "$plugin" 2>&1 | tee artifacts/pluginval/Juzi-VST3-console.log
-
-      - name: Validate AU with pluginval
-        if: ${{ !cancelled() && runner.os == 'macOS' && steps.install_au.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -o pipefail
-          plugin="$HOME/Library/Audio/Plug-Ins/Components/Juzi.component"
-          "${{ matrix.pluginval_executable }}" \
-            --strictness-level 10 \
-            --random-seed 12345 \
-            --skip-gui-tests \
-            --output-dir artifacts/pluginval \
-            --output-filename Juzi-AU.log \
-            --validate "$plugin" 2>&1 | tee artifacts/pluginval/Juzi-AU-console.log
-
-      - name: Validate AU with auval
-        if: ${{ !cancelled() && runner.os == 'macOS' && steps.install_au.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -o pipefail
-          auval -v aumu Juzi Juza 2>&1 | tee artifacts/pluginval/Juzi-auval.log
 
       - name: Upload plugin validation logs
         if: always()

@@ -14,25 +14,25 @@ struct PluginProcessorTestAccess;
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
-    PluginProcessor();
+    PluginProcessor ();
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override;
+    void releaseResources () override;
     using juce::AudioProcessor::processBlock;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
-    juce::AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override;
+    juce::AudioProcessorEditor* createEditor () override;
+    bool hasEditor () const override;
 
-    const juce::String getName() const override;
+    const juce::String getName () const override;
 
-    bool acceptsMidi() const override;
-    bool producesMidi() const override;
-    bool isMidiEffect() const override;
-    double getTailLengthSeconds() const override;
+    bool acceptsMidi () const override;
+    bool producesMidi () const override;
+    bool isMidiEffect () const override;
+    double getTailLengthSeconds () const override;
 
-    int getNumPrograms() override;
-    int getCurrentProgram() override;
+    int getNumPrograms () override;
+    int getCurrentProgram () override;
     void setCurrentProgram (int index) override;
     const juce::String getProgramName (int index) override;
     void changeProgramName (int index, const juce::String& newName) override;
@@ -48,8 +48,8 @@ public:
     // Waveform visualiser hooks (set/cleared by PluginEditor).
     // Thread-safety note: relies on the host stopping/suspending the audio thread before
     // destroying the editor. Pointers are cleared in ~PluginEditor() before members are destroyed.
-    std::atomic<WaveformDisplay*> oscVisualiser { nullptr };
-    std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers {};
+    std::atomic<WaveformDisplay*> oscVisualiser{nullptr};
+    std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers{};
 
 private:
     friend struct PluginProcessorTestAccess;
@@ -59,7 +59,8 @@ private:
     static constexpr int numVoices = 8;
 
     // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
-    // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff modulation).
+    // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff
+    // modulation).
     std::array<Oscillator, numLfos> displayOscillators;
 
     // Pre-allocated to avoid heap allocation on the audio thread

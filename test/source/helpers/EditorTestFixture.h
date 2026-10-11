@@ -15,19 +15,19 @@ namespace juzi::test
 class EditorTestFixture : public ::testing::Test
 {
 protected:
-    void SetUp() override
+    void SetUp () override
     {
-        processor = std::make_unique<PluginProcessor>();
-        processor->presetManager.setPresetsDirectory (presets.getFile());
+        processor = std::make_unique<PluginProcessor> ();
+        processor->presetManager.setPresetsDirectory (presets.getFile ());
         processor->prepareToPlay (48000.0, 512);
-        editor.reset (dynamic_cast<PluginEditor*> (processor->createEditor()));
+        editor.reset (dynamic_cast<PluginEditor*> (processor->createEditor ()));
         ASSERT_NE (editor, nullptr);
     }
 
-    void TearDown() override
+    void TearDown () override
     {
-        editor.reset();
-        ui::pumpMessages();
+        editor.reset ();
+        ui::pumpMessages ();
     }
 
     TemporaryDirectory presets;
@@ -46,7 +46,7 @@ inline float getPlainParameter (PluginProcessor& processor, const juce::String& 
 {
     auto* parameter = processor.apvts.getParameter (id);
     jassert (parameter != nullptr);
-    return parameter->convertFrom0to1 (parameter->getValue());
+    return parameter->convertFrom0to1 (parameter->getValue ());
 }
 
 } // namespace juzi::test

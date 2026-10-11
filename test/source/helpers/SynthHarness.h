@@ -12,10 +12,10 @@ namespace juzi::test
 class TemporaryDirectory
 {
 public:
-    TemporaryDirectory();
-    ~TemporaryDirectory();
+    TemporaryDirectory ();
+    ~TemporaryDirectory ();
 
-    const juce::File& getFile() const noexcept { return directory; }
+    const juce::File& getFile () const noexcept { return directory; }
 
 private:
     juce::File directory;
@@ -43,12 +43,12 @@ class SynthHarness
 {
 public:
     explicit SynthHarness (double sampleRate = 48000.0, int blockSize = 256);
-    ~SynthHarness();
+    ~SynthHarness ();
 
-    PluginProcessor& getProcessor() noexcept { return *processor; }
-    double getSampleRate() const noexcept { return sampleRate; }
-    int getBlockSize() const noexcept { return blockSize; }
-    const juce::File& getPresetsDirectory() const noexcept { return presetsDirectory.getFile(); }
+    PluginProcessor& getProcessor () noexcept { return *processor; }
+    double getSampleRate () const noexcept { return sampleRate; }
+    int getBlockSize () const noexcept { return blockSize; }
+    const juce::File& getPresetsDirectory () const noexcept { return presetsDirectory.getFile (); }
 
     void prepare (double newSampleRate, int newBlockSize);
 
@@ -56,14 +56,14 @@ public:
     void setParameter (const juce::String& parameterId, float plainValue);
     float getParameter (const juce::String& parameterId) const;
     void setChoice (const juce::String& parameterId, int index);
-    void setAllParametersToDefaults();
+    void setAllParametersToDefaults ();
 
     // Loads a factory preset by name; returns false if no such preset exists.
     bool loadFactoryPreset (const juce::String& name);
 
     // Loads the Init preset: the clean starting point for DSP tests (one sine oscillator, ADSR 1
     // on the VCA, filter off). Throws if it is missing.
-    void loadInit();
+    void loadInit ();
 
     int secondsToSamples (double seconds) const;
 
@@ -72,8 +72,7 @@ public:
     juce::AudioBuffer<float> render (double seconds, const std::vector<TimedMidi>& events = {});
 
     // Same, but cycles through the given block sizes (each must be <= the prepared size).
-    juce::AudioBuffer<float> renderWithBlockSizes (double seconds,
-                                                   const std::vector<TimedMidi>& events,
+    juce::AudioBuffer<float> renderWithBlockSizes (double seconds, const std::vector<TimedMidi>& events,
                                                    const std::vector<int>& blockSizes);
 
     // Processes one block exactly like a host callback.

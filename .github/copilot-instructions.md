@@ -56,6 +56,16 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 - Integrate CI for build validation when the project matures.
 - Make sure that there are no warnings in the build
 
+### Required CI quality gates
+
+- Format all project C++ under `juzi/` and `test/` with **clang-format 18** and the root `.clang-format`; never format vendored JUCE, generated files, or the unused legacy examples. Check with `git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' | xargs -0 -r clang-format-18 --dry-run --Werror` (Linux).
+- Build the distributables, not just `JuziTest`: `cmake --build build --target Juzi_All JuziTest --parallel 2`. Linux builds VST3 and standalone; macOS also builds AU and both x86_64/arm64 architectures. Keep platform-specific code guarded and portable.
+- Enable project-only static analysis with `cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=ON`, then build `juzi_clang_tidy`. Use clang-tidy 18 and the root `.clang-tidy`; fix project diagnostics rather than weakening checks or analysing JUCE/generated translation units.
+- Validate sanitizer compatibility in a separate build: `cmake --preset default -B sanitizer-build -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DJUZI_ENABLE_SANITIZERS=ON`. Use RAII, correct object lifetimes, bounds-safe access, and defined arithmetic; do not suppress project ASan/UBSan findings.
+- CI runs formatting, Linux/macOS builds and tests, clang-tidy, and ASan/UBSan on every push and pull request. CMake analysis/sanitizer options are opt-in locally, but their CI jobs are required (not allowed to fail).
+- Continue to build and launch the standalone application locally rather than running tests; CI runs CTest with a virtual display on Linux, including sanitizer runtime checks.
+- Plugin builds increment tracked `cmake/BuildNumber.txt`; do not commit incidental local build-number changes.
+
 ## Code Style
 
 - Prioritise clarity, maintainability, and reliability.

@@ -12,15 +12,12 @@ namespace
 class JuceEnvironment final : public ::testing::Environment
 {
 public:
-    void SetUp() override
-    {
-        initialiser = std::make_unique<juce::ScopedJuceInitialiser_GUI>();
-    }
+    void SetUp () override { initialiser = std::make_unique<juce::ScopedJuceInitialiser_GUI> (); }
 
-    void TearDown() override
+    void TearDown () override
     {
-        juzi::test::ui::pumpMessages();
-        initialiser.reset();
+        juzi::test::ui::pumpMessages ();
+        initialiser.reset ();
     }
 
 private:
@@ -32,6 +29,6 @@ private:
 int main (int argc, char** argv)
 {
     ::testing::InitGoogleTest (&argc, argv);
-    ::testing::AddGlobalTestEnvironment (new JuceEnvironment());
-    return RUN_ALL_TESTS();
+    ::testing::AddGlobalTestEnvironment (new JuceEnvironment ());
+    return RUN_ALL_TESTS ();
 }
