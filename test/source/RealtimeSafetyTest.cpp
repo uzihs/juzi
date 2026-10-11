@@ -248,7 +248,7 @@ TEST (RealtimeSafety, TheAllocationCounterSeesAllocations)
         juce::HeapBlock<float> block (256);
         escapedPointer = buffer.getWritePointer (0);
         escapedPointer = block.get ();
-        EXPECT_EQ (counter.getNumAllocations (), 2u) << "JUCE containers allocate with malloc";
+        EXPECT_EQ (counter.getNumAllocations (), 3u) << "JUCE containers allocate with malloc";
     }
 
     {

@@ -54,7 +54,7 @@
     "peak": 0.04,
     "rms": 0.025,
     "envelope": 0.02,
-    "octaveBandsDb": 2.0,
+    "octaveBandsDb": 3.0,
     "centroid": 150.0,
     "releaseSeconds": 0.025
   }

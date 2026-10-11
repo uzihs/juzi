@@ -525,10 +525,11 @@ void PluginEditor::resized ()
 
     // Output volume knob centred below mixer
     srcArea.removeFromTop (8);
-    auto outKnobSize = 90;
     outputVolumeDividerY = srcArea.getY ();
     srcArea.removeFromTop (10);
     outputVolumeLabel.setBounds (srcArea.removeFromTop (16));
+    srcArea.removeFromTop (4);
+    auto outKnobSize = juce::jmin (90, srcArea.getHeight ());
     auto knobArea = srcArea.removeFromTop (outKnobSize);
     outputVolumeKnob.setBounds (knobArea.withSizeKeepingCentre (outKnobSize, outKnobSize));
     auto filterCol = leftInner.removeFromLeft (col2W).reduced (4);

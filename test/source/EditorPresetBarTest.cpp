@@ -41,6 +41,7 @@ TEST_F (EditorTestFixture, SelectingItemsAndNavigationLoadPresetsAndUpdateEnable
     EXPECT_TRUE (next.isEnabled ());
     ui::Mouse mouse (*editor);
     ASSERT_TRUE (mouse.click (next));
+    ui::pumpMessages ();
     EXPECT_EQ (processor->presetManager.getCurrentIndex (), 1);
     EXPECT_EQ (combo.getSelectedId (), 2);
     EXPECT_TRUE (previous.isEnabled ());
