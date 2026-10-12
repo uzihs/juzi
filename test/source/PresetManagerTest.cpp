@@ -342,6 +342,8 @@ TEST_F (PresetManager, SavedFileFormatIsStable)
     const auto* state = xml->getFirstChildElement ();
     ASSERT_NE (state, nullptr);
     EXPECT_TRUE (state->hasTagName ("Parameters"));
+    EXPECT_EQ (state->getIntAttribute (juzi::Parameters::outputVolumeStateVersionProperty),
+               juzi::Parameters::outputVolumeStateVersion);
 
     juce::StringArray ids;
     for (const auto* param : state->getChildWithTagNameIterator ("PARAM"))
@@ -367,6 +369,7 @@ TEST_F (PresetManager, LoadsHandWrittenPresetFiles)
     <PARAM id="cutoff" value="1500.0"/>
     <PARAM id="filterType" value="2"/>
     <PARAM id="oscShape1" value="3"/>
+    <PARAM id="outputVolume" value="0.0"/>
   </Parameters>
 </JuziPreset>)"));
     rescan ();
@@ -375,6 +378,7 @@ TEST_F (PresetManager, LoadsHandWrittenPresetFiles)
     EXPECT_FLOAT_EQ (harness.getParameter ("cutoff"), 1500.0f);
     EXPECT_FLOAT_EQ (harness.getParameter ("filterType"), 2.0f);
     EXPECT_FLOAT_EQ (harness.getParameter ("oscShape1"), 3.0f);
+    EXPECT_FLOAT_EQ (harness.getParameter ("outputVolume"), juzi::Parameters::outputVolumeMinimumDb);
 }
 
 TEST_F (PresetManager, DefaultFolderIsInTheUserApplicationDataDirectory)

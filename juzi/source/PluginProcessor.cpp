@@ -173,6 +173,7 @@ void PluginProcessor::changeProgramName (int /*index*/, const juce::String& /*ne
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState ();
+    Parameters::markOutputVolumeStateCurrent (state);
     auto xml = state.createXml ();
     copyXmlToBinary (*xml, destData);
 }
@@ -190,7 +191,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         if (xml->hasTagName (apvts.state.getType ()))
         {
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            auto state = juce::ValueTree::fromXml (*xml);
+            Parameters::migrateLegacyOutputVolumeState (state);
+            apvts.replaceState (state);
             presetManager.clearCurrentSelection ();
         }
     }
