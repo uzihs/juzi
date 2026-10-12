@@ -12,7 +12,7 @@ enum class WaveShape
     Square,
     Triangle
 };
-inline const juce::StringArray waveShapeNames { "Sine", "Saw", "Square", "Triangle" };
+inline const juce::StringArray waveShapeNames{"Sine", "Saw", "Square", "Triangle"};
 
 enum class FilterType
 {
@@ -21,29 +21,29 @@ enum class FilterType
     HighPass,
     BandPass
 };
-inline const juce::StringArray filterTypeNames { "Off", "Low Pass", "High Pass", "Band Pass" };
+inline const juce::StringArray filterTypeNames{"Off", "Low Pass", "High Pass", "Band Pass"};
 
-static constexpr size_t numOscs  = 2;
+static constexpr size_t numOscs = 2;
 static constexpr int numAdsrs = 2;
 static constexpr int numLfos = 2;
-inline const juce::StringArray modSourceNames { "ADSR1", "ADSR2", "LFO1", "LFO2" };
+inline const juce::StringArray modSourceNames{"ADSR1", "ADSR2", "LFO1", "LFO2"};
 
-enum class ModSourceType { ADSR, LFO };
+enum class ModSourceType
+{
+    ADSR,
+    LFO
+};
 
 struct ModSourceInfo
 {
     ModSourceType type;
-    int localIndex;   // index within its type (which ADSR or which LFO)
+    int localIndex; // index within its type (which ADSR or which LFO)
 };
 
-inline constexpr std::array modSources {
-    ModSourceInfo { ModSourceType::ADSR, 0 },
-    ModSourceInfo { ModSourceType::ADSR, 1 },
-    ModSourceInfo { ModSourceType::LFO,  0 },
-    ModSourceInfo { ModSourceType::LFO,  1 }
-};
+inline constexpr std::array modSources{ModSourceInfo{ModSourceType::ADSR, 0}, ModSourceInfo{ModSourceType::ADSR, 1},
+                                       ModSourceInfo{ModSourceType::LFO, 0}, ModSourceInfo{ModSourceType::LFO, 1}};
 
-static constexpr int numModSources = static_cast<int> (modSources.size());
+static constexpr auto numModSources = static_cast<int> (modSources.size ());
 
 enum class ModDest
 {
@@ -51,7 +51,7 @@ enum class ModDest
     Filter,
     LastModDest
 };
-inline const juce::StringArray modDestNames { "VCA", "Filter" };
-static constexpr int numModDests = static_cast<int>(ModDest::LastModDest);
+inline const juce::StringArray modDestNames{"VCA", "Filter"};
+static constexpr auto numModDests = static_cast<int> (ModDest::LastModDest);
 
-}
+} // namespace juzi

@@ -2,6 +2,7 @@
 build/
 release-build/
 xcode-build/
+sanitizer-build/
 libs/
 .cache/
 
