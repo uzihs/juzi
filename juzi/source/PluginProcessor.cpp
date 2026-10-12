@@ -2,149 +2,203 @@
 #include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
+#include <memory>
+#include <ranges>
 
 namespace juzi
 {
 
-PluginProcessor::PluginProcessor()
-    : AudioProcessor (BusesProperties()
-                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-    keyboardState(),
-    apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout()),
-    parameters (apvts)
+PluginProcessor::PluginProcessor ()
+    : AudioProcessor (BusesProperties ().withOutput ("Output", juce::AudioChannelSet::stereo (), true)),
+      keyboardState (), apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout ()), parameters (apvts),
+      presetManager (apvts)
 {
-    for (int i = 0; i < numVoices; ++i)
-        synthesiser.addVoice (new SynthVoice());
+    constexpr auto numVoices = 8;
 
-    synthesiser.addSound (new SynthSound());
+    voices.reserve (numVoices);
+
+    for (int i = 0; i < numVoices; ++i)
+    {
+        auto voice = std::make_unique<SynthVoice> ();
+        voices.push_back (voice.get ());
+        synthesiser.addVoice (voice.release ());
+    }
+
+    synthesiser.addSound (std::make_unique<SynthSound> ().release ());
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
-    keyboardState.reset();
+    keyboardState.reset ();
 
-    for (int i = 0; i < synthesiser.getNumVoices(); ++i)
-    {
-        if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
-            voice->prepareFilter (sampleRate, samplesPerBlock);
-    }
+    for (auto* voice : voices)
+        voice->prepareFilter (sampleRate, samplesPerBlock);
 
     for (auto& osc : displayOscillators)
     {
         osc.setSampleRate (sampleRate);
-        osc.reset();
+        osc.reset ();
     }
 
-    lfoDisplayBuf.setSize (1, samplesPerBlock);
+    lfoDisplayBuf.setSize (1, juce::jmax (1, samplesPerBlock));
 }
 
-void PluginProcessor::releaseResources() {}
+void PluginProcessor::releaseResources () {}
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
-    buffer.clear();
+    buffer.clear ();
 
-    auto currentFilterType = static_cast<FilterType> (parameters.filterType.getIndex());
-    auto currentCutoff     = parameters.cutoff.get();
+    auto currentFilterType = static_cast<FilterType> (parameters.filterType.getIndex ());
+    auto currentCutoff = parameters.cutoff.get ();
 
     std::array<std::array<float, numModDests>, numModSources> modAmounts;
 
-    for (size_t s = 0; s < numModSources; ++s)
-        for (size_t d = 0; d < numModDests; ++d)
-            modAmounts[s][d] = parameters.mod[s][d]->get();
+    for (const auto s : std::views::iota (size_t{0}, static_cast<size_t> (numModSources)))
+        for (const auto d : std::views::iota (size_t{0}, static_cast<size_t> (numModDests)))
+            modAmounts[s][d] = parameters.mod[s][d]->get ();
 
-    for (int i = 0; i < synthesiser.getNumVoices(); ++i)
+    for (auto* voice : voices)
     {
-        if (auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i)))
+        for (size_t e = 0; e < numAdsrs; ++e)
+            voice->setAdsrParameters (e, parameters.adsrs[e].get ());
+
+        voice->setModAmounts (modAmounts);
+
+        for (size_t l = 0; l < numLfos; ++l)
         {
-            for (size_t e = 0; e < numAdsrs; ++e)
-                voice->setAdsrParameters (e, parameters.adsrs[e].get());
-
-            voice->setModAmounts (modAmounts);
-
-            for (size_t l = 0; l < numLfos; ++l)
-            {
-                auto& lfo = voice->getLfo (l);
-                lfo.setRate (parameters.lfos[l].rate->get());
-                lfo.setDepth (parameters.lfos[l].depth->get());
-                lfo.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex()));
-            }
-
-            for (size_t o = 0; o < numOscs; ++o)
-                voice->setOscWaveShape (o, static_cast<WaveShape> (parameters.oscs[o].shape->getIndex()));
-
-            voice->setMixLevels (parameters.oscs[0].level->get(), parameters.oscs[1].level->get(), parameters.noiseLevel.get());
-            voice->setFilterType     (currentFilterType);
-            voice->setCutoffFrequency (currentCutoff);
+            auto& lfo = voice->getLfo (l);
+            lfo.setRate (parameters.lfos[l].rate->get ());
+            lfo.setDepth (parameters.lfos[l].depth->get ());
+            lfo.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
         }
+
+        for (size_t o = 0; o < numOscs; ++o)
+            voice->setOscWaveShape (o, static_cast<WaveShape> (parameters.oscs[o].shape->getIndex ()));
+
+        voice->setMixLevels (parameters.oscs[0].level->get (), parameters.oscs[1].level->get (),
+                             parameters.noiseLevel.get ());
+        voice->setFilterType (currentFilterType);
+        voice->setCutoffFrequency (currentCutoff);
     }
 
-    keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
-    synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples());
-    buffer.applyGain (parameters.outputVolume.get());
+    keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
+    synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
+    buffer.applyGain (parameters.outputVolume.get ());
 
     // --- Oscilloscope push (left channel) ---
-    if (auto* vis = oscVisualiser.load())
-        vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples());
+    auto* vis = oscVisualiser.load ();
+    if (vis != nullptr)
+        vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples ());
 
     // --- LFO display push ---
-    lfoDisplayBuf.setSize (1, buffer.getNumSamples(), false, false, true);
     for (size_t l = 0; l < numLfos; ++l)
     {
-        if (auto* vis = lfoVisualisers[l].load())
+        auto* lfoVis = lfoVisualisers[l].load ();
+        if (lfoVis != nullptr)
         {
             auto& osc = displayOscillators[l];
-            osc.setShape  (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex()));
-            osc.setFrequency (static_cast<double> (parameters.lfos[l].rate->get()));
+            osc.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
+            osc.setFrequency (static_cast<double> (parameters.lfos[l].rate->get ()));
 
             auto* data = lfoDisplayBuf.getWritePointer (0);
-            for (int s = 0; s < buffer.getNumSamples(); ++s)
-                data[s] = osc.getNextSample();
+            const float* channelData[] = {data};
+            const auto displayBufferSize = lfoDisplayBuf.getNumSamples ();
+            jassert (displayBufferSize > 0);
+            if (displayBufferSize <= 0)
+                continue;
 
-            vis->pushBuffer (lfoDisplayBuf);
+            for (int remaining = buffer.getNumSamples (); remaining > 0;)
+            {
+                const auto numSamples = juce::jmin (remaining, displayBufferSize);
+                for (int s = 0; s < numSamples; ++s)
+                    data[s] = osc.getNextSample ();
+
+                lfoVis->pushBuffer (channelData, 1, numSamples);
+                remaining -= numSamples;
+            }
         }
     }
 }
 
-juce::AudioProcessorEditor* PluginProcessor::createEditor()
+juce::AudioProcessorEditor* PluginProcessor::createEditor ()
 {
-    return new PluginEditor (*this);
+    return std::make_unique<PluginEditor> (*this).release ();
 }
 
-bool PluginProcessor::hasEditor() const { return true; }
+bool PluginProcessor::hasEditor () const
+{
+    return true;
+}
 
-const juce::String PluginProcessor::getName() const { return "Juzi"; }
+const juce::String PluginProcessor::getName () const
+{
+    return "Juzi";
+}
 
-bool PluginProcessor::acceptsMidi() const { return true; }
-bool PluginProcessor::producesMidi() const { return false; }
-bool PluginProcessor::isMidiEffect() const { return false; }
-double PluginProcessor::getTailLengthSeconds() const { return 0.0; }
+bool PluginProcessor::acceptsMidi () const
+{
+    return true;
+}
+bool PluginProcessor::producesMidi () const
+{
+    return false;
+}
+bool PluginProcessor::isMidiEffect () const
+{
+    return false;
+}
+double PluginProcessor::getTailLengthSeconds () const
+{
+    return 0.0;
+}
 
-int PluginProcessor::getNumPrograms() { return 1; }
-int PluginProcessor::getCurrentProgram() { return 0; }
+int PluginProcessor::getNumPrograms ()
+{
+    return 1;
+}
+int PluginProcessor::getCurrentProgram ()
+{
+    return 0;
+}
 void PluginProcessor::setCurrentProgram (int /*index*/) {}
-const juce::String PluginProcessor::getProgramName (int /*index*/) { return {}; }
+const juce::String PluginProcessor::getProgramName (int /*index*/)
+{
+    return {};
+}
 void PluginProcessor::changeProgramName (int /*index*/, const juce::String& /*newName*/) {}
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
-    auto xml = state.createXml();
+    auto state = apvts.copyState ();
+    auto xml = state.createXml ();
     copyXmlToBinary (*xml, destData);
 }
 
 void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto xml = getXmlFromBinary (data, sizeInBytes))
-        if (xml->hasTagName (apvts.state.getType()))
+    // The standalone wrapper auto-restores last-session state on every launch,
+    // which would defeat starting on the "Init" preset. Skip it for standalone;
+    // hosts (DAWs) still get proper session recall.
+    if (wrapperType == wrapperType_Standalone)
+        return;
+
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml != nullptr)
+    {
+        if (xml->hasTagName (apvts.state.getType ()))
+        {
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            presetManager.clearCurrentSelection ();
+        }
+    }
 }
 
 } // namespace juzi
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter ()
 {
-    return new juzi::PluginProcessor();
+    return std::make_unique<juzi::PluginProcessor> ().release ();
 }
