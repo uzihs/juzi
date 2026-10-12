@@ -181,8 +181,8 @@ ctest --preset default                       # same, through CTest (one process 
 
 **`Editor` ✅ (`EditorTest.cpp`)**
 - Size 900×760.
-- Opening and closing the editor 20 times is safe.
-- Visualiser hooks are set and cleared.
+- Opening and closing the editor 20 times while audio processing continues is safe.
+- Display sample queues belong to the processor; the editor polls them on the message thread.
 - Background colour.
 - All controls lie inside the window, can be reached with the mouse and don't overlap.
 - Minimum control sizes.
@@ -213,6 +213,7 @@ ctest --preset default                       # same, through CTest (one process 
 - The ADSR display draws its sustain plateau at the right height.
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
+- The editor timer drains both oscilloscope and LFO sample queues.
 
 ### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
 

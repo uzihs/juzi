@@ -270,11 +270,10 @@ TEST (RealtimeSafety, NoAllocationWithNotesControllersAndParameterChanges)
 
 TEST (RealtimeSafety, NoAllocationWithTheEditorAttached)
 {
-    // The editor's oscilloscope and LFO displays are fed from the audio callback.
+    // Display sample queues must remain allocation-free even with an editor open.
     SynthHarness harness (sampleRate, maxBlockSize);
     const std::unique_ptr<juce::AudioProcessorEditor> editor (harness.getProcessor ().createEditorAndMakeActive ());
     ASSERT_NE (editor, nullptr);
-    ASSERT_NE (harness.getProcessor ().oscVisualiser.load (), nullptr);
 
     expectNoAllocations (harness, {maxBlockSize});
 }

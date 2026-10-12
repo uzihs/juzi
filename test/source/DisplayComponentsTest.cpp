@@ -57,7 +57,21 @@ TEST_F (EditorTestFixture, OscilloscopeReceivesTheProcessorOutputEndToEnd)
     juce::MidiBuffer midi;
     midi.addEvent (juce::MidiMessage::noteOn (1, 69, 1.0f), 0);
     processor->processBlock (audio, midi);
+    juzi::PluginEditorTestAccess::updateDisplays (*editor);
 
     const auto image = ui::snapshot (juzi::PluginEditorTestAccess::oscilloscope (*editor));
     EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::accentBright, 20), 0);
+}
+
+TEST_F (EditorTestFixture, TimerPullsScopeAndLfoSamplesFromTheProcessor)
+{
+    juce::AudioBuffer<float> audio (2, 1024);
+    juce::MidiBuffer midi;
+    processor->processBlock (audio, midi);
+    ui::pumpMessages (100);
+
+    std::array<float, 1024> samples{};
+    EXPECT_EQ (processor->readOscilloscopeSamples (samples), 0);
+    for (size_t l = 0; l < juzi::numLfos; ++l)
+        EXPECT_EQ (processor->readLfoSamples (l, samples), 0);
 }

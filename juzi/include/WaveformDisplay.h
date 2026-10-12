@@ -17,7 +17,7 @@ public:
     WaveformDisplay () { startTimerHz (30); }
     ~WaveformDisplay () override { stopTimer (); }
 
-    // Lock-free push from audio thread
+    // Queue samples received from the editor timer for the next repaint.
     void pushSamples (const float* data, int numSamples)
     {
         // The split into two regions handles the circular buffer wrap — e.g., if the write position is near the end of
@@ -95,12 +95,10 @@ private:
         g.strokePath (path, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    // The lock-free index manager (juce::AbstractFifo). It tracks read/write positions but holds no
-    // data itself. It's what makes the audio→UI communication thread-safe without mutexes.
+    // The index manager tracks read/write positions but holds no data itself.
     juce::AbstractFifo fifo{ringBufferSize};
 
-    // The shared circular buffer. The audio thread writes into it (via pushSamples), the UI thread
-    // reads from it (in paint). The fifo coordinates who owns which region.
+    // The editor timer writes samples via pushSamples; paint drains them on the same message thread.
     std::array<float, ringBufferSize> ringBuffer{};
 
     // A private scratch buffer used only by the UI thread in paint. It linearizes the data read

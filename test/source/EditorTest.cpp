@@ -6,7 +6,9 @@
 #include "helpers/UiDriver.h"
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
+#include <thread>
 
 namespace
 {
@@ -54,21 +56,49 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
 }
 
-TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)
+TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyWhileAudioKeepsProcessing)
 {
+    editor.reset ();
+    std::atomic<int> processedBlocks{0};
+    std::jthread audioThread (
+        [this, &processedBlocks] (std::stop_token stop)
+        {
+            juce::AudioBuffer<float> audio (2, 512);
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::noteOn (1, 69, 1.0f), 0);
+            while (!stop.stop_requested ())
+            {
+                processor->processBlock (audio, midi);
+                midi.clear ();
+                ++processedBlocks;
+                processedBlocks.notify_one ();
+            }
+        });
+
+    auto waitForAudioBlock = [&processedBlocks]
+    {
+        const auto previous = processedBlocks.load ();
+        processedBlocks.wait (previous);
+    };
+    waitForAudioBlock ();
     for (int i = 0; i < 20; ++i)
     {
         auto instance =
             std::unique_ptr<juzi::PluginEditor> (dynamic_cast<juzi::PluginEditor*> (processor->createEditor ()));
         ASSERT_NE (instance, nullptr);
-        EXPECT_EQ (processor->oscVisualiser.load (), &PluginEditorTestAccess::oscilloscope (*instance));
-        EXPECT_NE (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_NE (processor->lfoVisualisers[1].load (), nullptr);
+        PluginEditorTestAccess::updateDisplays (*instance);
+        waitForAudioBlock ();
         instance.reset ();
-        EXPECT_EQ (processor->oscVisualiser.load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[1].load (), nullptr);
+        waitForAudioBlock ();
     }
+    audioThread.request_stop ();
+    audioThread.join ();
+    EXPECT_GT (processedBlocks.load (), 40);
+
+    std::array<float, 512> samples{};
+    EXPECT_GT (processor->readOscilloscopeSamples (samples), 0);
+    for (size_t l = 0; l < juzi::numLfos; ++l)
+        EXPECT_GT (processor->readLfoSamples (l, samples), 0);
 }
 
 TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)

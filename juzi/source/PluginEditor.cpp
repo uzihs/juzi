@@ -18,6 +18,11 @@ void setDoubleClickDefault (juce::Slider& slider, juce::AudioProcessorValueTreeS
 }
 } // namespace
 
+juce::AudioProcessorEditor* PluginProcessor::createEditor ()
+{
+    return std::make_unique<PluginEditor> (*this).release ();
+}
+
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (p), processorRef (p),
       keyboardComponent (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
@@ -277,7 +282,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Oscilloscope (triggered live display) ---
     addAndMakeVisible (oscVisualiser);
-    processorRef.oscVisualiser.store (&oscVisualiser);
 
     // --- LFO visualisers ---
     for (size_t l = 0; l < numLfos; ++l)
@@ -286,23 +290,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
         vis.setBufferSize (512);
         addAndMakeVisible (vis);
-        processorRef.lfoVisualisers[l].store (&vis);
     }
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
     setSize (900, 760);
+    startTimerHz (30);
 }
 
 PluginEditor::~PluginEditor ()
 {
+    stopTimer ();
     processorRef.presetManager.removeChangeListener (this);
 
-    processorRef.oscVisualiser.store (nullptr);
-    for (size_t l = 0; l < numLfos; ++l)
-        processorRef.lfoVisualisers[l].store (nullptr);
-
     setLookAndFeel (nullptr);
+}
+
+void PluginEditor::timerCallback ()
+{
+    std::array<float, AudioSampleQueue::capacity> samples;
+    const auto numSamples = processorRef.readOscilloscopeSamples (samples);
+    oscVisualiser.pushSamples (samples.data (), numSamples);
+
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        const auto numLfoSamples = processorRef.readLfoSamples (l, samples);
+        const float* channels[]{samples.data ()};
+        lfoControls[l].visualiser.pushBuffer (channels, 1, numLfoSamples);
+    }
 }
 
 void PluginEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
