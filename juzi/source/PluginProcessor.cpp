@@ -95,7 +95,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
-    outputLimiter.process (juce::dsp::ProcessContextReplacing<float> (juce::dsp::AudioBlock<float> (buffer)));
+    juce::dsp::AudioBlock<float> outputBlock (buffer);
+    outputLimiter.process (juce::dsp::ProcessContextReplacing<float> (outputBlock));
 
     // --- Oscilloscope push (left channel) ---
     auto* vis = oscVisualiser.load ();
