@@ -3,7 +3,10 @@
 Synth project built with the JUCE framework, managed with CMake.
 
 ## General workflow and guidelines
-- When you finish making changes, do NOT run the tests. Instead, build the project and run the standalone application.
+- After writing or changing code, run the platform-appropriate local CI script from the repository root: `scripts/ci-linux.sh` on Linux (`uname -s` = `Linux`) or `scripts/ci-macos.sh` on macOS (`uname -s` = `Darwin`).
+- These scripts run the regression tests and quality gates (formatting, distributable builds, clang-tidy, sanitizers, and pluginval). Check `--help` for prerequisites, fix failures caused by your changes, and rerun before declaring the work complete. If the environment is unsupported or a check is blocked, report the exact limitation and any checks not run; do not claim validation passed.
+- When creating a pull request, create it open and ready for review; do not create draft pull requests.
+- When a pull request relates to an issue, begin its title with `[Fixes issue #<number>]`, replacing `<number>` with the issue number.
 
 ## Framework and Build System
 
@@ -20,7 +23,7 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 
 ## C++ Standards and Practices
 
-- Target **C++17** minimum (or newer if JUCE and all target platforms support it).
+- Target **C++20** minimum (or newer if JUCE and all target platforms support it).
 - Follow the ISO C++ Standard, C++ Core Guidelines, and CERT C++ where applicable.
 - Prefer RAII and value semantics; make ownership and lifetimes explicit; avoid manual memory management.
 - Use `std::unique_ptr` and `juce::OwnedArray` / JUCE smart pointer types where appropriate.
@@ -53,13 +56,32 @@ Use this template for new projects: https://github.com/JanWilczek/audio-plugin-t
 - Use static analysis (clang-tidy) and sanitizers (ASan, UBSan) during development.
 - Keep public headers lean; hide implementation details.
 - Integrate CI for build validation when the project matures.
+- Make sure that there are no warnings in the build
+
+### Required CI quality gates
+
+- Format all project C++ under `juzi/` and `test/` with **clang-format 18** and the root `.clang-format`; never format vendored JUCE, generated files, or the unused legacy examples. Check with `git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' | xargs -0 -r clang-format-18 --dry-run --Werror` (Linux).
+- Build the distributables, not just `JuziTest`: `cmake --build build --target Juzi_All JuziTest --parallel 2`. Linux builds VST3 and standalone; macOS also builds AU and both x86_64/arm64 architectures. Keep platform-specific code guarded and portable.
+- Enable project-only static analysis with `cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=ON`, then build `juzi_clang_tidy`. Use clang-tidy 18 and the root `.clang-tidy`; fix project diagnostics rather than weakening checks or analysing JUCE/generated translation units.
+- Validate sanitizer compatibility in a separate build: `cmake --preset default -B sanitizer-build -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DJUZI_ENABLE_SANITIZERS=ON`. Use RAII, correct object lifetimes, bounds-safe access, and defined arithmetic; do not suppress project ASan/UBSan findings.
+- CI runs formatting, Linux/macOS builds and tests, clang-tidy, and ASan/UBSan on every push and pull request. CMake analysis/sanitizer options are opt-in locally, but their CI jobs are required (not allowed to fail).
+- Use the platform-specific local CI script after code changes, including its CTest regression runs; Linux tests use a virtual display. Also launch the standalone application when verifying interactive or audible behavior.
+- Plugin builds increment tracked `cmake/BuildNumber.txt`; do not commit incidental local build-number changes.
 
 ## Code Style
 
 - Prioritise clarity, maintainability, and reliability.
 - Keep solutions simple and focused; avoid over-engineering.
 - Only add comments where the logic isn't self-evident.
+- Don't use assignment in `if` expressions.
 - Follow JUCE naming conventions for JUCE-derived classes (PascalCase for types, camelCase for methods/variables).
+
+## Session Learnings (May 2026)
+
+- **ADSR lifecycle rule (critical):** Do not call `juce::ADSR::setParameters()` continuously during active playback. Apply ADSR parameters at safe transition points (e.g. before `noteOn`) to avoid envelope discontinuities and clicks.
+- For click/pop bugs, prefer a hypothesis-driven DSP workflow: isolate likely signal discontinuities first (voice lifecycle, envelope transitions, oscillator/filter resets), validate each change audibly, and keep only causal fixes.
+- If a mitigation does not address the root cause (for example a temporary de-click smoothing layer), remove it to keep the signal path minimal and easier to reason about.
+- When code readability improves without behavior change, prefer modern C++ cleanup patterns used in this repo (e.g., `std::ranges::sort`, `std::erase_if`, explicit local variables instead of assignment in `if` expressions).
 
 ## Software Engineering Guidance
 
