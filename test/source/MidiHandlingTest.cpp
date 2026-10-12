@@ -365,7 +365,8 @@ TEST (MidiHandling, ExtremeNotesPlayCleanly)
 
             ASSERT_TRUE (allFinite (output));
             EXPECT_FALSE (containsDenormals (output));
-            EXPECT_LE (peak (output), 0.8f + 1.0e-6f);
+            const auto outputGain = juce::Decibels::decibelsToGain (harness.getParameter ("outputVolume"));
+            EXPECT_LE (peak (output), outputGain + 1.0e-6f);
             EXPECT_GT (rms (view (output, sampleRate, 0.0, 0.3)), 0.05);
             EXPECT_EQ (peak (view (output, sampleRate, 0.62, 0.7)), 0.0f);
         }

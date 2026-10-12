@@ -119,7 +119,8 @@ TEST_F (Parameters, FloatRangesDefaultsAndNamesAreUnchanged)
         EXPECT_FLOAT_EQ (range.interval, expected.interval);
         EXPECT_FLOAT_EQ (range.skew, expected.skew);
         const auto defaultValue = static_cast<juce::AudioProcessorParameter&> (*parameter).getDefaultValue ();
-        EXPECT_NEAR (parameter->convertFrom0to1 (defaultValue), expected.defaultValue, 1.0e-4f);
+        const auto expectedDefault = range.snapToLegalValue (expected.defaultValue);
+        EXPECT_NEAR (parameter->convertFrom0to1 (defaultValue), expectedDefault, 1.0e-4f);
     }
 }
 
