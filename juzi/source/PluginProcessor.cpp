@@ -51,8 +51,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     std::array<std::array<float, numModDests>, numModSources> modAmounts;
 
-    for (const auto s : std::views::iota (size_t { 0 }, static_cast<size_t> (numModSources)))
-        for (const auto d : std::views::iota (size_t { 0 }, static_cast<size_t> (numModDests)))
+    for (const auto s : std::views::iota (size_t{0}, static_cast<size_t> (numModSources)))
+        for (const auto d : std::views::iota (size_t{0}, static_cast<size_t> (numModDests)))
             modAmounts[s][d] = parameters.mod[s][d]->get ();
 
     for (int i = 0; i < synthesiser.getNumVoices (); ++i)
