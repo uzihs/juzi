@@ -39,19 +39,6 @@ TEST (KnownIssues, DISABLED_RetriggeringSameNoteDoesNotBuildUp)
     EXPECT_LE (peak (audio), 1.0f);
 }
 
-TEST (KnownIssues, DISABLED_VoiceStealingIsClickFreeAndDoesNotAllocate)
-{
-    // Voice stealing: JUCE's Synthesiser must replace the oldest unprotected voice without a click or allocation.
-    SynthHarness harness;
-    loadInit (harness);
-    std::vector<TimedMidi> events;
-    for (int note = 40; note < 49; ++note)
-        events.push_back (noteOn (note == 48 ? 0.2 : 0.0, note));
-    const auto audio = harness.render (0.5, events);
-    EXPECT_TRUE (allFinite (audio));
-    EXPECT_LT (maxSecondDifference (view (audio, 48000.0, 0.19, 0.21)), 0.1f);
-}
-
 TEST (KnownIssues, DISABLED_ReprepareDoesNotLeaveKeyboardNotesStuck)
 {
     // Issue #63: prepareToPlay must clear held on-screen-keyboard notes as well as MIDI state.

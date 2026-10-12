@@ -2,11 +2,77 @@
 #include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
+#include <limits>
 #include <memory>
 #include <ranges>
 
 namespace juzi
 {
+
+juce::SynthesiserVoice* PluginProcessor::ClickAwareSynthesiser::findVoiceToSteal (juce::SynthesiserSound* soundToPlay,
+                                                                                  int /*midiChannel*/,
+                                                                                  int midiNoteNumber) const
+{
+    juce::SynthesiserVoice* lowest = nullptr;
+    juce::SynthesiserVoice* highest = nullptr;
+
+    for (auto* voice : voices)
+    {
+        if (!voice->canPlaySound (soundToPlay) || voice->isPlayingButReleased ())
+            continue;
+
+        const auto note = voice->getCurrentlyPlayingNote ();
+        if (lowest == nullptr || note < lowest->getCurrentlyPlayingNote ())
+            lowest = voice;
+        if (highest == nullptr || note > highest->getCurrentlyPlayingNote ())
+            highest = voice;
+    }
+
+    if (lowest == highest)
+        highest = nullptr;
+
+    const auto quietest = [this, soundToPlay] (auto&& shouldSteal)
+    {
+        juce::SynthesiserVoice* best = nullptr;
+        float bestPriority = std::numeric_limits<float>::max ();
+
+        for (auto* voice : voices)
+        {
+            if (!voice->canPlaySound (soundToPlay) || !shouldSteal (voice))
+                continue;
+
+            const auto* synthVoice = static_cast<const SynthVoice*> (voice);
+            const auto priority = synthVoice->getLastOutputMagnitude ();
+            const auto samePriority = !(priority < bestPriority) && !(bestPriority < priority);
+            if (best == nullptr || priority < bestPriority || (samePriority && voice->wasStartedBefore (*best)))
+            {
+                best = voice;
+                bestPriority = priority;
+            }
+        }
+
+        return best;
+    };
+
+    if (auto* sameNote = quietest ([midiNoteNumber] (const auto* voice)
+                                   { return voice->getCurrentlyPlayingNote () == midiNoteNumber; }))
+        return sameNote;
+
+    if (auto* released = quietest ([lowest, highest] (const auto* voice)
+                                   { return voice != lowest && voice != highest && voice->isPlayingButReleased (); }))
+        return released;
+
+    if (auto* keyUp = quietest ([lowest, highest] (const auto* voice)
+                                { return voice != lowest && voice != highest && !voice->isKeyDown (); }))
+        return keyUp;
+
+    if (auto* unprotected =
+            quietest ([lowest, highest] (const auto* voice) { return voice != lowest && voice != highest; }))
+        return unprotected;
+
+    jassert (lowest != nullptr);
+    return highest != nullptr ? highest : lowest;
+}
 
 PluginProcessor::PluginProcessor ()
     : AudioProcessor (BusesProperties ().withOutput ("Output", juce::AudioChannelSet::stereo (), true)),
