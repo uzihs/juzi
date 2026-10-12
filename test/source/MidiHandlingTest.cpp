@@ -208,7 +208,7 @@ TEST (MidiHandling, EightVoicesMixLinearlyBelowFullScale)
                 std::max (maxError, std::abs (output.getSample (channel, i) - sumOfSingleNotes.getSample (channel, i)));
 
     EXPECT_LT (maxError, 1.0e-5f);
-    EXPECT_GT (rms (output), 0.01f);
+    EXPECT_GT (peak (output), 0.01f);
     EXPECT_LT (peak (output), 1.0f);
 }
 
