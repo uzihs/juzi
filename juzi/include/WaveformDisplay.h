@@ -17,7 +17,7 @@ public:
     WaveformDisplay () { startTimerHz (30); }
     ~WaveformDisplay () override { stopTimer (); }
 
-    // Lock-free push from audio thread
+    // Push samples collected from the processor on the message thread.
     void pushSamples (const float* data, int numSamples)
     {
         // The split into two regions handles the circular buffer wrap — e.g., if the write position is near the end of

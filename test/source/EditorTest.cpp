@@ -6,6 +6,7 @@
 #include "helpers/UiDriver.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 namespace
@@ -54,21 +55,42 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
 }
 
-TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)
+TEST_F (EditorFixture, CanCloseEditorAndContinueProcessing)
 {
+    editor.reset ();
+
+    juce::AudioBuffer<float> buffer (2, 64);
+    juce::MidiBuffer midi;
+    std::array<float, 64> samples{};
+
     for (int i = 0; i < 20; ++i)
     {
         auto instance =
             std::unique_ptr<juzi::PluginEditor> (dynamic_cast<juzi::PluginEditor*> (processor->createEditor ()));
         ASSERT_NE (instance, nullptr);
-        EXPECT_EQ (processor->oscVisualiser.load (), &PluginEditorTestAccess::oscilloscope (*instance));
-        EXPECT_NE (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_NE (processor->lfoVisualisers[1].load (), nullptr);
         instance.reset ();
-        EXPECT_EQ (processor->oscVisualiser.load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[1].load (), nullptr);
+        processor->processBlock (buffer, midi);
+        EXPECT_EQ (processor->popOscilloscopeSamples (samples.data (), static_cast<int> (samples.size ())), 64);
+        EXPECT_EQ (processor->popLfoDisplaySamples (0, samples.data (), static_cast<int> (samples.size ())), 64);
     }
+}
+
+TEST_F (EditorFixture, MessageThreadPollConsumesAllProcessorVisualiserQueues)
+{
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, 1.0f), 0);
+    processor->processBlock (buffer, midi);
+
+    PluginEditorTestAccess::updateVisualisers (*editor);
+
+    const auto oscilloscopeImage = ui::snapshot (PluginEditorTestAccess::oscilloscope (*editor));
+    EXPECT_GT (ui::countPixelsNear (oscilloscopeImage, juzi::JuziLookAndFeel::accentBright, 32), 0);
+
+    std::array<float, 1> sample{};
+    EXPECT_EQ (processor->popOscilloscopeSamples (sample.data (), 1), 0);
+    for (size_t lfo = 0; lfo < juzi::numLfos; ++lfo)
+        EXPECT_EQ (processor->popLfoDisplaySamples (lfo, sample.data (), 1), 0);
 }
 
 TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)

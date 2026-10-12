@@ -57,6 +57,7 @@ TEST_F (EditorTestFixture, OscilloscopeReceivesTheProcessorOutputEndToEnd)
     juce::MidiBuffer midi;
     midi.addEvent (juce::MidiMessage::noteOn (1, 69, 1.0f), 0);
     processor->processBlock (audio, midi);
+    juzi::PluginEditorTestAccess::updateVisualisers (*editor);
 
     const auto image = ui::snapshot (juzi::PluginEditorTestAccess::oscilloscope (*editor));
     EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::accentBright, 20), 0);

@@ -2,6 +2,7 @@
 #include "../include/PluginProcessor.h"
 #include <Version.h>
 #include <cmath>
+#include <memory>
 
 namespace juzi
 {
@@ -277,7 +278,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Oscilloscope (triggered live display) ---
     addAndMakeVisible (oscVisualiser);
-    processorRef.oscVisualiser.store (&oscVisualiser);
 
     // --- LFO visualisers ---
     for (size_t l = 0; l < numLfos; ++l)
@@ -286,29 +286,50 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
         vis.setBufferSize (512);
         addAndMakeVisible (vis);
-        processorRef.lfoVisualisers[l].store (&vis);
     }
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
     setSize (900, 760);
+    startTimerHz (30);
 }
 
 PluginEditor::~PluginEditor ()
 {
+    stopTimer ();
     processorRef.presetManager.removeChangeListener (this);
 
-    processorRef.oscVisualiser.store (nullptr);
-    for (size_t l = 0; l < numLfos; ++l)
-        processorRef.lfoVisualisers[l].store (nullptr);
-
     setLookAndFeel (nullptr);
+}
+
+juce::AudioProcessorEditor* PluginProcessor::createEditor ()
+{
+    return std::make_unique<PluginEditor> (*this).release ();
 }
 
 void PluginEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
     if (source == &processorRef.presetManager)
         refreshPresetCombo ();
+}
+
+void PluginEditor::timerCallback ()
+{
+    const auto oscilloscopeCount = processorRef.popOscilloscopeSamples (oscilloscopeSamples.data (),
+                                                                        static_cast<int> (oscilloscopeSamples.size ()));
+    if (oscilloscopeCount > 0)
+        oscVisualiser.pushSamples (oscilloscopeSamples.data (), oscilloscopeCount);
+
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        const auto sampleCount = processorRef.popLfoDisplaySamples (l, lfoDisplaySamples.data (),
+                                                                    static_cast<int> (lfoDisplaySamples.size ()));
+        if (sampleCount > 0)
+        {
+            const float* channelData[]{lfoDisplaySamples.data ()};
+            lfoControls[l].visualiser.pushBuffer (channelData, 1, sampleCount);
+        }
+    }
 }
 
 void PluginEditor::refreshPresetCombo ()

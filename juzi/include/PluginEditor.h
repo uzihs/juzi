@@ -5,6 +5,7 @@
 #include "JuziLookAndFeel.h"
 #include "WaveformDisplay.h"
 #include "AdsrDisplay.h"
+#include "AudioSampleFifo.h"
 #include <array>
 
 namespace juzi
@@ -13,7 +14,7 @@ namespace juzi
 class PluginProcessor;
 struct PluginEditorTestAccess;
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener
+class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor& processor);
@@ -38,6 +39,7 @@ private:
     juce::ComboBox presetCombo;
 
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
+    void timerCallback () override;
     void refreshPresetCombo ();
     void promptSavePreset ();
 
@@ -109,6 +111,8 @@ private:
 
     // Waveform displays
     WaveformDisplay oscVisualiser;
+    std::array<float, AudioSampleFifo::capacity> oscilloscopeSamples{};
+    std::array<float, AudioSampleFifo::capacity> lfoDisplaySamples{};
 
     // Mod matrix strip (sources = ADSRs + LFOs)
     juce::Label modMatrixLabel;

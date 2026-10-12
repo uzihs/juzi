@@ -22,6 +22,7 @@ struct PluginEditorTestAccess
     static auto& previousButton (PluginEditor& editor) { return editor.prevPresetButton; }
     static auto& nextButton (PluginEditor& editor) { return editor.nextPresetButton; }
     static auto& oscilloscope (PluginEditor& editor) { return editor.oscVisualiser; }
+    static void updateVisualisers (PluginEditor& editor) { editor.timerCallback (); }
     static auto& version (PluginEditor& editor) { return editor.versionLabel; }
     static auto& filterLabel (PluginEditor& editor) { return editor.filterTypeLabel; }
     static auto& modulationLabel (PluginEditor& editor) { return editor.modMatrixLabel; }
