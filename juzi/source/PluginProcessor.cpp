@@ -88,16 +88,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
 
-    // --- Oscilloscope push (left channel) ---
-    auto* vis = oscVisualiser.load ();
-    if (vis != nullptr)
-        vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples ());
-
-    // --- LFO display push ---
-    for (size_t l = 0; l < numLfos; ++l)
+    if (visualisationActive.load (std::memory_order_relaxed))
     {
-        auto* lfoVis = lfoVisualisers[l].load ();
-        if (lfoVis != nullptr)
+        oscilloscopeSamples.pushSamples (buffer.getReadPointer (0), buffer.getNumSamples ());
+
+        for (size_t l = 0; l < numLfos; ++l)
         {
             auto& osc = displayOscillators[l];
             osc.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
@@ -116,7 +111,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 for (int s = 0; s < numSamples; ++s)
                     data[s] = osc.getNextSample ();
 
-                lfoVis->pushBuffer (channelData, 1, numSamples);
+                lfoVisualiserSamples[l].pushSamples (channelData[0], numSamples);
                 remaining -= numSamples;
             }
         }

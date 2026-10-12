@@ -54,21 +54,24 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
 }
 
-TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)
+TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyWithProcessorOwnedVisualiserBuffers)
 {
+    EXPECT_TRUE (processor->visualisationActive.load ());
+
     for (int i = 0; i < 20; ++i)
     {
         auto instance =
             std::unique_ptr<juzi::PluginEditor> (dynamic_cast<juzi::PluginEditor*> (processor->createEditor ()));
         ASSERT_NE (instance, nullptr);
-        EXPECT_EQ (processor->oscVisualiser.load (), &PluginEditorTestAccess::oscilloscope (*instance));
-        EXPECT_NE (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_NE (processor->lfoVisualisers[1].load (), nullptr);
+        EXPECT_EQ (ui::findAll<juzi::WaveformDisplay> (*instance).size (), 3u);
         instance.reset ();
-        EXPECT_EQ (processor->oscVisualiser.load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[1].load (), nullptr);
+        EXPECT_FALSE (processor->visualisationActive.load ());
     }
+}
+
+TEST_F (EditorFixture, UsesTheLockFreeWaveformDisplayForOscilloscopeAndLfos)
+{
+    EXPECT_EQ (ui::findAll<juzi::WaveformDisplay> (*editor).size (), 3u);
 }
 
 TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)

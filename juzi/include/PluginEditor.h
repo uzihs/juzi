@@ -102,7 +102,7 @@ private:
         juce::Label shapeLabel;
         std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
 
-        juce::AudioVisualiserComponent visualiser{1};
+        WaveformDisplay visualiser;
     };
     static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;

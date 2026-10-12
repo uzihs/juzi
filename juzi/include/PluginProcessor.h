@@ -3,7 +3,7 @@
 #include "Parameters.h"
 #include "Oscillator.h"
 #include "PresetManager.h"
-#include "WaveformDisplay.h"
+#include "VisualiserSampleBuffer.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <vector>
 
@@ -47,11 +47,10 @@ public:
     Parameters parameters;
     PresetManager presetManager;
 
-    // Waveform visualiser hooks (set/cleared by PluginEditor).
-    // Thread-safety note: relies on the host stopping/suspending the audio thread before
-    // destroying the editor. Pointers are cleared in ~PluginEditor() before members are destroyed.
-    std::atomic<WaveformDisplay*> oscVisualiser{nullptr};
-    std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers{};
+    VisualiserSampleBuffer oscilloscopeSamples;
+    std::array<VisualiserSampleBuffer, numLfos> lfoVisualiserSamples;
+    // Skip visualization-only work when no editor is registered.
+    std::atomic<bool> visualisationActive{false};
 
 private:
     friend struct PluginProcessorTestAccess;

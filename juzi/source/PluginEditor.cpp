@@ -277,17 +277,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Oscilloscope (triggered live display) ---
     addAndMakeVisible (oscVisualiser);
-    processorRef.oscVisualiser.store (&oscVisualiser);
+    oscVisualiser.setSampleSource (processorRef.oscilloscopeSamples);
 
     // --- LFO visualisers ---
     for (size_t l = 0; l < numLfos; ++l)
     {
         auto& vis = lfoControls[l].visualiser;
         vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
-        vis.setBufferSize (512);
+        vis.setSampleSource (processorRef.lfoVisualiserSamples[l]);
         addAndMakeVisible (vis);
-        processorRef.lfoVisualisers[l].store (&vis);
     }
+
+    processorRef.visualisationActive.store (true, std::memory_order_relaxed);
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
@@ -297,10 +298,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor ()
 {
     processorRef.presetManager.removeChangeListener (this);
-
-    processorRef.oscVisualiser.store (nullptr);
-    for (size_t l = 0; l < numLfos; ++l)
-        processorRef.lfoVisualisers[l].store (nullptr);
+    processorRef.visualisationActive.store (false, std::memory_order_relaxed);
 
     setLookAndFeel (nullptr);
 }
