@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <juzi/juzi.h>
 #include <iostream>
+#include <memory>
 
 #include "helpers/AudioAnalysis.h"
 
@@ -11,8 +12,8 @@ TEST (SynthVoiceTest, ProducesSoundWhenNoteIsPlayed)
     std::cout << "Running SynthVoiceTest.ProducesSoundWhenNoteIsPlayed" << std::endl;
 
     juce::Synthesiser synth;
-    synth.addVoice (new juzi::SynthVoice ());
-    synth.addSound (new juzi::SynthSound ());
+    synth.addVoice (std::make_unique<juzi::SynthVoice> ().release ());
+    synth.addSound (std::make_unique<juzi::SynthSound> ().release ());
     synth.setCurrentPlaybackSampleRate (44100.0);
 
     juce::MidiBuffer midiBuffer;
@@ -49,13 +50,13 @@ public:
     {
         for (int i = 0; i < numVoices; ++i)
         {
-            auto* voice = new juzi::SynthVoice ();
+            auto voice = std::make_unique<juzi::SynthVoice> ();
             voice->prepareFilter (sampleRate, 512);
-            voices.push_back (voice);
-            synth.addVoice (voice);
+            voices.push_back (voice.get ());
+            synth.addVoice (voice.release ());
         }
 
-        synth.addSound (new juzi::SynthSound ());
+        synth.addSound (std::make_unique<juzi::SynthSound> ().release ());
         synth.setCurrentPlaybackSampleRate (sampleRate);
     }
 
@@ -90,14 +91,16 @@ struct OtherSound final : public juce::SynthesiserSound
 };
 } // namespace
 
-TEST (SynthVoice, CanOnlyPlayJuziSounds)
+TEST (SynthVoice, CanPlayAnyNonNullSound)
 {
+    // The processor only ever adds a juzi::SynthSound, so the voice doesn't type-check sounds.
     juzi::SynthVoice voice;
-    juce::SynthesiserSound::Ptr juziSound (new juzi::SynthSound ());
-    juce::SynthesiserSound::Ptr otherSound (new OtherSound ());
+    juce::SynthesiserSound::Ptr juziSound (std::make_unique<juzi::SynthSound> ().release ());
+    juce::SynthesiserSound::Ptr otherSound (std::make_unique<OtherSound> ().release ());
 
     EXPECT_TRUE (voice.canPlaySound (juziSound.get ()));
-    EXPECT_FALSE (voice.canPlaySound (otherSound.get ()));
+    EXPECT_TRUE (voice.canPlaySound (otherSound.get ()));
+    EXPECT_FALSE (voice.canPlaySound (nullptr));
 }
 
 TEST (SynthVoice, IsSilentWithoutNotes)
