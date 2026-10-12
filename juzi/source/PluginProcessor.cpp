@@ -32,6 +32,14 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset ();
 
+    juce::dsp::ProcessSpec limiterSpec;
+    limiterSpec.sampleRate = sampleRate;
+    limiterSpec.maximumBlockSize = static_cast<juce::uint32> (samplesPerBlock);
+    limiterSpec.numChannels = static_cast<juce::uint32> (getTotalNumOutputChannels ());
+    outputLimiter.setThreshold (0.0f);
+    outputLimiter.setRelease (100.0f);
+    outputLimiter.prepare (limiterSpec);
+
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
 
@@ -87,6 +95,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
+    outputLimiter.process (juce::dsp::ProcessContextReplacing<float> (juce::dsp::AudioBlock<float> (buffer)));
 
     // --- Oscilloscope push (left channel) ---
     auto* vis = oscVisualiser.load ();

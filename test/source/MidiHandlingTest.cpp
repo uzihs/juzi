@@ -169,7 +169,7 @@ TEST (MidiHandling, AllNotesOffAndAllSoundOffReleaseEveryNote)
     }
 }
 
-TEST (MidiHandling, EightVoicesMixLinearly)
+TEST (MidiHandling, EightVoicesMixLinearlyBelowFullScale)
 {
     const std::vector<std::pair<int, float>> notes{{48, 0.9f}, {52, 0.3f}, {55, 0.5f}, {59, 0.7f},
                                                    {62, 0.4f}, {65, 1.0f}, {69, 0.6f}, {72, 0.8f}};
@@ -184,6 +184,7 @@ TEST (MidiHandling, EightVoicesMixLinearly)
 
         SynthHarness single;
         single.loadInit ();
+        single.setParameter ("outputVolume", -30.0f);
         const auto output = single.render (1.0, {noteOn (0.0, note, velocity), noteOff (0.6, note)});
 
         if (sumOfSingleNotes.getNumSamples () == 0)
@@ -195,6 +196,7 @@ TEST (MidiHandling, EightVoicesMixLinearly)
 
     SynthHarness harness;
     harness.loadInit ();
+    harness.setParameter ("outputVolume", -30.0f);
     const auto output = harness.render (1.0, chord);
 
     ASSERT_EQ (output.getNumSamples (), sumOfSingleNotes.getNumSamples ());
@@ -206,7 +208,19 @@ TEST (MidiHandling, EightVoicesMixLinearly)
                 std::max (maxError, std::abs (output.getSample (channel, i) - sumOfSingleNotes.getSample (channel, i)));
 
     EXPECT_LT (maxError, 1.0e-5f);
-    EXPECT_GT (peak (output), 1.0f) << "the chord should be louder than any single note";
+    EXPECT_GT (rms (output), 0.01f);
+    EXPECT_LT (peak (output), 1.0f);
+}
+
+TEST (MidiHandling, TwoSimultaneousNotesDoNotClip)
+{
+    SynthHarness harness;
+    loadGatePatch (harness);
+
+    const auto output = harness.render (0.2, {noteOn (0.0, 60, 1.0f), noteOn (0.0, 67, 1.0f)});
+
+    ASSERT_TRUE (allFinite (output));
+    EXPECT_LE (peak (output), 1.0f);
 }
 
 TEST (MidiHandling, TheNinthNoteStealsTheOldestUnprotectedVoice)
