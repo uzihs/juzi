@@ -18,11 +18,113 @@ void setDoubleClickDefault (juce::Slider& slider, juce::AudioProcessorValueTreeS
 }
 } // namespace
 
+class ControlsPanel final : public juce::Component
+{
+public:
+    explicit ControlsPanel (PluginEditor& editorIn) : editor (editorIn) { setName ("Synth Controls"); }
+
+    void addControls ();
+    void paint (juce::Graphics& g) override;
+    void resized () override;
+
+private:
+    PluginEditor& editor;
+    int outputVolumeDividerY = 0;
+};
+
+class ModMatrixPanel final : public juce::Component
+{
+public:
+    explicit ModMatrixPanel (PluginEditor& editorIn) : editor (editorIn) { setName ("Mod Matrix"); }
+
+    void addControls ();
+    void paint (juce::Graphics& g) override;
+    void resized () override;
+
+private:
+    PluginEditor& editor;
+};
+
+void ControlsPanel::addControls ()
+{
+    addAndMakeVisible (editor.versionLabel);
+    addAndMakeVisible (editor.presetCombo);
+    addAndMakeVisible (editor.prevPresetButton);
+    addAndMakeVisible (editor.nextPresetButton);
+    addAndMakeVisible (editor.savePresetButton);
+    addAndMakeVisible (editor.keyboardComponent);
+    addAndMakeVisible (editor.oscVisualiser);
+
+    for (auto& osc : editor.oscControls)
+    {
+        for (auto& button : osc.shapeButtons)
+            addAndMakeVisible (button);
+        addAndMakeVisible (osc.shapeLabel);
+        addAndMakeVisible (osc.levelSlider);
+        addAndMakeVisible (osc.levelLabel);
+    }
+
+    addAndMakeVisible (editor.noiseLabel);
+    addAndMakeVisible (editor.noiseLevelSlider);
+    addAndMakeVisible (editor.noiseLevelLabel);
+    addAndMakeVisible (editor.outputVolumeKnob);
+    addAndMakeVisible (editor.outputVolumeLabel);
+    for (auto& button : editor.filterTypeButtons)
+        addAndMakeVisible (button);
+    addAndMakeVisible (editor.filterTypeLabel);
+    addAndMakeVisible (editor.cutoffSlider);
+    addAndMakeVisible (editor.cutoffLabel);
+
+    for (auto& adsr : editor.adsrControls)
+    {
+        addAndMakeVisible (adsr.titleLabel);
+        addAndMakeVisible (adsr.attackSlider);
+        addAndMakeVisible (adsr.decaySlider);
+        addAndMakeVisible (adsr.sustainSlider);
+        addAndMakeVisible (adsr.releaseSlider);
+        addAndMakeVisible (adsr.attackLabel);
+        addAndMakeVisible (adsr.decayLabel);
+        addAndMakeVisible (adsr.sustainLabel);
+        addAndMakeVisible (adsr.releaseLabel);
+        addAndMakeVisible (adsr.display);
+    }
+
+    for (auto& lfo : editor.lfoControls)
+    {
+        addAndMakeVisible (lfo.titleLabel);
+        addAndMakeVisible (lfo.rateSlider);
+        addAndMakeVisible (lfo.depthSlider);
+        addAndMakeVisible (lfo.rateLabel);
+        addAndMakeVisible (lfo.depthLabel);
+        addAndMakeVisible (lfo.shapeLabel);
+        for (auto& button : lfo.shapeButtons)
+            addAndMakeVisible (button);
+        addAndMakeVisible (lfo.visualiser);
+    }
+}
+
+void ModMatrixPanel::addControls ()
+{
+    addAndMakeVisible (editor.modMatrixLabel);
+    for (auto& header : editor.modDestHeaders)
+        addAndMakeVisible (header);
+    for (auto& label : editor.modSourceRowLabels)
+        addAndMakeVisible (label);
+    for (auto& row : editor.modSliders)
+        for (auto& slider : row)
+            addAndMakeVisible (slider);
+}
+
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (p), processorRef (p),
       keyboardComponent (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     setLookAndFeel (&lookAndFeel);
+
+    controlsPanel = std::make_unique<ControlsPanel> (*this);
+    modMatrixPanel = std::make_unique<ModMatrixPanel> (*this);
+    addAndMakeVisible (*controlsPanel);
+    controlsPanel->addAndMakeVisible (*modMatrixPanel);
 
     versionLabel.setText (juce::String ("juzi ") + versionString + " (" + juce::String (buildNumber) + ")",
                           juce::dontSendNotification);
@@ -291,6 +393,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     keyboardComponent.setAvailableRange (21, 108);
     addAndMakeVisible (keyboardComponent);
+    controlsPanel->addControls ();
+    modMatrixPanel->addControls ();
+    oscVisualiser.setName ("Oscilloscope");
     setSize (900, 760);
 }
 
@@ -361,13 +466,21 @@ void PluginEditor::promptSavePreset ()
 void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (JuziLookAndFeel::bgDark);
+}
 
+void PluginEditor::resized ()
+{
+    controlsPanel->setBounds (getLocalBounds ());
+}
+
+void ControlsPanel::paint (juce::Graphics& g)
+{
     auto bounds = getLocalBounds ().reduced (4);
     bounds.removeFromTop (26);
     bounds.removeFromBottom (82); // keyboard
 
     // Split: left panel and right mod matrix
-    auto modPanel = bounds.removeFromRight (170);
+    bounds.removeFromRight (170);
     auto leftPanel = bounds;
 
     // Left panel border
@@ -437,20 +550,42 @@ void PluginEditor::paint (juce::Graphics& g)
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
     g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col3X + 4),
                           static_cast<float> (inner.getRight () - 4));
-
-    // Mod matrix border
-    g.setColour (JuziLookAndFeel::divider);
-    g.drawRoundedRectangle (modPanel.toFloat ().withLeft (modPanel.toFloat ().getX () + 4), 6.0f, 1.5f);
-
-    // Mod matrix header underline — align with left panel header line
-    auto modInner = modPanel.reduced (6);
-    g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (modInner.getX () + 4),
-                          static_cast<float> (modInner.getRight () - 4));
 }
 
-void PluginEditor::resized ()
+void ModMatrixPanel::paint (juce::Graphics& g)
 {
+    auto bounds = getLocalBounds ().toFloat ();
+    g.setColour (JuziLookAndFeel::divider);
+    g.drawRoundedRectangle (bounds.withLeft (bounds.getX () + 4.0f), 6.0f, 1.5f);
+
+    auto inner = getLocalBounds ().reduced (6);
+    g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
+    g.drawHorizontalLine (30, static_cast<float> (inner.getX () + 4), static_cast<float> (inner.getRight () - 4));
+}
+
+void ControlsPanel::resized ()
+{
+    auto& versionLabel = editor.versionLabel;
+    auto& prevPresetButton = editor.prevPresetButton;
+    auto& nextPresetButton = editor.nextPresetButton;
+    auto& savePresetButton = editor.savePresetButton;
+    auto& presetCombo = editor.presetCombo;
+    auto& keyboardComponent = editor.keyboardComponent;
+    auto& oscVisualiser = editor.oscVisualiser;
+    auto& oscControls = editor.oscControls;
+    auto& noiseLabel = editor.noiseLabel;
+    auto& noiseLevelSlider = editor.noiseLevelSlider;
+    auto& noiseLevelLabel = editor.noiseLevelLabel;
+    auto& outputVolumeKnob = editor.outputVolumeKnob;
+    auto& outputVolumeLabel = editor.outputVolumeLabel;
+    auto& filterTypeButtons = editor.filterTypeButtons;
+    auto& filterTypeLabel = editor.filterTypeLabel;
+    auto& cutoffSlider = editor.cutoffSlider;
+    auto& cutoffLabel = editor.cutoffLabel;
+    auto& adsrControls = editor.adsrControls;
+    auto& lfoControls = editor.lfoControls;
+    auto& modMatrixPanel = editor.modMatrixPanel;
+
     auto area = getLocalBounds ();
 
     auto topBar = area.removeFromTop (28);
@@ -475,7 +610,7 @@ void PluginEditor::resized ()
 
     // Split remaining area: left for synth params, right fixed-width for mod matrix
     auto panelArea = area.reduced (4, 2);
-    auto modPanel = panelArea.removeFromRight (170);
+    panelArea.removeFromRight (170);
     auto leftPanel = panelArea.withRight (panelArea.getRight () - 4);
 
     // Left panel columns: OSC1+OSC2+Mixer (combined 160px), Filter, ADSRs, LFOs
@@ -617,17 +752,27 @@ void PluginEditor::resized ()
             button.setBounds (shapeCol.removeFromTop (20));
     }
 
-    // --- Mod matrix (right panel) ---
-    auto modInner = modPanel.reduced (6);
+    auto matrixBounds = getLocalBounds ().reduced (4);
+    matrixBounds.removeFromTop (26);
+    matrixBounds.removeFromBottom (82);
+    modMatrixPanel->setBounds (matrixBounds.removeFromRight (170));
+}
+
+void ModMatrixPanel::resized ()
+{
+    auto& modMatrixLabel = editor.modMatrixLabel;
+    auto& modDestHeaders = editor.modDestHeaders;
+    auto& modSourceRowLabels = editor.modSourceRowLabels;
+    auto& modSliders = editor.modSliders;
+
+    auto modInner = getLocalBounds ().reduced (6);
     modMatrixLabel.setBounds (modInner.removeFromTop (28));
 
     modInner.removeFromTop (8);
 
-    // Grid: row labels on the left, destination headers + knobs to the right
-    auto rowLabelWidth = 40;
-    auto knobSize = 50;
+    const auto rowLabelWidth = 40;
+    const auto knobSize = 50;
 
-    // Header row
     auto headerRow = modInner.removeFromTop (20);
     headerRow.removeFromLeft (rowLabelWidth);
     for (size_t d = 0; d < numModDests; ++d)
