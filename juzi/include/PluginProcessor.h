@@ -5,7 +5,6 @@
 #include "PresetManager.h"
 #include "WaveformDisplay.h"
 #include <juce_audio_utils/juce_audio_utils.h>
-#include <juce_dsp/juce_dsp.h>
 #include <vector>
 
 namespace juzi
@@ -58,7 +57,8 @@ private:
     friend struct PluginProcessorTestAccess;
 
     juce::Synthesiser synthesiser;
-    juce::dsp::Limiter<float> outputLimiter;
+    float outputGain = 1.0f;
+    float outputGainReleaseCoefficient = 0.0f;
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.
     std::vector<SynthVoice*> voices;

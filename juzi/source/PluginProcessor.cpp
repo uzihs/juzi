@@ -2,6 +2,8 @@
 #include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <ranges>
 
@@ -32,12 +34,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset ();
 
-    juce::dsp::ProcessSpec spec;
-    spec.sampleRate = sampleRate;
-    spec.maximumBlockSize = static_cast<juce::uint32> (samplesPerBlock);
-    spec.numChannels = static_cast<juce::uint32> (getTotalNumOutputChannels ());
-    outputLimiter.setThreshold (0.0f);
-    outputLimiter.prepare (spec);
+    outputGain = 1.0f;
+    outputGainReleaseCoefficient = static_cast<float> (std::exp (-1.0 / (0.1 * sampleRate)));
 
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
@@ -94,8 +92,23 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
-    juce::dsp::AudioBlock<float> outputBlock (buffer);
-    outputLimiter.process (juce::dsp::ProcessContextReplacing<float> (outputBlock));
+
+    for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
+    {
+        float peak = 0.0f;
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            peak = std::max (peak, std::abs (buffer.getSample (channel, sample)));
+
+        constexpr float outputCeiling = 1.0f;
+        const auto targetGain = peak > outputCeiling ? 0.999999f / peak : 1.0f;
+        if (targetGain < outputGain)
+            outputGain = targetGain;
+        else
+            outputGain = targetGain + (outputGain - targetGain) * outputGainReleaseCoefficient;
+
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            buffer.setSample (channel, sample, buffer.getSample (channel, sample) * outputGain);
+    }
 
     // --- Oscilloscope push (left channel) ---
     auto* vis = oscVisualiser.load ();
