@@ -15,8 +15,14 @@ PluginProcessor::PluginProcessor ()
 {
     constexpr auto numVoices = 8;
 
+    voices.reserve (numVoices);
+
     for (int i = 0; i < numVoices; ++i)
-        synthesiser.addVoice (std::make_unique<SynthVoice> ().release ());
+    {
+        auto voice = std::make_unique<SynthVoice> ();
+        voices.push_back (voice.get ());
+        synthesiser.addVoice (voice.release ());
+    }
 
     synthesiser.addSound (std::make_unique<SynthSound> ().release ());
 }
@@ -26,12 +32,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset ();
 
-    for (int i = 0; i < synthesiser.getNumVoices (); ++i)
-    {
-        auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i));
-        if (voice != nullptr)
-            voice->prepareFilter (sampleRate, samplesPerBlock);
-    }
+    for (auto* voice : voices)
+        voice->prepareFilter (sampleRate, samplesPerBlock);
 
     for (auto& osc : displayOscillators)
     {
@@ -58,32 +60,28 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (const auto d : std::views::iota (size_t{0}, static_cast<size_t> (numModDests)))
             modAmounts[s][d] = parameters.mod[s][d]->get ();
 
-    for (int i = 0; i < synthesiser.getNumVoices (); ++i)
+    for (auto* voice : voices)
     {
-        auto* voice = dynamic_cast<SynthVoice*> (synthesiser.getVoice (i));
-        if (voice != nullptr)
+        for (size_t e = 0; e < numAdsrs; ++e)
+            voice->setAdsrParameters (e, parameters.adsrs[e].get ());
+
+        voice->setModAmounts (modAmounts);
+
+        for (size_t l = 0; l < numLfos; ++l)
         {
-            for (size_t e = 0; e < numAdsrs; ++e)
-                voice->setAdsrParameters (e, parameters.adsrs[e].get ());
-
-            voice->setModAmounts (modAmounts);
-
-            for (size_t l = 0; l < numLfos; ++l)
-            {
-                auto& lfo = voice->getLfo (l);
-                lfo.setRate (parameters.lfos[l].rate->get ());
-                lfo.setDepth (parameters.lfos[l].depth->get ());
-                lfo.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
-            }
-
-            for (size_t o = 0; o < numOscs; ++o)
-                voice->setOscWaveShape (o, static_cast<WaveShape> (parameters.oscs[o].shape->getIndex ()));
-
-            voice->setMixLevels (parameters.oscs[0].level->get (), parameters.oscs[1].level->get (),
-                                 parameters.noiseLevel.get ());
-            voice->setFilterType (currentFilterType);
-            voice->setCutoffFrequency (currentCutoff);
+            auto& lfo = voice->getLfo (l);
+            lfo.setRate (parameters.lfos[l].rate->get ());
+            lfo.setDepth (parameters.lfos[l].depth->get ());
+            lfo.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
         }
+
+        for (size_t o = 0; o < numOscs; ++o)
+            voice->setOscWaveShape (o, static_cast<WaveShape> (parameters.oscs[o].shape->getIndex ()));
+
+        voice->setMixLevels (parameters.oscs[0].level->get (), parameters.oscs[1].level->get (),
+                             parameters.noiseLevel.get ());
+        voice->setFilterType (currentFilterType);
+        voice->setCutoffFrequency (currentCutoff);
     }
 
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);

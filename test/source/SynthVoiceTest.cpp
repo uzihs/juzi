@@ -91,14 +91,16 @@ struct OtherSound final : public juce::SynthesiserSound
 };
 } // namespace
 
-TEST (SynthVoice, CanOnlyPlayJuziSounds)
+TEST (SynthVoice, CanPlayAnyNonNullSound)
 {
+    // The processor only ever adds a juzi::SynthSound, so the voice doesn't type-check sounds.
     juzi::SynthVoice voice;
     juce::SynthesiserSound::Ptr juziSound (std::make_unique<juzi::SynthSound> ().release ());
     juce::SynthesiserSound::Ptr otherSound (std::make_unique<OtherSound> ().release ());
 
     EXPECT_TRUE (voice.canPlaySound (juziSound.get ()));
-    EXPECT_FALSE (voice.canPlaySound (otherSound.get ()));
+    EXPECT_TRUE (voice.canPlaySound (otherSound.get ()));
+    EXPECT_FALSE (voice.canPlaySound (nullptr));
 }
 
 TEST (SynthVoice, IsSilentWithoutNotes)

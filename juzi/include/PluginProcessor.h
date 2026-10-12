@@ -5,11 +5,13 @@
 #include "PresetManager.h"
 #include "WaveformDisplay.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <vector>
 
 namespace juzi
 {
 
 struct PluginProcessorTestAccess;
+class SynthVoice;
 
 class PluginProcessor final : public juce::AudioProcessor
 {
@@ -55,6 +57,9 @@ private:
     friend struct PluginProcessorTestAccess;
 
     juce::Synthesiser synthesiser;
+
+    // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.
+    std::vector<SynthVoice*> voices;
 
     // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
     // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff
