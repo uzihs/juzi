@@ -82,11 +82,11 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             switch (src.type)
             {
             case ModSourceType::ADSR:
-                signal = adsrs[static_cast<size_t> (src.localIndex)].getNextSample ();
+                signal = adsrs[static_cast<size_t> (src.typeIndex)].getNextSample ();
                 break;
 
             case ModSourceType::LFO:
-                signal = lfos[static_cast<size_t> (src.localIndex)].getNextSample ();
+                signal = lfos[static_cast<size_t> (src.typeIndex)].getNextSample ();
                 break;
             }
 
