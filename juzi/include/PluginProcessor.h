@@ -57,6 +57,7 @@ private:
     friend struct PluginProcessorTestAccess;
 
     juce::Synthesiser synthesiser;
+    juce::SmoothedValue<float> outputGain{0.8f};
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.
     std::vector<SynthVoice*> voices;

@@ -4,6 +4,8 @@
 #include "helpers/AudioAnalysis.h"
 #include "helpers/SynthHarness.h"
 
+#include <array>
+
 namespace
 {
 using namespace juzi::test;
@@ -12,6 +14,23 @@ void loadInit (SynthHarness& harness)
 {
     harness.loadInit ();
     harness.setParameter ("outputVolume", 1.0f);
+}
+
+float secondDifferenceAcrossBoundary (const juce::AudioBuffer<float>& before, const juce::AudioBuffer<float>& after)
+{
+    constexpr int radius = 4;
+    std::array<float, radius * 2> aroundBoundary{};
+    for (int i = 0; i < radius; ++i)
+    {
+        aroundBoundary[static_cast<size_t> (i)] = before.getSample (0, before.getNumSamples () - radius + i);
+        aroundBoundary[static_cast<size_t> (radius + i)] = after.getSample (0, i);
+    }
+    return maxSecondDifference (aroundBoundary.data (), static_cast<int> (aroundBoundary.size ()));
+}
+
+float steadyStateSecondDifference (const juce::AudioBuffer<float>& audio)
+{
+    return maxSecondDifference (view (audio, 48000.0, 0.05, 0.1));
 }
 } // namespace
 
@@ -91,16 +110,48 @@ TEST (KnownIssues, DISABLED_DefaultParameterStateStartsWithClickFreeEnvelope)
     EXPECT_LT (maxSecondDifference (view (audio, 48000.0, 0.0, 0.01)), 0.02f);
 }
 
-TEST (KnownIssues, DISABLED_VolumeAndMixerChangesAreSmoothed)
+TEST (KnownIssues, VolumeAndMixerChangesAreSmoothed)
 {
-    // Smoothing: output volume and oscillator mixer automation must not create zipper-noise steps.
+    // Issue #14: block-boundary gain changes must not create audible discontinuities.
     SynthHarness harness;
     loadInit (harness);
-    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
+    const auto beforeVolumeChange = harness.render (0.1, {noteOn (0.0, 60)});
+    harness.setParameter ("outputVolume", -60.0f);
+    const auto afterVolumeChange = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (beforeVolumeChange, afterVolumeChange),
+               steadyStateSecondDifference (beforeVolumeChange) * 2.0f + 0.02f);
+
     harness.setParameter ("outputVolume", 0.0f);
-    const auto after = harness.render (0.1);
-    const auto jump = std::abs (after.getSample (0, 0) - before.getSample (0, before.getNumSamples () - 1));
-    EXPECT_LT (jump, 0.02f);
+    harness.render (0.02);
+    const auto beforeMixerChange = harness.render (0.1);
+    harness.setParameter ("oscLevel1", 0.0f);
+    const auto afterMixerChange = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (beforeMixerChange, afterMixerChange),
+               steadyStateSecondDifference (beforeMixerChange) * 2.0f + 0.02f);
+}
+
+TEST (KnownIssues, FilterCutoffChangesAreSmoothed)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
+    harness.setParameter ("cutoff", 20000.0f);
+    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
+    harness.setParameter ("cutoff", 100.0f);
+    const auto after = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
+}
+
+TEST (KnownIssues, ModulationAmountChangesAreSmoothed)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setParameter ("lfoRate1", 5.0f);
+    harness.setParameter ("lfoDepth1", 1.0f);
+    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
+    harness.setParameter ("modLFO1ToVCA", 1.0f);
+    const auto after = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
 }
 
 TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)
