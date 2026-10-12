@@ -2,6 +2,10 @@
 
 Synth project built with the JUCE framework, managed with CMake.
 
+## Pull Request Titles
+
+- When a pull request relates to an issue, begin its title with `[Fixes issue #<number>]`, replacing `<number>` with the issue number.
+
 ## Framework and Build System
 
 - **JUCE framework** (latest stable release). Reference JUCE documentation and API at https://juce.com/learn/documentation.

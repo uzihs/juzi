@@ -5,6 +5,7 @@ Synth project built with the JUCE framework, managed with CMake.
 ## General workflow and guidelines
 - When you finish making changes, do NOT run the tests. Instead, build the project and run the standalone application.
 - When creating a pull request, create it open and ready for review; do not create draft pull requests.
+- When a pull request relates to an issue, begin its title with `[Fixes issue #<number>]`, replacing `<number>` with the issue number.
 
 ## Framework and Build System
 
