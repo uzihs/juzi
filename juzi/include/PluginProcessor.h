@@ -56,8 +56,6 @@ private:
 
     juce::Synthesiser synthesiser;
 
-    static constexpr int numVoices = 8;
-
     // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
     // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff
     // modulation).

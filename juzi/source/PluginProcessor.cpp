@@ -13,6 +13,8 @@ PluginProcessor::PluginProcessor ()
       keyboardState (), apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout ()), parameters (apvts),
       presetManager (apvts)
 {
+    constexpr auto numVoices = 8;
+
     for (int i = 0; i < numVoices; ++i)
         synthesiser.addVoice (std::make_unique<SynthVoice> ().release ());
 
