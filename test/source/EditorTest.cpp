@@ -44,14 +44,39 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_EQ (editor->getHeight (), 760);
     EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 25u);
     const auto buttons = ui::findAll<juce::Button> (*editor);
+    EXPECT_EQ (buttons.size (), 25u);
     EXPECT_EQ (std::count_if (buttons.begin (), buttons.end (),
                               [this] (const auto* button) { return button->getParentComponent () == editor.get (); }),
-               23);
+               3);
+    EXPECT_NE (PluginEditorTestAccess::oscillators (*editor)[0].shapeButtons[0].getParentComponent (), editor.get ());
+    EXPECT_NE (PluginEditorTestAccess::filterButtons (*editor)[0].getParentComponent (), editor.get ());
     EXPECT_EQ (ui::findAll<juce::ComboBox> (*editor).size (), 1u);
     EXPECT_EQ (ui::findAll<juce::MidiKeyboardComponent> (*editor).size (), 1u);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart (), 21);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeEnd (), 108);
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
+}
+
+TEST_F (EditorFixture, AdsrControlsAreOwnedByTheirPanel)
+{
+    const auto& controls = PluginEditorTestAccess::adsrs (*editor)[0];
+    EXPECT_NE (controls.attackSlider.getParentComponent (), editor.get ());
+    EXPECT_EQ (controls.attackSlider.getParentComponent (), controls.display.getParentComponent ());
+}
+
+TEST_F (EditorFixture, LfoControlsAreOwnedByTheirPanel)
+{
+    const auto& controls = PluginEditorTestAccess::lfos (*editor)[0];
+    EXPECT_NE (controls.shapeButtons[0].getParentComponent (), editor.get ());
+    EXPECT_EQ (controls.shapeButtons[0].getParentComponent (), controls.visualiser.getParentComponent ());
+}
+
+TEST_F (EditorFixture, ModulationControlsAreOwnedByTheirPanel)
+{
+    const auto& slider = PluginEditorTestAccess::modulationSliders (*editor)[0][0];
+    EXPECT_NE (slider.getParentComponent (), editor.get ());
+    EXPECT_EQ (slider.getParentComponent (),
+               PluginEditorTestAccess::modulationHeaders (*editor)[0].getParentComponent ());
 }
 
 TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)

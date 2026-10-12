@@ -132,7 +132,9 @@ TEST_F (EditorTestFixture, LabelsAndModulationMatrixAlignWithTheirControls)
     }
 
     auto& lfos = PluginEditorTestAccess::lfos (*editor);
-    EXPECT_LT (adsrs[0].titleLabel.getX (), lfos[0].titleLabel.getX ());
+    const auto adsrTitleX = editor->getLocalPoint (&adsrs[0].titleLabel, juce::Point<int> ()).getX ();
+    const auto lfoTitleX = editor->getLocalPoint (&lfos[0].titleLabel, juce::Point<int> ()).getX ();
+    EXPECT_LT (adsrTitleX, lfoTitleX);
     EXPECT_LT (adsrs[0].titleLabel.getY (), adsrs[1].titleLabel.getY ());
     EXPECT_LT (lfos[0].titleLabel.getY (), lfos[1].titleLabel.getY ());
 
