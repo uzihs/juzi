@@ -109,6 +109,12 @@ ctest --preset default                       # same, through CTest (one process 
 
 ### 3. Processor behaviour
 
+**`PluginProcessorTest` / `AudioSampleQueueTest` ✅**
+- Display samples are available without an editor and match output audio and LFO oscillators.
+- LFO samples remain continuous between 30 Hz display updates at 192 kHz.
+- Display scratch storage stays fixed for short and oversized blocks.
+- Sample queues preserve order across partial reads and wraparound, safely handle empty transfers, and drop new samples when full.
+
 **`ProcessorLifecycle` ✅**
 - Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
 - Clean output across 44.1/48/96 kHz × block sizes 16/64/441/512/2048.

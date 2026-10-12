@@ -12,7 +12,8 @@ namespace juzi
 class AudioSampleQueue
 {
 public:
-    static constexpr int capacity = 4096;
+    // Allow more than two 30 Hz display intervals at 192 kHz.
+    static constexpr int capacity = 16384;
     AudioSampleQueue () = default;
 
     void push (std::span<const float> samples)
