@@ -39,7 +39,7 @@ const std::vector<ExpectedFloat> expectedFloats{
     {"oscLevel1", "OSC 1 Level", 0.0f, 1.0f, 1.0f, 0.01f, 1.0f},
     {"oscLevel2", "OSC 2 Level", 0.0f, 1.0f, 0.0f, 0.01f, 1.0f},
     {"noiseLevel", "Noise Level", 0.0f, 1.0f, 0.0f, 0.01f, 1.0f},
-    {"outputVolume", "Output Volume", 0.0f, 1.0f, 0.8f, 0.01f, 1.0f},
+    {"outputVolume", "Output Volume", -60.0f, 0.0f, juce::Decibels::gainToDecibels (0.8f), 0.1f, 1.0f},
     {"attack1", "Attack 1", 0.01f, 5.0f, 0.1f, 0.01f, 0.3f},
     {"decay1", "Decay 1", 0.01f, 5.0f, 0.1f, 0.01f, 0.3f},
     {"sustain1", "Sustain 1", 0.0f, 1.0f, 0.8f, 0.01f, 1.0f},
@@ -119,7 +119,8 @@ TEST_F (Parameters, FloatRangesDefaultsAndNamesAreUnchanged)
         EXPECT_FLOAT_EQ (range.interval, expected.interval);
         EXPECT_FLOAT_EQ (range.skew, expected.skew);
         const auto defaultValue = static_cast<juce::AudioProcessorParameter&> (*parameter).getDefaultValue ();
-        EXPECT_NEAR (parameter->convertFrom0to1 (defaultValue), expected.defaultValue, 1.0e-4f);
+        const auto expectedDefault = range.snapToLegalValue (expected.defaultValue);
+        EXPECT_NEAR (parameter->convertFrom0to1 (defaultValue), expectedDefault, 1.0e-4f);
     }
 }
 

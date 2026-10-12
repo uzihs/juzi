@@ -147,18 +147,16 @@ TEST (SoundQuality, VelocityScalesTheLevelLinearly)
     }
 }
 
-TEST (SoundQuality, OutputVolumeScalesTheLevelLinearly)
+TEST (SoundQuality, OutputVolumeScalesTheLevelInDecibels)
 {
-    auto withVolume = [] (float volume)
-    { return [volume] (SynthHarness& harness) { harness.setParameter ("outputVolume", volume); }; };
+    auto withVolume = [] (float volumeDb)
+    { return [volumeDb] (SynthHarness& harness) { harness.setParameter ("outputVolume", volumeDb); }; };
 
-    const auto full = rms (steady (renderInit (withVolume (1.0f))));
+    const auto full = rms (steady (renderInit (withVolume (0.0f))));
 
-    for (const auto volume : {0.1f, 0.5f, 0.8f})
-        EXPECT_NEAR (gainToDb (rms (steady (renderInit (withVolume (volume)))) / full), gainToDb (volume), 0.01)
-            << volume;
-
-    EXPECT_TRUE (isSilent (renderInit (withVolume (0.0f))));
+    for (const auto volumeDb : {-60.0f, -20.0f, -6.0f, 0.0f})
+        EXPECT_NEAR (gainToDb (rms (steady (renderInit (withVolume (volumeDb)))) / full), volumeDb, 0.01)
+            << volumeDb << " dB";
 }
 
 TEST (SoundQuality, MixerLevelsScaleAndSumLinearly)

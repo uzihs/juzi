@@ -62,7 +62,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
         addFloat (oscLevelId (i), "OSC " + n + " Level", 0.0f, 1.0f, oscDefaultLevels[static_cast<size_t> (i)]);
     }
     addFloat (noiseLevelId, "Noise Level", 0.0f, 1.0f, 0.0f);
-    addFloat (outputVolumeId, "Output Volume", 0.0f, 1.0f, 0.8f);
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID{outputVolumeId, 2}, "Output Volume",
+        juce::NormalisableRange<float> (outputVolumeMinimumDb, 0.0f, 0.1f), juce::Decibels::gainToDecibels (0.8f),
+        juce::AudioParameterFloatAttributes{}.withLabel (" dB")));
 
     for (auto i = 0; i < numAdsrs; ++i)
     {
@@ -89,6 +92,29 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
             addBipolarFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f);
 
     return layout;
+}
+
+void Parameters::markOutputVolumeStateCurrent (juce::ValueTree& state)
+{
+    if (state.isValid ())
+        state.setProperty (outputVolumeStateVersionProperty, outputVolumeStateVersion, nullptr);
+}
+
+void Parameters::migrateLegacyOutputVolumeState (juce::ValueTree& state)
+{
+    if (!state.isValid () ||
+        static_cast<int> (state.getProperty (outputVolumeStateVersionProperty, 0)) >= outputVolumeStateVersion)
+        return;
+
+    auto volume = state.getChildWithProperty ("id", outputVolumeId);
+    if (volume.isValid () && volume.hasProperty ("value"))
+    {
+        const auto linearGain = juce::jlimit (0.0f, 1.0f, volume.getProperty ("value").toString ().getFloatValue ());
+        const auto decibels = juce::Decibels::gainToDecibels (linearGain, outputVolumeMinimumDb);
+        volume.setProperty ("value", juce::jlimit (outputVolumeMinimumDb, 0.0f, decibels), nullptr);
+    }
+
+    markOutputVolumeStateCurrent (state);
 }
 
 } // namespace juzi

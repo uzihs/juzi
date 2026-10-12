@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <JuziPreset>
-  <Parameters>
+  <Parameters outputVolumeStateVersion="1">
     <PARAM id="oscShape1" value="2"/>
     <PARAM id="oscLevel1" value="1.0"/>
     <PARAM id="oscShape2" value="0"/>
     <PARAM id="oscLevel2" value="0.0"/>
     <PARAM id="noiseLevel" value="0.0"/>
-    <PARAM id="outputVolume" value="0.75"/>
+    <PARAM id="outputVolume" value="-2.5"/>
     <PARAM id="attack1" value="0.01"/>
     <PARAM id="decay1" value="0.1"/>
     <PARAM id="sustain1" value="0.9"/>

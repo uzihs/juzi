@@ -6,6 +6,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <utility>
 
 // Session recall through getStateInformation/setStateInformation: what a host stores in a project
 // and hands back when the project is reopened.
@@ -123,6 +124,8 @@ TEST (ProcessorState, StateIsParametersXmlWithEveryParameter)
     ASSERT_NE (xml, nullptr);
 
     EXPECT_TRUE (xml->hasTagName ("Parameters")) << xml->getTagName ();
+    EXPECT_EQ (xml->getIntAttribute (juzi::Parameters::outputVolumeStateVersionProperty),
+               juzi::Parameters::outputVolumeStateVersion);
 
     for (const auto& id : juzi::test::getAllParameterIds (harness.getProcessor ()))
     {
@@ -137,6 +140,42 @@ TEST (ProcessorState, StateIsParametersXmlWithEveryParameter)
 
         EXPECT_EQ (count, 1) << id;
     }
+}
+
+TEST (ProcessorState, LegacyLinearOutputVolumeIsMigrated)
+{
+    SynthHarness harness;
+    auto& processor = harness.getProcessor ();
+    auto legacyState = processor.apvts.copyState ();
+    legacyState.removeProperty (juzi::Parameters::outputVolumeStateVersionProperty, nullptr);
+    auto volume = legacyState.getChildWithProperty ("id", juzi::Parameters::outputVolumeId);
+    ASSERT_TRUE (volume.isValid ());
+
+    for (const auto& [linearGain, expectedDb] : {std::pair{0.8f, -1.9f}, std::pair{0.0f, -60.0f}})
+    {
+        SCOPED_TRACE (linearGain);
+        volume.setProperty ("value", linearGain, nullptr);
+        auto xml = legacyState.createXml ();
+        juce::MemoryBlock state;
+        juce::AudioProcessor::copyXmlToBinary (*xml, state);
+
+        setState (processor, state);
+
+        EXPECT_NEAR (harness.getParameter (juzi::Parameters::outputVolumeId), expectedDb, 0.05f);
+        legacyState.removeProperty (juzi::Parameters::outputVolumeStateVersionProperty, nullptr);
+    }
+}
+
+TEST (ProcessorState, CurrentZeroDecibelsIsNotTreatedAsLegacySilence)
+{
+    SynthHarness source;
+    source.setParameter (juzi::Parameters::outputVolumeId, 0.0f);
+    const auto state = getState (source.getProcessor ());
+
+    SynthHarness destination;
+    setState (destination.getProcessor (), state);
+
+    EXPECT_FLOAT_EQ (destination.getParameter (juzi::Parameters::outputVolumeId), 0.0f);
 }
 
 TEST (ProcessorState, RecallingAStateClearsThePresetSelection)

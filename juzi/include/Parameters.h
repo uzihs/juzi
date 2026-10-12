@@ -14,6 +14,9 @@ struct Parameters
     static constexpr auto cutoffId = "cutoff";
     static constexpr auto noiseLevelId = "noiseLevel";
     static constexpr auto outputVolumeId = "outputVolume";
+    static constexpr auto outputVolumeStateVersionProperty = "outputVolumeStateVersion";
+    static constexpr int outputVolumeStateVersion = 1;
+    static constexpr float outputVolumeMinimumDb = -60.0f;
 
     static inline juce::String oscShapeId (int i) { return "oscShape" + juce::String (i + 1); }
     static inline juce::String oscLevelId (int i) { return "oscLevel" + juce::String (i + 1); }
@@ -61,6 +64,8 @@ struct Parameters
     }
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout ();
+    static void markOutputVolumeStateCurrent (juce::ValueTree& state);
+    static void migrateLegacyOutputVolumeState (juce::ValueTree& state);
 
     // ── Oscillators ─────────────────────────────────────────
     struct OscParams

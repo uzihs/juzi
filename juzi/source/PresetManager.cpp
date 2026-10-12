@@ -1,4 +1,5 @@
 #include "../include/PresetManager.h"
+#include "../include/Parameters.h"
 
 #include <PresetData.h>
 #include <algorithm>
@@ -219,7 +220,9 @@ bool PresetManager::loadFromFile (const juce::File& file)
     if (inner == nullptr || !inner->hasTagName (apvts.state.getType ()))
         return false;
 
-    apvts.replaceState (juce::ValueTree::fromXml (*inner));
+    auto state = juce::ValueTree::fromXml (*inner);
+    Parameters::migrateLegacyOutputVolumeState (state);
+    apvts.replaceState (state);
     return true;
 }
 
@@ -268,7 +271,9 @@ bool PresetManager::savePreset (const juce::String& rawName)
     auto file = getPresetsDirectory ().getChildFile (safeName + fileExtension);
 
     juce::XmlElement root (xmlRootTag);
-    auto inner = apvts.copyState ().createXml ();
+    auto state = apvts.copyState ();
+    Parameters::markOutputVolumeStateCurrent (state);
+    auto inner = state.createXml ();
     if (inner)
         root.addChildElement (inner.release ());
 

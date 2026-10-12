@@ -86,7 +86,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
-    buffer.applyGain (parameters.outputVolume.get ());
+    buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
 
     // --- Oscilloscope push (left channel) ---
     auto* vis = oscVisualiser.load ();
@@ -173,6 +173,7 @@ void PluginProcessor::changeProgramName (int /*index*/, const juce::String& /*ne
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState ();
+    Parameters::markOutputVolumeStateCurrent (state);
     auto xml = state.createXml ();
     copyXmlToBinary (*xml, destData);
 }
@@ -190,7 +191,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         if (xml->hasTagName (apvts.state.getType ()))
         {
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            auto state = juce::ValueTree::fromXml (*xml);
+            Parameters::migrateLegacyOutputVolumeState (state);
+            apvts.replaceState (state);
             presetManager.clearCurrentSelection ();
         }
     }
