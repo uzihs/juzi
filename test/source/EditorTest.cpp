@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <thread>
 
 namespace
 {
@@ -54,21 +55,30 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
 }
 
-TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)
+TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyDuringAudioProcessing)
 {
+    editor.reset ();
+    std::atomic<bool> finished{false};
+    std::thread audioThread (
+        [this, &finished]
+        {
+            juce::AudioBuffer<float> audio (2, 512);
+            juce::MidiBuffer midi;
+            while (!finished.load ())
+                processor->processBlock (audio, midi);
+        });
+
     for (int i = 0; i < 20; ++i)
     {
         auto instance =
             std::unique_ptr<juzi::PluginEditor> (dynamic_cast<juzi::PluginEditor*> (processor->createEditor ()));
-        ASSERT_NE (instance, nullptr);
-        EXPECT_EQ (processor->oscVisualiser.load (), &PluginEditorTestAccess::oscilloscope (*instance));
-        EXPECT_NE (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_NE (processor->lfoVisualisers[1].load (), nullptr);
+        EXPECT_NE (instance, nullptr);
+        if (instance != nullptr)
+            PluginEditorTestAccess::updateVisualisers (*instance);
         instance.reset ();
-        EXPECT_EQ (processor->oscVisualiser.load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[1].load (), nullptr);
     }
+    finished.store (true);
+    audioThread.join ();
 }
 
 TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)
