@@ -47,6 +47,7 @@ void loadVoicePathPatch (SynthHarness& harness)
     harness.setChoice ("filterType", 1); // low-pass
     harness.setParameter ("cutoff", 800.0f);
     harness.setParameter ("modADSR2ToFilter", 0.5f);
+    harness.setParameter ("outputVolume", -6.0f);
 }
 
 // Renders on several processors in turn, block by block, the way a host runs two instances on one

@@ -239,6 +239,7 @@ TEST (MidiHandling, TheNinthNoteStealsTheOldestUnprotectedVoice)
 
     SynthHarness harness;
     harness.loadInit ();
+    harness.setParameter ("outputVolume", -12.0f);
     const auto output = harness.render (1.5, events);
 
     ASSERT_TRUE (allFinite (output));

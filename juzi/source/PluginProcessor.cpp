@@ -95,18 +95,22 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
-    bool multipleVoicesActive = false;
+    bool noteIsDown = false;
+    bool multipleNotesDown = false;
     for (const auto* voice : voices)
     {
-        if (voice->isVoiceActive ())
+        if (voice->isKeyDown ())
         {
-            if (multipleVoicesActive)
+            if (noteIsDown)
+            {
+                multipleNotesDown = true;
                 break;
-            multipleVoicesActive = true;
+            }
+            noteIsDown = true;
         }
     }
 
-    if (multipleVoicesActive && buffer.getMagnitude (0, buffer.getNumSamples ()) > 1.0f)
+    if (multipleNotesDown && buffer.getMagnitude (0, buffer.getNumSamples ()) > 1.0f)
     {
         juce::dsp::AudioBlock<float> outputBlock (buffer);
         outputLimiter.process (juce::dsp::ProcessContextReplacing<float> (outputBlock));
