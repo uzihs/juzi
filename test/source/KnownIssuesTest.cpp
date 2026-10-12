@@ -15,7 +15,7 @@ void loadInit (SynthHarness& harness)
 }
 } // namespace
 
-TEST (KnownIssues, DISABLED_ChordsDoNotClip)
+TEST (KnownIssues, ChordsDoNotClip)
 {
     // Issues #18 and #9: prevent polyphonic summing from exceeding full scale.
     SynthHarness harness;
