@@ -53,8 +53,8 @@ target_compile_definitions(JuziTest PRIVATE
 
 target_link_libraries(JuziTest
   PRIVATE
-    juzi_ns::juzi
     GTest::gtest
+    juzi::juzi
 )
 
 target_compile_definitions(JuziTest PRIVATE

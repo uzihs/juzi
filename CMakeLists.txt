@@ -99,7 +99,7 @@ target_compile_definitions(Juzi PRIVATE
   JUCE_VST3_CAN_REPLACE_VST2=0
 )
 
-juce_add_module(juzi ALIAS_NAMESPACE juzi_ns)
+juce_add_module(juzi ALIAS_NAMESPACE juzi)
 
 # Factory presets embedded as binary resources. Add new *.juzipreset files
 # here to ship them with the plugin.
@@ -137,7 +137,7 @@ target_compile_options(juzi INTERFACE
 
 target_link_libraries(Juzi
   PRIVATE
-    juzi_ns::juzi
+    juzi::juzi
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
