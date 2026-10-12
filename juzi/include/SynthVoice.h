@@ -34,6 +34,7 @@ public:
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
+    void setActiveVoiceCountBuffer (int* buffer, int startSample);
     void setFrequency (double frequencyHz);
 
     Lfo& getLfo (size_t index);
@@ -56,6 +57,8 @@ private:
     bool filterPrepared = false;
     bool filterActive = false;
     float baseCutoffHz = 20000.0f;
+    int* activeVoiceCountBuffer = nullptr;
+    int activeVoiceCountBufferStart = 0;
 
     std::array<Lfo, numLfos> lfos;
 };

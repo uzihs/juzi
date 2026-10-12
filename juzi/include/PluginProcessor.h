@@ -54,9 +54,24 @@ public:
     std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers{};
 
 private:
+    class HeadroomSynthesiser final : public juce::Synthesiser
+    {
+    public:
+        explicit HeadroomSynthesiser (PluginProcessor& owner);
+
+    protected:
+        void renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
+
+    private:
+        PluginProcessor& owner;
+    };
+
     friend struct PluginProcessorTestAccess;
 
-    juce::Synthesiser synthesiser;
+    HeadroomSynthesiser synthesiser;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polyphonyHeadroom;
+    std::vector<int> activeVoiceCounts;
+    int previousActiveVoiceCount = 0;
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.
     std::vector<SynthVoice*> voices;

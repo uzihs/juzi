@@ -2,16 +2,55 @@
 #include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
+#include <algorithm>
 #include <memory>
 #include <ranges>
 
 namespace juzi
 {
 
+PluginProcessor::HeadroomSynthesiser::HeadroomSynthesiser (PluginProcessor& processor) : owner (processor) {}
+
+void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample,
+                                                         int numSamples)
+{
+    const auto countBufferSize = static_cast<int> (owner.activeVoiceCounts.size ());
+    const auto sourceLevelBound = owner.parameters.oscs[0].level->get () + owner.parameters.oscs[1].level->get () +
+                                  owner.parameters.noiseLevel.get ();
+    auto* const* outputChannels = outputAudio.getArrayOfWritePointers ();
+
+    for (int offset = 0; offset < numSamples; offset += countBufferSize)
+    {
+        const auto chunkStart = startSample + offset;
+        const auto chunkSize = juce::jmin (countBufferSize, numSamples - offset);
+        std::fill_n (owner.activeVoiceCounts.data (), chunkSize, 0);
+        for (auto* voice : owner.voices)
+            voice->setActiveVoiceCountBuffer (owner.activeVoiceCounts.data (), chunkStart);
+
+        juce::Synthesiser::renderVoices (outputAudio, chunkStart, chunkSize);
+
+        for (int sample = 0; sample < chunkSize; ++sample)
+        {
+            const auto activeVoices = owner.activeVoiceCounts[static_cast<size_t> (sample)];
+            const auto mixLevelBound =
+                activeVoices > 1 ? std::max (1.0f, sourceLevelBound * static_cast<float> (activeVoices)) : 1.0f;
+            const auto targetGain = 1.0f / mixLevelBound;
+            if (targetGain < owner.polyphonyHeadroom.getCurrentValue () && owner.previousActiveVoiceCount == 0)
+                owner.polyphonyHeadroom.setCurrentAndTargetValue (targetGain);
+            else
+                owner.polyphonyHeadroom.setTargetValue (targetGain);
+            const auto gain = owner.polyphonyHeadroom.getNextValue ();
+            for (int channel = 0; channel < outputAudio.getNumChannels (); ++channel)
+                outputChannels[channel][chunkStart + sample] *= gain;
+            owner.previousActiveVoiceCount = activeVoices;
+        }
+    }
+}
+
 PluginProcessor::PluginProcessor ()
     : AudioProcessor (BusesProperties ().withOutput ("Output", juce::AudioChannelSet::stereo (), true)),
       keyboardState (), apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout ()), parameters (apvts),
-      presetManager (apvts)
+      presetManager (apvts), synthesiser (*this)
 {
     constexpr auto numVoices = 8;
 
@@ -34,6 +73,11 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
+
+    polyphonyHeadroom.reset (sampleRate, 0.01);
+    polyphonyHeadroom.setCurrentAndTargetValue (1.0f);
+    previousActiveVoiceCount = 0;
+    activeVoiceCounts.resize (static_cast<size_t> (juce::jmax (1, samplesPerBlock)));
 
     for (auto& osc : displayOscillators)
     {

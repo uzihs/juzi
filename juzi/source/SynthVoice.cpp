@@ -67,6 +67,16 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
+        bool activeBeforeSample = false;
+        for (const auto& adsr : adsrs)
+            activeBeforeSample = activeBeforeSample || adsr.isActive ();
+
+        if (!activeBeforeSample)
+        {
+            clearCurrentNote ();
+            break;
+        }
+
         // VCA starts at full gain; mod sources can only reduce it (multiplicative).
         // ADSR→VCA: lerps from 1.0 (no effect) to signal (full effect) based on amount.
         // LFO→VCA:  same wet/dry approach.
@@ -119,14 +129,20 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
 
         for (int channel = 0; channel < outputBuffer.getNumChannels (); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
+
+        bool activeAfterSample = false;
+        for (const auto& adsr : adsrs)
+            activeAfterSample = activeAfterSample || adsr.isActive ();
+
+        if (activeVoiceCountBuffer != nullptr && (activeBeforeSample || activeAfterSample))
+            ++activeVoiceCountBuffer[startSample + sample - activeVoiceCountBufferStart];
+
+        if (!activeAfterSample)
+        {
+            clearCurrentNote ();
+            break;
+        }
     }
-
-    bool anyActive = false;
-    for (const auto& adsr : adsrs)
-        anyActive = anyActive || adsr.isActive ();
-
-    if (!anyActive)
-        clearCurrentNote ();
 }
 
 void SynthVoice::setAdsrParameters (size_t index, const juce::ADSR::Parameters& params)
@@ -187,6 +203,12 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     spec.numChannels = 1;
     filter.prepare (spec);
     filterPrepared = true;
+}
+
+void SynthVoice::setActiveVoiceCountBuffer (int* buffer, int startSample)
+{
+    activeVoiceCountBuffer = buffer;
+    activeVoiceCountBufferStart = startSample;
 }
 
 Lfo& SynthVoice::getLfo (size_t index)

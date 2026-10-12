@@ -15,16 +15,28 @@ void loadInit (SynthHarness& harness)
 }
 } // namespace
 
-TEST (KnownIssues, DISABLED_ChordsDoNotClip)
+TEST (KnownIssues, ChordsDoNotClip)
 {
     // Issues #18 and #9: prevent polyphonic summing from exceeding full scale.
     SynthHarness harness;
     loadInit (harness);
+    harness.setParameter ("attack1", 0.01f);
+    harness.setParameter ("attack2", 0.01f);
     std::vector<TimedMidi> events;
+    size_t voiceIndex = 0;
     for (const auto note : {48, 55, 60, 64, 67, 72, 76, 79})
+    {
         events.push_back (noteOn (0.0, note));
-    const auto audio = harness.render (0.5, events);
+        events.push_back (noteOff (voiceIndex++ < 4 ? 0.25 : 0.6, note));
+    }
+    const auto audio = harness.render (1.0, events);
     EXPECT_LE (peak (audio), 1.0f);
+
+    const auto steady = maxSecondDifference (view (audio, 48000.0, 0.15, 0.16));
+    const auto release = maxSecondDifference (view (audio, 48000.0, 0.25, 0.26));
+    const auto recovery = maxSecondDifference (view (audio, 48000.0, 0.55, 0.56));
+    EXPECT_LE (release, steady + 0.1f) << "limiting added a discontinuity when the chord was released";
+    EXPECT_LE (recovery, steady + 0.1f) << "headroom recovery added a discontinuity while notes were held";
 }
 
 TEST (KnownIssues, DISABLED_RetriggeringSameNoteDoesNotBuildUp)
