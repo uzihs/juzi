@@ -109,6 +109,9 @@ ctest --preset default                       # same, through CTest (one process 
 
 ### 3. Processor behaviour
 
+**`PluginProcessor` ✅ (`PluginProcessorTest.cpp`)**
+- Processing shorter and oversized blocks preserves the prepared LFO display buffer's size and storage.
+
 **`ProcessorLifecycle` ✅**
 - Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
 - Clean output across 44.1/48/96 kHz × block sizes 16/64/441/512/2048.
