@@ -37,6 +37,7 @@ Plugin builds increment tracked `cmake/BuildNumber.txt`; do not commit incidenta
 - Build `Juzi_All` and `JuziTest`; a test-only build cannot validate plugin wrappers. Keep Linux VST3/standalone and macOS universal x86_64/arm64 VST3/standalone/AU builds working.
 - Configure with `-DJUZI_ENABLE_CLANG_TIDY=ON` and build `juzi_clang_tidy` to run clang-tidy 18 on the project module using `.clang-tidy`. Fix diagnostics without weakening the checks; dependency and generated translation units are excluded.
 - Configure a separate sanitizer build with `cmake --preset default -B sanitizer-build -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DJUZI_ENABLE_SANITIZERS=ON`. Maintain bounds safety, defined arithmetic, RAII, and correct lifetimes; do not suppress project ASan/UBSan failures.
+- Measure test coverage with `scripts/coverage.sh`: Clang source-based coverage in a separate `build/coverage` build (`-DJUZI_ENABLE_COVERAGE=ON`, builds only `JuziTest`). The CI `coverage` job runs it and uploads the HTML/lcov report; it must build and pass the tests, but there is no coverage threshold. Never combine `JUZI_ENABLE_COVERAGE` with `JUZI_ENABLE_SANITIZERS` (the allocation-counting tests skip under ASan and would under-report).
 - Formatting, Linux/macOS distributable builds and tests, clang-tidy, and sanitizer runtime checks run on every CI push/PR. Analysis and sanitizer options are opt-in locally, but CI failures must be fixed.
 
 ## C++ Standards and Practices

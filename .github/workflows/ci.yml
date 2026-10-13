@@ -105,6 +105,62 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
 
+  coverage:
+    name: Test coverage (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install JUCE and coverage dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            clang-18 \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libglu1-mesa-dev \
+            libgtk-3-dev \
+            libjack-jackd2-dev \
+            libwebkit2gtk-4.1-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libxrender-dev \
+            llvm-18 \
+            xauth \
+            xvfb
+
+      - name: Measure test coverage
+        run: scripts/coverage.sh
+
+      - name: Add coverage summary to the job summary
+        run: |
+          {
+            echo '### Test coverage of `juzi/`'
+            echo
+            echo '```text'
+            cat build/coverage/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            build/coverage/html/
+            build/coverage/lcov.info
+            build/coverage/summary.txt
+          if-no-files-found: error
+          retention-days: 14
+
   plugin-validation:
     name: Plugin validation (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
