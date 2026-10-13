@@ -75,9 +75,11 @@ builds only `JuziTest` (so `cmake/BuildNumber.txt` is untouched), runs the whole
 suite with the profiles of all tests merged into one file, and writes `summary.txt`,
 `html/index.html` and `lcov.info` (for IDEs and Codecov) to `build/coverage/`.
 Linux needs `clang-18`, `llvm-18` (for `llvm-cov-18` and `llvm-profdata-18`), `xvfb` and
-`xauth`; macOS needs the Xcode Command Line Tools. See `scripts/coverage.sh --help`.
-The `coverage` CI job runs the same script and uploads the report as the
-`coverage-report` artifact. It has no coverage threshold.
+`xauth` on top of JUCE's build dependencies (listed by `scripts/ci-linux.sh --help`); macOS
+needs the Xcode Command Line Tools. See `scripts/coverage.sh --help`.
+The `coverage` CI job runs the same script on Linux and uploads the report as the
+`coverage-report` artifact. It has no coverage threshold. The macOS path of the script is
+not exercised by CI.
 
 Keep in mind when reading the numbers:
 
