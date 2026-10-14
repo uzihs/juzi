@@ -123,7 +123,7 @@ ctest --preset default                       # same, through CTest (one process 
 - Velocity 0 acts as note-off.
 - Omni note-on; channel-specific note-off.
 - Sustain pedal; CC120/CC123.
-- 8-voice polyphony mixes linearly; the 9th note steals the oldest unprotected voice.
+- 8-voice polyphony mixes linearly; the 9th note steals the quietest unprotected voice without a click.
 - On-screen keyboard notes are injected.
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
@@ -214,22 +214,28 @@ ctest --preset default                       # same, through CTest (one process 
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
 
-### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
+### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), open ones are `DISABLED_`)
 
-Acceptance tests that describe the correct behaviour for open bugs. They are expected to fail today.
+Acceptance tests that describe the correct behaviour for open bugs. The `DISABLED_` ones are expected to fail today.
 
 | Test | Issue |
 |---|---|
 | Chords don't clip | #18, #9 |
 | Retriggering the same note doesn't build up | #17 |
-| Voice stealing is click-free and doesn't allocate | voice stealing (`juce::Synthesiser`) |
 | No stuck on-screen-keyboard note after re-prepare | #63 |
 | Pitch bend and mod wheel respond | #64 |
 | No audible aliasing on high saw notes | #7 |
 | Default parameter state has an envelope (no click) | default state vs Init |
-| Volume and mixer changes are smoothed (no zipper noise) | — |
 | Presets with missing parameters reset them to defaults | — |
 | Filter stays stable at low sample rates | to confirm |
+
+Fixed bugs keep their test here, enabled, as a regression guard:
+
+| Test | Issue |
+|---|---|
+| Volume and mixer changes are smoothed (no zipper noise) | #14 |
+| Filter cutoff changes are smoothed | #14 |
+| Modulation amount changes are smoothed | #14 |
 
 ## CI recommendations
 
