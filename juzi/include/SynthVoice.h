@@ -35,6 +35,7 @@ public:
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
     void setFrequency (double frequencyHz);
+    float getLastOutputMagnitude () const noexcept { return lastOutputMagnitude; }
 
     Lfo& getLfo (size_t index);
 
@@ -50,6 +51,7 @@ private:
     juce::SmoothedValue<float> noiseLevel{0.0f};
     juce::Random noiseRandom;
     float level = 0.0f;
+    float lastOutputMagnitude = 0.0f;
 
     juce::dsp::StateVariableTPTFilter<float> filter;
     bool filterPrepared = false;
