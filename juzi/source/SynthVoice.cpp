@@ -1,5 +1,6 @@
 #include "../include/SynthVoice.h"
 #include "../include/juzi_consts.h"
+#include <algorithm>
 #include <cstddef>
 #include <cmath>
 
@@ -28,8 +29,12 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
 
     for (auto& adsr : adsrs)
     {
+        const auto adsrIndex = static_cast<size_t> (&adsr - adsrs.data ());
         adsr.setSampleRate (getSampleRate ());
-        adsr.setParameters (adsrParams[static_cast<size_t> (&adsr - adsrs.data ())]);
+        auto params = adsrParams[adsrIndex];
+        if (polyphonicAttackFloor && modAmounts[adsrIndex][static_cast<size_t> (ModDest::Vca)] > 0.0f)
+            params.attack = std::max (params.attack, 2.0f * polyphonyHeadroomRampSeconds);
+        adsr.setParameters (params);
         adsr.noteOn ();
     }
 
@@ -134,7 +139,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         for (const auto& adsr : adsrs)
             activeAfterSample = activeAfterSample || adsr.isActive ();
 
-        if (activeVoiceCountBuffer != nullptr && (activeBeforeSample || activeAfterSample))
+        if (activeVoiceCountBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
             ++activeVoiceCountBuffer[startSample + sample - activeVoiceCountBufferStart];
 
         if (!activeAfterSample)
@@ -209,6 +214,11 @@ void SynthVoice::setActiveVoiceCountBuffer (int* buffer, int startSample)
 {
     activeVoiceCountBuffer = buffer;
     activeVoiceCountBufferStart = startSample;
+}
+
+void SynthVoice::setPolyphonicAttackFloor (bool shouldApply)
+{
+    polyphonicAttackFloor = shouldApply;
 }
 
 Lfo& SynthVoice::getLfo (size_t index)

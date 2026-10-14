@@ -15,8 +15,14 @@ void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float
                                                          int numSamples)
 {
     const auto countBufferSize = static_cast<int> (owner.activeVoiceCounts.size ());
-    const auto sourceLevelBound = owner.parameters.oscs[0].level->get () + owner.parameters.oscs[1].level->get () +
-                                  owner.parameters.noiseLevel.get ();
+    if (countBufferSize <= 0)
+    {
+        for (auto* voice : owner.voices)
+            voice->setPolyphonicAttackFloor (owner.previousActiveVoiceCount > 0);
+        juce::Synthesiser::renderVoices (outputAudio, startSample, numSamples);
+        return;
+    }
+
     auto* const* outputChannels = outputAudio.getArrayOfWritePointers ();
 
     for (int offset = 0; offset < numSamples; offset += countBufferSize)
@@ -25,7 +31,10 @@ void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float
         const auto chunkSize = juce::jmin (countBufferSize, numSamples - offset);
         std::fill_n (owner.activeVoiceCounts.data (), chunkSize, 0);
         for (auto* voice : owner.voices)
+        {
             voice->setActiveVoiceCountBuffer (owner.activeVoiceCounts.data (), chunkStart);
+            voice->setPolyphonicAttackFloor (owner.previousActiveVoiceCount > 0);
+        }
 
         juce::Synthesiser::renderVoices (outputAudio, chunkStart, chunkSize);
 
@@ -33,7 +42,7 @@ void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float
         {
             const auto activeVoices = owner.activeVoiceCounts[static_cast<size_t> (sample)];
             const auto mixLevelBound =
-                activeVoices > 1 ? std::max (1.0f, sourceLevelBound * static_cast<float> (activeVoices)) : 1.0f;
+                activeVoices > 1 ? std::max (1.0f, owner.sourceLevelBound * static_cast<float> (activeVoices)) : 1.0f;
             const auto targetGain = 1.0f / mixLevelBound;
             if (targetGain < owner.polyphonyHeadroom.getCurrentValue () && owner.previousActiveVoiceCount == 0)
                 owner.polyphonyHeadroom.setCurrentAndTargetValue (targetGain);
@@ -74,7 +83,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
 
-    polyphonyHeadroom.reset (sampleRate, 0.01);
+    polyphonyHeadroom.reset (sampleRate, polyphonyHeadroomRampSeconds);
     polyphonyHeadroom.setCurrentAndTargetValue (1.0f);
     previousActiveVoiceCount = 0;
     activeVoiceCounts.resize (static_cast<size_t> (juce::jmax (1, samplesPerBlock)));
@@ -104,12 +113,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (const auto d : std::views::iota (size_t{0}, static_cast<size_t> (numModDests)))
             modAmounts[s][d] = parameters.mod[s][d]->get ();
 
+    const auto osc1Level = parameters.oscs[0].level->get ();
+    const auto osc2Level = parameters.oscs[1].level->get ();
+    const auto noiseLevel = parameters.noiseLevel.get ();
+    sourceLevelBound = osc1Level + osc2Level + noiseLevel;
+
     for (auto* voice : voices)
     {
+        voice->setModAmounts (modAmounts);
+
         for (size_t e = 0; e < numAdsrs; ++e)
             voice->setAdsrParameters (e, parameters.adsrs[e].get ());
-
-        voice->setModAmounts (modAmounts);
 
         for (size_t l = 0; l < numLfos; ++l)
         {
@@ -122,8 +136,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (size_t o = 0; o < numOscs; ++o)
             voice->setOscWaveShape (o, static_cast<WaveShape> (parameters.oscs[o].shape->getIndex ()));
 
-        voice->setMixLevels (parameters.oscs[0].level->get (), parameters.oscs[1].level->get (),
-                             parameters.noiseLevel.get ());
+        voice->setMixLevels (osc1Level, osc2Level, noiseLevel);
         voice->setFilterType (currentFilterType);
         voice->setCutoffFrequency (currentCutoff);
     }

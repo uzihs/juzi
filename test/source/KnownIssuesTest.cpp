@@ -39,6 +39,32 @@ TEST (KnownIssues, ChordsDoNotClip)
     EXPECT_LE (recovery, steady + 0.1f) << "headroom recovery added a discontinuity while notes were held";
 }
 
+TEST (KnownIssues, StaggeredNotesDoNotClipDuringHeadroomTransition)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setParameter ("attack1", 0.0f);
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Square));
+
+    const auto audio = harness.render (0.5, {noteOn (0.0, 60), noteOn (0.2, 60)});
+    EXPECT_LE (peak (audio), 1.0f);
+}
+
+TEST (KnownIssues, UnroutedEnvelopeTailDoesNotCountAsPolyphony)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setParameter ("release1", 0.01f);
+    harness.setParameter ("release2", 1.0f);
+    const auto audio = harness.render (0.5, {noteOn (0.0, 60), noteOff (0.05, 60), noteOn (0.2, 60)});
+
+    SynthHarness reference;
+    loadInit (reference);
+    const auto alone = reference.render (0.5, {noteOn (0.2, 60)});
+
+    EXPECT_NEAR (rms (view (audio, 48000.0, 0.25, 0.3)), rms (view (alone, 48000.0, 0.25, 0.3)), 1.0e-4);
+}
+
 TEST (KnownIssues, DISABLED_RetriggeringSameNoteDoesNotBuildUp)
 {
     // Issue #17: repeated note-ons for one key must not accumulate duplicate active voices.
