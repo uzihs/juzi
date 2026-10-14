@@ -32,6 +32,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset ();
 
+    constexpr double smoothingTimeSeconds = 0.01;
+    outputGain.reset (sampleRate, smoothingTimeSeconds);
+    outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
+
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
 
@@ -84,9 +88,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         voice->setCutoffFrequency (currentCutoff);
     }
 
+    const auto targetGain = juce::Decibels::decibelsToGain (parameters.outputVolume.get ());
+    if (std::ranges::any_of (voices, [] (const auto* voice) { return voice->isVoiceActive (); }))
+        outputGain.setTargetValue (targetGain);
+    else
+        outputGain.setCurrentAndTargetValue (targetGain);
+
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
-    buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
+    for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
+    {
+        const auto gain = outputGain.getNextValue ();
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            buffer.setSample (channel, sample, buffer.getSample (channel, sample) * gain);
+    }
 
     // --- Oscilloscope push (left channel) ---
     auto* vis = oscVisualiser.load ();
