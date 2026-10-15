@@ -60,3 +60,34 @@ an ASan plugin into JUCE's unsanitized VST3 manifest helper. Regular platform jo
 still build every distributable format.
 For local smoke checking, launch the standalone application after building.
 Plugin builds increment `cmake/BuildNumber.txt`; discard incidental local increments.
+
+## Test coverage
+
+`scripts/coverage.sh` measures how much of the project code (`juzi/`) the test suite
+executes, using Clang source-based coverage:
+
+```bash
+scripts/coverage.sh
+```
+
+It configures a separate Debug build in `build/coverage` with `-DJUZI_ENABLE_COVERAGE=ON`,
+builds only `JuziTest` (so `cmake/BuildNumber.txt` is untouched), runs the whole CTest
+suite with the profiles of all tests merged into one file, and writes `summary.txt`,
+`html/index.html` and `lcov.info` (for IDEs and Codecov) to `build/coverage/`.
+Linux needs `clang-18`, `llvm-18` (for `llvm-cov-18` and `llvm-profdata-18`), `xvfb` and
+`xauth` on top of JUCE's build dependencies (listed by `scripts/ci-linux.sh --help`); macOS
+needs the Xcode Command Line Tools. See `scripts/coverage.sh --help`.
+The `coverage` CI job runs the same script on Linux and uploads the report as the
+`coverage-report` artifact. It has no coverage threshold. The macOS path of the script is
+not exercised by CI.
+
+Keep in mind when reading the numbers:
+
+- Only `juzi/` is reported; JUCE, GoogleTest and `test/` are left out.
+- `JuziTest` links the `juzi` module directly, so the VST3/AU/Standalone wrapper code is
+  never covered.
+- Disabled GoogleTest tests (`DISABLED_`, such as the known-issue tests) and test files
+  that are not listed in `test/CMakeLists.txt` contribute nothing.
+- `JUZI_ENABLE_COVERAGE` cannot be combined with `JUZI_ENABLE_SANITIZERS`: the
+  allocation-counting tests skip themselves under ASan, which would under-report.
+- Coverage shows which code ran, not whether the assertions would catch a regression.
