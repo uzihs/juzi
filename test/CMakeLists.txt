@@ -22,6 +22,7 @@ add_executable(JuziTest
   source/FactoryPresetsTest.cpp
 
   # Processor behaviour
+  source/PluginProcessorTest.cpp
   source/ProcessorLifecycleTest.cpp
   source/ProcessorStateTest.cpp
   source/MidiHandlingTest.cpp
