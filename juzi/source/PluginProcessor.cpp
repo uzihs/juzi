@@ -2,6 +2,8 @@
 #include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <ranges>
@@ -103,6 +105,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     outputGain.reset (sampleRate, smoothingTimeSeconds);
     outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
 
+    constexpr auto limiterReleaseSeconds = 0.05;
+    outputLimiterGain = 1.0f;
+    outputLimiterReleaseCoefficient = static_cast<float> (std::exp (-1.0 / (limiterReleaseSeconds * sampleRate)));
+
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
 
@@ -168,6 +174,22 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const auto gain = outputGain.getNextValue ();
         for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
             buffer.setSample (channel, sample, buffer.getSample (channel, sample) * gain);
+    }
+
+    for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
+    {
+        float peak = 0.0f;
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            peak = std::max (peak, std::abs (buffer.getSample (channel, sample)));
+
+        const auto limiterTarget = peak > 1.0f ? 1.0f / peak : 1.0f;
+        if (limiterTarget < outputLimiterGain)
+            outputLimiterGain = limiterTarget;
+        else
+            outputLimiterGain = limiterTarget + outputLimiterReleaseCoefficient * (outputLimiterGain - limiterTarget);
+
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            buffer.setSample (channel, sample, buffer.getSample (channel, sample) * outputLimiterGain);
     }
 
     // --- Oscilloscope push (left channel) ---

@@ -34,7 +34,20 @@ float steadyStateSecondDifference (const juce::AudioBuffer<float>& audio)
 }
 } // namespace
 
-TEST (KnownIssues, DISABLED_ChordsDoNotClip)
+TEST (KnownIssues, SimultaneousNotesDoNotClip)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Square));
+    harness.setParameter ("attack1", 0.01f);
+    harness.setParameter ("decay1", 0.01f);
+    harness.setParameter ("sustain1", 1.0f);
+
+    const auto audio = harness.render (0.2, {noteOn (0.0, 60), noteOn (0.0, 72)});
+    EXPECT_LE (peak (audio), 1.0f);
+}
+
+TEST (KnownIssues, ChordsDoNotClip)
 {
     // Issues #18 and #9: prevent polyphonic summing from exceeding full scale.
     SynthHarness harness;

@@ -40,6 +40,7 @@ struct Patch
 void loadPatch (SynthHarness& harness, const Patch& patch)
 {
     harness.loadInit ();
+    harness.setParameter ("outputVolume", -12.0f);
     harness.setChoice ("oscShape1", static_cast<int> (patch.shape));
     harness.setChoice ("filterType", static_cast<int> (patch.type));
     harness.setParameter ("cutoff", patch.cutoff);
