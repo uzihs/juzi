@@ -123,10 +123,13 @@ TEST (KnownIssues, FilterCutoffChangesAreSmoothed)
     loadInit (harness);
     harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
     harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
     harness.setParameter ("cutoff", 20000.0f);
     const auto before = harness.render (0.1, {noteOn (0.0, 60)});
     harness.setParameter ("cutoff", 100.0f);
     const auto after = harness.render (0.02);
+    // An abrupt jump to 100 Hz removes the saw's edges within a sample; a ramp keeps them for a few milliseconds.
+    EXPECT_GT (maxSecondDifference (view (after, 48000.0, 0.0, 0.006)), 0.25f);
     EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
     // A low-pass step is continuous at the boundary, so check the ramp instead: while the cutoff is still sweeping
     // down, the harmonics must survive; an abrupt 100 Hz cutoff would already have removed them.
