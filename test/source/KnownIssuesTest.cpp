@@ -121,12 +121,16 @@ TEST (KnownIssues, FilterCutoffChangesAreSmoothed)
 {
     SynthHarness harness;
     loadInit (harness);
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
     harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
     harness.setParameter ("cutoff", 20000.0f);
     const auto before = harness.render (0.1, {noteOn (0.0, 60)});
     harness.setParameter ("cutoff", 100.0f);
     const auto after = harness.render (0.02);
     EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
+    // A low-pass step is continuous at the boundary, so check the ramp instead: while the cutoff is still sweeping
+    // down, the harmonics must survive; an abrupt 100 Hz cutoff would already have removed them.
+    EXPECT_GE (rms (view (after, 48000.0, 0.002, 0.004)), rms (view (before, 48000.0, 0.05, 0.1)));
 }
 
 TEST (KnownIssues, ModulationAmountChangesAreSmoothed)
