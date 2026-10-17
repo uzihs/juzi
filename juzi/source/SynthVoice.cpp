@@ -142,7 +142,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         if (activeVoiceCountBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
         {
             ++activeVoiceCountBuffer[startSample + sample - activeVoiceCountBufferStart];
-            activeVoiceGainBuffer[startSample + sample - activeVoiceGainBufferStart] += vcaGain * level;
+            activeVoiceGainBuffer[startSample + sample - activeVoiceGainBufferStart] += vcaGain;
         }
 
         if (!activeAfterSample)
