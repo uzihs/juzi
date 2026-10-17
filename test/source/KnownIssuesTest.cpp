@@ -4,6 +4,8 @@
 #include "helpers/AudioAnalysis.h"
 #include "helpers/SynthHarness.h"
 
+#include <array>
+
 namespace
 {
 using namespace juzi::test;
@@ -12,6 +14,23 @@ void loadInit (SynthHarness& harness)
 {
     harness.loadInit ();
     harness.setParameter ("outputVolume", 1.0f);
+}
+
+float secondDifferenceAcrossBoundary (const juce::AudioBuffer<float>& before, const juce::AudioBuffer<float>& after)
+{
+    constexpr int radius = 4;
+    std::array<float, radius * 2> aroundBoundary{};
+    for (int i = 0; i < radius; ++i)
+    {
+        aroundBoundary[static_cast<size_t> (i)] = before.getSample (0, before.getNumSamples () - radius + i);
+        aroundBoundary[static_cast<size_t> (radius + i)] = after.getSample (0, i);
+    }
+    return maxSecondDifference (aroundBoundary.data (), static_cast<int> (aroundBoundary.size ()));
+}
+
+float steadyStateSecondDifference (const juce::AudioBuffer<float>& audio)
+{
+    return maxSecondDifference (view (audio, 48000.0, 0.05, 0.1));
 }
 } // namespace
 
@@ -50,19 +69,6 @@ TEST (KnownIssues, DISABLED_RetriggeringSameNoteDoesNotBuildUp)
         events.push_back (noteOn (0.01 * i, 60));
     const auto audio = harness.render (0.5, events);
     EXPECT_LE (peak (audio), 1.0f);
-}
-
-TEST (KnownIssues, DISABLED_VoiceStealingIsClickFreeAndDoesNotAllocate)
-{
-    // Voice stealing: JUCE's Synthesiser must replace the oldest unprotected voice without a click or allocation.
-    SynthHarness harness;
-    loadInit (harness);
-    std::vector<TimedMidi> events;
-    for (int note = 40; note < 49; ++note)
-        events.push_back (noteOn (note == 48 ? 0.2 : 0.0, note));
-    const auto audio = harness.render (0.5, events);
-    EXPECT_TRUE (allFinite (audio));
-    EXPECT_LT (maxSecondDifference (view (audio, 48000.0, 0.19, 0.21)), 0.1f);
 }
 
 TEST (KnownIssues, DISABLED_ReprepareDoesNotLeaveKeyboardNotesStuck)
@@ -104,16 +110,55 @@ TEST (KnownIssues, DISABLED_DefaultParameterStateStartsWithClickFreeEnvelope)
     EXPECT_LT (maxSecondDifference (view (audio, 48000.0, 0.0, 0.01)), 0.02f);
 }
 
-TEST (KnownIssues, DISABLED_VolumeAndMixerChangesAreSmoothed)
+TEST (KnownIssues, VolumeAndMixerChangesAreSmoothed)
 {
-    // Smoothing: output volume and oscillator mixer automation must not create zipper-noise steps.
+    // Issue #14: block-boundary gain changes must not create audible discontinuities.
     SynthHarness harness;
     loadInit (harness);
-    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
+    const auto beforeVolumeChange = harness.render (0.1, {noteOn (0.0, 60)});
+    harness.setParameter ("outputVolume", -60.0f);
+    const auto afterVolumeChange = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (beforeVolumeChange, afterVolumeChange),
+               steadyStateSecondDifference (beforeVolumeChange) * 2.0f + 0.02f);
+
     harness.setParameter ("outputVolume", 0.0f);
-    const auto after = harness.render (0.1);
-    const auto jump = std::abs (after.getSample (0, 0) - before.getSample (0, before.getNumSamples () - 1));
-    EXPECT_LT (jump, 0.02f);
+    harness.render (0.02);
+    const auto beforeMixerChange = harness.render (0.1);
+    harness.setParameter ("oscLevel1", 0.0f);
+    const auto afterMixerChange = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (beforeMixerChange, afterMixerChange),
+               steadyStateSecondDifference (beforeMixerChange) * 2.0f + 0.02f);
+}
+
+TEST (KnownIssues, FilterCutoffChangesAreSmoothed)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
+    harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
+    harness.setParameter ("cutoff", 20000.0f);
+    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
+    harness.setParameter ("cutoff", 100.0f);
+    const auto after = harness.render (0.02);
+    // An abrupt jump to 100 Hz removes the saw's edges within a sample; a ramp keeps them for a few milliseconds.
+    EXPECT_GT (maxSecondDifference (view (after, 48000.0, 0.0, 0.006)), 0.25f);
+    EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
+    // A low-pass step is continuous at the boundary, so check the ramp instead: while the cutoff is still sweeping
+    // down, the harmonics must survive; an abrupt 100 Hz cutoff would already have removed them.
+    EXPECT_GE (rms (view (after, 48000.0, 0.002, 0.004)), rms (view (before, 48000.0, 0.05, 0.1)));
+}
+
+TEST (KnownIssues, ModulationAmountChangesAreSmoothed)
+{
+    SynthHarness harness;
+    loadInit (harness);
+    harness.setParameter ("lfoRate1", 5.0f);
+    harness.setParameter ("lfoDepth1", 1.0f);
+    const auto before = harness.render (0.1, {noteOn (0.0, 60)});
+    harness.setParameter ("modLFO1ToVCA", 1.0f);
+    const auto after = harness.render (0.02);
+    EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
 }
 
 TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)

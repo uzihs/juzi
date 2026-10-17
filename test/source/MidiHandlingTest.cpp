@@ -214,12 +214,12 @@ TEST (MidiHandling, EightVoicesMixLinearlyBelowTheLimiterCeiling)
     EXPECT_LT (peak (output), 1.0f) << "the limiter should remain inactive below full scale";
 }
 
-TEST (MidiHandling, TheNinthNoteStealsTheOldestUnprotectedVoice)
+TEST (MidiHandling, TheNinthNoteStealsTheQuietestUnprotectedVoiceWithoutAClick)
 {
-    // The lowest and highest held notes are protected; of the rest, the oldest is stolen.
+    // The lowest and highest held notes are protected; of the rest, the quietest is stolen.
     const std::vector<int> heldNotes{60, 62, 64, 65, 67, 69, 71, 72};
     constexpr int ninthNote = 74;
-    constexpr int stolenNote = 62;
+    constexpr int stolenNote = 69;
     constexpr auto velocity = 0.1f;
 
     std::vector<TimedMidi> events;
@@ -234,13 +234,23 @@ TEST (MidiHandling, TheNinthNoteStealsTheOldestUnprotectedVoice)
     const auto output = harness.render (1.5, events);
 
     ASSERT_TRUE (allFinite (output));
+    EXPECT_LT (maxSecondDifference (view (output, sampleRate, 0.49, 0.51)), 0.1f)
+        << "voice stealing should not introduce a click";
     const Spectrum spectrum (view (output, sampleRate, 0.7, 1.5), sampleRate);
     const auto heldLevel = spectrum.toneDb (noteHz (60));
 
-    EXPECT_LT (spectrum.toneDb (noteHz (stolenNote)), heldLevel - 60.0) << "the oldest unprotected note should be gone";
+    EXPECT_LT (spectrum.toneDb (noteHz (stolenNote)), heldLevel - 60.0)
+        << "the quietest unprotected note should be gone";
 
-    for (const auto note : {60, 64, 65, 67, 69, 71, 72, ninthNote})
+    for (const auto note : heldNotes)
+    {
+        if (note == stolenNote)
+            continue;
+
         EXPECT_NEAR (spectrum.toneDb (noteHz (note)), heldLevel, 0.5) << note;
+    }
+
+    EXPECT_NEAR (spectrum.toneDb (noteHz (ninthNote)), heldLevel, 0.5) << ninthNote;
 }
 
 TEST (MidiHandling, OnScreenKeyboardNotesAreInjected)

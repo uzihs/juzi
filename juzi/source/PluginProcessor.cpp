@@ -4,11 +4,78 @@
 #include "../include/SynthVoice.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <ranges>
 
 namespace juzi
 {
+
+juce::SynthesiserVoice* PluginProcessor::ClickAwareSynthesiser::findVoiceToSteal (juce::SynthesiserSound* soundToPlay,
+                                                                                  int /*midiChannel*/,
+                                                                                  int midiNoteNumber) const
+{
+    juce::SynthesiserVoice* lowest = nullptr;
+    juce::SynthesiserVoice* highest = nullptr;
+
+    for (auto* voice : voices)
+    {
+        if (!voice->canPlaySound (soundToPlay) || voice->isPlayingButReleased ())
+            continue;
+
+        const auto note = voice->getCurrentlyPlayingNote ();
+        if (lowest == nullptr || note < lowest->getCurrentlyPlayingNote ())
+            lowest = voice;
+        if (highest == nullptr || note > highest->getCurrentlyPlayingNote ())
+            highest = voice;
+    }
+
+    if (lowest == highest)
+        highest = nullptr;
+
+    const auto quietest = [this, soundToPlay] (auto&& shouldSteal)
+    {
+        juce::SynthesiserVoice* best = nullptr;
+        float bestPriority = std::numeric_limits<float>::max ();
+
+        for (auto* voice : voices)
+        {
+            if (!voice->canPlaySound (soundToPlay) || !shouldSteal (voice))
+                continue;
+
+            const auto* synthVoice = static_cast<const SynthVoice*> (voice);
+            const auto priority = synthVoice->hasRenderedSinceStart () ? synthVoice->getLastOutputMagnitude ()
+                                                                       : std::numeric_limits<float>::max ();
+            const auto samePriority = !(priority < bestPriority) && !(bestPriority < priority);
+            if (best == nullptr || priority < bestPriority || (samePriority && voice->wasStartedBefore (*best)))
+            {
+                best = voice;
+                bestPriority = priority;
+            }
+        }
+
+        return best;
+    };
+
+    if (auto* sameNote = quietest ([midiNoteNumber] (const auto* voice)
+                                   { return voice->getCurrentlyPlayingNote () == midiNoteNumber; }))
+        return sameNote;
+
+    if (auto* released = quietest ([lowest, highest] (const auto* voice)
+                                   { return voice != lowest && voice != highest && voice->isPlayingButReleased (); }))
+        return released;
+
+    if (auto* keyUp = quietest ([lowest, highest] (const auto* voice)
+                                { return voice != lowest && voice != highest && !voice->isKeyDown (); }))
+        return keyUp;
+
+    if (auto* unprotected =
+            quietest ([lowest, highest] (const auto* voice) { return voice != lowest && voice != highest; }))
+        return unprotected;
+
+    jassert (lowest != nullptr);
+    return highest != nullptr ? highest : lowest;
+}
 
 PluginProcessor::PluginProcessor ()
     : AudioProcessor (BusesProperties ().withOutput ("Output", juce::AudioChannelSet::stereo (), true)),
@@ -33,6 +100,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset ();
+
+    constexpr double smoothingTimeSeconds = 0.01;
+    outputGain.reset (sampleRate, smoothingTimeSeconds);
+    outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
 
     constexpr auto limiterReleaseSeconds = 0.05;
     outputLimiterGain = 1.0f;
@@ -90,9 +161,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         voice->setCutoffFrequency (currentCutoff);
     }
 
+    const auto targetGain = juce::Decibels::decibelsToGain (parameters.outputVolume.get ());
+    if (std::ranges::any_of (voices, [] (const auto* voice) { return voice->isVoiceActive (); }))
+        outputGain.setTargetValue (targetGain);
+    else
+        outputGain.setCurrentAndTargetValue (targetGain);
+
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
-    buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
+    for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
+    {
+        const auto gain = outputGain.getNextValue ();
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            buffer.setSample (channel, sample, buffer.getSample (channel, sample) * gain);
+    }
 
     for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
     {
@@ -100,11 +182,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
             peak = std::max (peak, std::abs (buffer.getSample (channel, sample)));
 
-        const auto targetGain = peak > 1.0f ? 1.0f / peak : 1.0f;
-        if (targetGain < outputLimiterGain)
-            outputLimiterGain = targetGain;
+        const auto limiterTarget = peak > 1.0f ? 1.0f / peak : 1.0f;
+        if (limiterTarget < outputLimiterGain)
+            outputLimiterGain = limiterTarget;
         else
-            outputLimiterGain = targetGain + outputLimiterReleaseCoefficient * (outputLimiterGain - targetGain);
+            outputLimiterGain = limiterTarget + outputLimiterReleaseCoefficient * (outputLimiterGain - limiterTarget);
 
         for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
             buffer.setSample (channel, sample, buffer.getSample (channel, sample) * outputLimiterGain);

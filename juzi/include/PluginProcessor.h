@@ -54,7 +54,15 @@ public:
 private:
     friend struct PluginProcessorTestAccess;
 
-    juce::Synthesiser synthesiser;
+    class ClickAwareSynthesiser final : public juce::Synthesiser
+    {
+    protected:
+        juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay, int midiChannel,
+                                                  int midiNoteNumber) const override;
+    };
+
+    ClickAwareSynthesiser synthesiser;
+    juce::SmoothedValue<float> outputGain{0.8f};
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.
     std::vector<SynthVoice*> voices;

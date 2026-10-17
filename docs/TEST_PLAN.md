@@ -128,7 +128,7 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - Velocity 0 acts as note-off.
 - Omni note-on; channel-specific note-off.
 - Sustain pedal; CC120/CC123.
-- 8-voice polyphony mixes linearly; the 9th note steals the oldest unprotected voice.
+- 8-voice polyphony mixes linearly; the 9th note steals the quietest unprotected voice without a click.
 - On-screen keyboard notes are injected.
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
@@ -219,7 +219,7 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
 
-### 6. Known issues (`KnownIssuesTest.cpp`)
+### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), open ones are `DISABLED_`)
 
 Polyphonic output is limited to full scale by a linked master limiter. Single notes below the
 ceiling retain their original level, and voices continue to sum linearly when limiting is inactive.
@@ -229,14 +229,20 @@ The remaining disabled acceptance tests describe open bugs and are expected to f
 | Test | Issue |
 |---|---|
 | Retriggering the same note doesn't build up | #17 |
-| Voice stealing is click-free and doesn't allocate | voice stealing (`juce::Synthesiser`) |
 | No stuck on-screen-keyboard note after re-prepare | #63 |
 | Pitch bend and mod wheel respond | #64 |
 | No audible aliasing on high saw notes | #7 |
 | Default parameter state has an envelope (no click) | default state vs Init |
-| Volume and mixer changes are smoothed (no zipper noise) | — |
 | Presets with missing parameters reset them to defaults | — |
 | Filter stays stable at low sample rates | to confirm |
+
+Fixed bugs keep their test here, enabled, as a regression guard:
+
+| Test | Issue |
+|---|---|
+| Volume and mixer changes are smoothed (no zipper noise) | #14 |
+| Filter cutoff changes are smoothed | #14 |
+| Modulation amount changes are smoothed | #14 |
 
 ## CI recommendations
 
