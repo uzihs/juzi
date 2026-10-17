@@ -1,0 +1,21 @@
+== Coverage report ==
+Filename                       Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+include/Oscillator.h                19                 1    94.74%           7                 0   100.00%          38                 4    89.47%          16                 1    93.75%
+include/PresetManager.h              5                 0   100.00%           5                 0   100.00%           5                 0   100.00%           0                 0         -
+include/Parameters.h                42                 5    88.10%          13                 0   100.00%          42                 0   100.00%          16                 4    75.00%
+include/JuziLookAndFeel.h           14                 1    92.86%           4                 0   100.00%          73                 4    94.52%           8                 1    87.50%
+include/SynthSound.h                 2                 0   100.00%           2                 0   100.00%           2                 0   100.00%           0                 0         -
+include/Lfo.h                        7                 0   100.00%           7                 0   100.00%          10                 0   100.00%           0                 0         -
+include/AdsrDisplay.h                7                 1    85.71%           4                 0   100.00%          47                 0   100.00%           2                 1    50.00%
+include/WaveformDisplay.h           37                 5    86.49%           5                 0   100.00%          58                 4    93.10%          24                 5    79.17%
+source/Parameters.cpp               50                 5    90.00%          11                 0   100.00%         103                 0   100.00%          32                 9    71.88%
+source/PluginProcessor.cpp          73                 9    87.67%          19                 3    84.21%         142                 6    95.77%          42                 5    88.10%
+source/SynthVoice.cpp               68                 2    97.06%          15                 1    93.33%         142                 4    97.18%          58                 4    93.10%
+source/PluginEditor.cpp            144                19    86.81%          26                 4    84.62%         558                28    94.98%          90                16    82.22%
+source/PresetManager.cpp           156                23    85.26%          17                 0   100.00%         220                20    90.91%         114                30    73.68%
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                              624                71    88.62%         135                 8    94.07%        1440                70    95.14%         402                76    81.09%
+Coverage report: /Users/uzi.halaby.senerman/dev/Audio/juzi/build/coverage/html/index.html
+lcov export:     /Users/uzi.halaby.senerman/dev/Audio/juzi/build/coverage/lcov.info
+Summary:         /Users/uzi.halaby.senerman/dev/Audio/juzi/build/coverage/summary.txt

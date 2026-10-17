@@ -6,7 +6,9 @@
 #include "helpers/UiDriver.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
+#include <thread>
 
 namespace
 {
@@ -44,9 +46,12 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_EQ (editor->getHeight (), 760);
     EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 25u);
     const auto buttons = ui::findAll<juce::Button> (*editor);
-    EXPECT_EQ (std::count_if (buttons.begin (), buttons.end (),
-                              [this] (const auto* button) { return button->getParentComponent () == editor.get (); }),
+    EXPECT_EQ (std::count_if (buttons.begin (), buttons.end (), [] (const auto* button)
+                              { return button->getParentComponent ()->getName () == "Synth Controls"; }),
                23);
+    EXPECT_EQ (PluginEditorTestAccess::noiseSlider (*editor).getParentComponent ()->getName (), "Synth Controls");
+    EXPECT_EQ (PluginEditorTestAccess::modulationSliders (*editor)[0][0].getParentComponent ()->getName (),
+               "Mod Matrix");
     EXPECT_EQ (ui::findAll<juce::ComboBox> (*editor).size (), 1u);
     EXPECT_EQ (ui::findAll<juce::MidiKeyboardComponent> (*editor).size (), 1u);
     EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart (), 21);
@@ -54,21 +59,30 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
 }
 
-TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyAndClearsVisualiserHooks)
+TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyDuringAudioProcessing)
 {
+    editor.reset ();
+    std::atomic<bool> finished{false};
+    std::thread audioThread (
+        [this, &finished]
+        {
+            juce::AudioBuffer<float> audio (2, 512);
+            juce::MidiBuffer midi;
+            while (!finished.load ())
+                processor->processBlock (audio, midi);
+        });
+
     for (int i = 0; i < 20; ++i)
     {
         auto instance =
             std::unique_ptr<juzi::PluginEditor> (dynamic_cast<juzi::PluginEditor*> (processor->createEditor ()));
-        ASSERT_NE (instance, nullptr);
-        EXPECT_EQ (processor->oscVisualiser.load (), &PluginEditorTestAccess::oscilloscope (*instance));
-        EXPECT_NE (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_NE (processor->lfoVisualisers[1].load (), nullptr);
+        EXPECT_NE (instance, nullptr);
+        if (instance != nullptr)
+            PluginEditorTestAccess::updateVisualisers (*instance);
         instance.reset ();
-        EXPECT_EQ (processor->oscVisualiser.load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[0].load (), nullptr);
-        EXPECT_EQ (processor->lfoVisualisers[1].load (), nullptr);
     }
+    finished.store (true);
+    audioThread.join ();
 }
 
 TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)
@@ -87,27 +101,36 @@ TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)
 TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
 {
     ui::Mouse mouse (*editor);
-    const auto children = editor->getChildren ();
-
-    for (int i = 0; i < children.size (); ++i)
+    const auto checkChildren = [&] (const auto& self, juce::Component& parent) -> void
     {
-        auto* child = children.getUnchecked (i);
-        const auto bounds = child->getBounds ();
-        if (!child->isVisible () || bounds.isEmpty ())
-            continue;
-        EXPECT_TRUE (editor->getLocalBounds ().contains (bounds)) << child->getName ();
-
-        for (int j = i + 1; j < children.size (); ++j)
+        const auto children = parent.getChildren ();
+        for (int i = 0; i < children.size (); ++i)
         {
-            auto* other = children.getUnchecked (j);
-            if (other->isVisible () && !other->getBounds ().isEmpty ())
+            auto* child = children.getUnchecked (i);
+            const auto bounds = child->getBounds ();
+            if (child->isVisible () && !bounds.isEmpty ())
             {
-                EXPECT_FALSE (bounds.intersects (other->getBounds ()))
-                    << "child " << i << " " << bounds.toString () << " overlaps child " << j << " "
-                    << other->getBounds ().toString ();
+                EXPECT_TRUE (parent.getLocalBounds ().contains (bounds)) << child->getName ();
+
+                for (int j = i + 1; j < children.size (); ++j)
+                {
+                    auto* other = children.getUnchecked (j);
+                    if (other->isVisible () && !other->getBounds ().isEmpty ())
+                    {
+                        const auto panelCoversOscilloscope =
+                            (child->getName () == "Mod Matrix" && other->getName () == "Oscilloscope") ||
+                            (other->getName () == "Mod Matrix" && child->getName () == "Oscilloscope");
+                        EXPECT_TRUE (panelCoversOscilloscope || !bounds.intersects (other->getBounds ()))
+                            << "child " << i << " " << bounds.toString () << " overlaps child " << j << " "
+                            << other->getBounds ().toString ();
+                    }
+                }
             }
+
+            self (self, *child);
         }
-    }
+    };
+    checkChildren (checkChildren, *editor);
 
     for (auto* slider : ui::findAll<juce::Slider> (*editor))
     {
@@ -118,7 +141,7 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
 
     for (auto* button : ui::findAll<juce::Button> (*editor))
     {
-        if (button->getParentComponent () == editor.get ())
+        if (button->getParentComponent ()->getName () == "Synth Controls")
         {
             EXPECT_GE (button->getWidth (), 20);
             EXPECT_GE (button->getHeight (), 18);

@@ -15,6 +15,7 @@ cmake --build build --target JuziTest        # build only the tests
 build/test/JuziTest                          # run everything
 build/test/JuziTest --gtest_filter='Preset*' # run one area
 ctest --preset default                       # same, through CTest (one process per test)
+scripts/coverage.sh                          # measure code coverage; report in build/coverage/html/index.html
 ```
 
 - Building only `JuziTest` doesn't bump `cmake/BuildNumber.txt`. A full build runs the build-number target, which does.
@@ -22,6 +23,7 @@ ctest --preset default                       # same, through CTest (one process 
 - Tests never touch the developer's real presets. Each processor under test points its preset folder at a temporary directory through `PresetManager::setPresetsDirectory`.
 - UI tests (planned) run headless. Tests that need real desktop windows (pop-up menus) will skip when no display is present. To force them on Linux CI, set `JUZI_TEST_REQUIRE_DISPLAY=1` and run under `xvfb-run`.
 - Acceptance tests for open bugs will be written as `DISABLED_` tests, so they don't block merges. Run them with `--gtest_also_run_disabled_tests`. When a bug is fixed, enable its test.
+- `scripts/coverage.sh` builds a separate instrumented `JuziTest` in `build/coverage` and reports which code under `juzi/` the suite executes (Clang source-based coverage; see the README for what the numbers include). The `coverage` CI job publishes the same report as an artifact.
 
 ## Test infrastructure (`test/source`)
 
@@ -108,6 +110,9 @@ ctest --preset default                       # same, through CTest (one process 
 - The standalone wrapper ignores state recall (by design).
 
 ### 3. Processor behaviour
+
+**`PluginProcessor` ✅ (`PluginProcessorTest.cpp`)**
+- Processing shorter and oversized blocks preserves the prepared LFO display buffer's size and storage.
 
 **`ProcessorLifecycle` ✅**
 - Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
@@ -214,13 +219,15 @@ ctest --preset default                       # same, through CTest (one process 
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
 
-### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
+### 6. Known issues (`KnownIssuesTest.cpp`)
 
-Acceptance tests that describe the correct behaviour for open bugs. They are expected to fail today.
+Polyphonic output is limited to full scale by a linked master limiter. Single notes below the
+ceiling retain their original level, and voices continue to sum linearly when limiting is inactive.
+
+The remaining disabled acceptance tests describe open bugs and are expected to fail today.
 
 | Test | Issue |
 |---|---|
-| Chords don't clip | #18, #9 |
 | Retriggering the same note doesn't build up | #17 |
 | Voice stealing is click-free and doesn't allocate | voice stealing (`juce::Synthesiser`) |
 | No stuck on-screen-keyboard note after re-prepare | #63 |

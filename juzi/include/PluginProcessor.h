@@ -3,7 +3,7 @@
 #include "Parameters.h"
 #include "Oscillator.h"
 #include "PresetManager.h"
-#include "WaveformDisplay.h"
+#include "VisualisationBuffer.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <vector>
 
@@ -47,11 +47,9 @@ public:
     Parameters parameters;
     PresetManager presetManager;
 
-    // Waveform visualiser hooks (set/cleared by PluginEditor).
-    // Thread-safety note: relies on the host stopping/suspending the audio thread before
-    // destroying the editor. Pointers are cleared in ~PluginEditor() before members are destroyed.
-    std::atomic<WaveformDisplay*> oscVisualiser{nullptr};
-    std::array<std::atomic<juce::AudioVisualiserComponent*>, numLfos> lfoVisualisers{};
+    // Processor-owned queues remain valid when the editor is closed during playback.
+    VisualisationBuffer oscDisplaySamples;
+    std::array<VisualisationBuffer, numLfos> lfoDisplaySamples;
 
 private:
     class HeadroomSynthesiser final : public juce::Synthesiser
@@ -85,6 +83,9 @@ private:
 
     // Pre-allocated to avoid heap allocation on the audio thread
     juce::AudioBuffer<float> lfoDisplayBuf;
+
+    float outputLimiterGain = 1.0f;
+    float outputLimiterReleaseCoefficient = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

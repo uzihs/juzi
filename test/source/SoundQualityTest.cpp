@@ -281,6 +281,7 @@ TEST (SoundQuality, TwoNotesDoNotIntermodulate)
     constexpr int e4 = 64;
     SynthHarness harness;
     harness.loadInit ();
+    harness.setParameter ("outputVolume", -12.0f);
     const auto output = harness.render (steadyEnd, {noteOn (0.0, a3, 1.0f), noteOn (0.0, e4, 1.0f)});
     const Spectrum spectrum (steady (output), sampleRate);
 

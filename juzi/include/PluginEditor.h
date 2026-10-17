@@ -11,9 +11,11 @@ namespace juzi
 {
 
 class PluginProcessor;
+class ControlsPanel;
+class ModMatrixPanel;
 struct PluginEditorTestAccess;
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener
+class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor& processor);
@@ -24,6 +26,8 @@ public:
 
 private:
     friend struct PluginEditorTestAccess;
+    friend class ControlsPanel;
+    friend class ModMatrixPanel;
 
     PluginProcessor& processorRef;
     JuziLookAndFeel lookAndFeel;
@@ -66,7 +70,6 @@ private:
     juce::Slider outputVolumeKnob;
     juce::Label outputVolumeLabel;
     std::unique_ptr<SliderAttachment> outputVolumeAttachment;
-    int outputVolumeDividerY = 0; // set in resized(), used in paint()
 
     // Filter column
     static constexpr int filterTypeRadioGroupId = 2001;
@@ -117,10 +120,14 @@ private:
     std::array<std::array<juce::Slider, numModDests>, numModSources> modSliders;
     std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources> modAttachments;
 
+    std::unique_ptr<ControlsPanel> controlsPanel;
+    std::unique_ptr<ModMatrixPanel> modMatrixPanel;
+
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
                       juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
                       std::unique_ptr<SliderAttachment>& attachment);
     void updateAdsrDisplay (size_t index);
+    void timerCallback () override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

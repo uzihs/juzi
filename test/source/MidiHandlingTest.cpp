@@ -160,7 +160,7 @@ TEST (MidiHandling, AllNotesOffAndAllSoundOffReleaseEveryNote)
         loadGatePatch (harness);
 
         const auto output =
-            harness.render (1.0, {noteOn (0.0, 60, 0.5f), noteOn (0.0, 64, 0.5f), noteOn (0.0, 67, 0.5f),
+            harness.render (1.0, {noteOn (0.0, 60, 0.25f), noteOn (0.0, 64, 0.25f), noteOn (0.0, 67, 0.25f),
                                   controller (0.3, controllerNumber, 0), noteOn (0.6, 72, 0.5f)});
 
         EXPECT_GT (rms (view (output, sampleRate, 0.1, 0.3)), 0.1);
@@ -169,13 +169,14 @@ TEST (MidiHandling, AllNotesOffAndAllSoundOffReleaseEveryNote)
     }
 }
 
-TEST (MidiHandling, EightVoicesMixLinearly)
+TEST (MidiHandling, EightVoicesMixLinearlyBelowTheLimiterCeiling)
 {
     const std::vector<std::pair<int, float>> notes{{48, 0.9f}, {52, 0.3f}, {55, 0.5f}, {59, 0.7f},
                                                    {62, 0.4f}, {65, 1.0f}, {69, 0.6f}, {72, 0.8f}};
 
     std::vector<TimedMidi> chord;
     juce::AudioBuffer<float> sumOfSingleNotes;
+    float loudestSingleNote = 0.0f;
 
     for (const auto& [note, velocity] : notes)
     {
@@ -187,7 +188,9 @@ TEST (MidiHandling, EightVoicesMixLinearly)
         single.setParameter ("attack1", 0.0f);
         single.setParameter ("decay1", 0.0f);
         single.setParameter ("sustain1", 1.0f);
+        single.setParameter ("outputVolume", -24.0f);
         const auto output = single.render (1.0, {noteOn (0.0, note, velocity), noteOff (0.6, note)});
+        loudestSingleNote = std::max (loudestSingleNote, peak (output));
 
         if (sumOfSingleNotes.getNumSamples () == 0)
             sumOfSingleNotes.makeCopyOf (output);
@@ -201,6 +204,7 @@ TEST (MidiHandling, EightVoicesMixLinearly)
     harness.setParameter ("attack1", 0.0f);
     harness.setParameter ("decay1", 0.0f);
     harness.setParameter ("sustain1", 1.0f);
+    harness.setParameter ("outputVolume", -24.0f);
     const auto output = harness.render (1.0, chord);
 
     ASSERT_EQ (output.getNumSamples (), sumOfSingleNotes.getNumSamples ());
@@ -214,6 +218,8 @@ TEST (MidiHandling, EightVoicesMixLinearly)
 
     EXPECT_LT (maxError, 1.0e-5f);
     EXPECT_LE (peak (output), 1.0f);
+    EXPECT_GT (peak (output), loudestSingleNote);
+    EXPECT_LT (peak (output), 1.0f) << "the limiter should remain inactive below full scale";
 }
 
 TEST (MidiHandling, TheNinthNoteStealsTheOldestUnprotectedVoice)
@@ -222,13 +228,14 @@ TEST (MidiHandling, TheNinthNoteStealsTheOldestUnprotectedVoice)
     const std::vector<int> heldNotes{60, 62, 64, 65, 67, 69, 71, 72};
     constexpr int ninthNote = 74;
     constexpr int stolenNote = 62;
+    constexpr auto velocity = 0.1f;
 
     std::vector<TimedMidi> events;
 
     for (size_t i = 0; i < heldNotes.size (); ++i)
-        events.push_back (noteOn (0.05 * static_cast<double> (i), heldNotes[i], 0.5f));
+        events.push_back (noteOn (0.05 * static_cast<double> (i), heldNotes[i], velocity));
 
-    events.push_back (noteOn (0.5, ninthNote, 0.5f));
+    events.push_back (noteOn (0.5, ninthNote, velocity));
 
     SynthHarness harness;
     harness.loadInit ();

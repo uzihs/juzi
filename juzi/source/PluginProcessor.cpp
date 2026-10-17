@@ -3,6 +3,7 @@
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <ranges>
 
@@ -82,6 +83,10 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synthesiser.setCurrentPlaybackSampleRate (sampleRate);
     keyboardState.reset ();
 
+    constexpr auto limiterReleaseSeconds = 0.05;
+    outputLimiterGain = 1.0f;
+    outputLimiterReleaseCoefficient = static_cast<float> (std::exp (-1.0 / (limiterReleaseSeconds * sampleRate)));
+
     for (auto* voice : voices)
         voice->prepareFilter (sampleRate, samplesPerBlock);
 
@@ -148,37 +153,47 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     buffer.applyGain (juce::Decibels::decibelsToGain (parameters.outputVolume.get ()));
 
+    for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
+    {
+        float peak = 0.0f;
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            peak = std::max (peak, std::abs (buffer.getSample (channel, sample)));
+
+        const auto targetGain = peak > 1.0f ? 1.0f / peak : 1.0f;
+        if (targetGain < outputLimiterGain)
+            outputLimiterGain = targetGain;
+        else
+            outputLimiterGain = targetGain + outputLimiterReleaseCoefficient * (outputLimiterGain - targetGain);
+
+        for (int channel = 0; channel < buffer.getNumChannels (); ++channel)
+            buffer.setSample (channel, sample, buffer.getSample (channel, sample) * outputLimiterGain);
+    }
+
     // --- Oscilloscope push (left channel) ---
-    auto* vis = oscVisualiser.load ();
-    if (vis != nullptr)
-        vis->pushSamples (buffer.getReadPointer (0), buffer.getNumSamples ());
+    if (buffer.getNumChannels () > 0)
+        oscDisplaySamples.pushSamples (buffer.getReadPointer (0), buffer.getNumSamples ());
 
     // --- LFO display push ---
     for (size_t l = 0; l < numLfos; ++l)
     {
-        auto* lfoVis = lfoVisualisers[l].load ();
-        if (lfoVis != nullptr)
+        auto& osc = displayOscillators[l];
+        osc.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
+        osc.setFrequency (static_cast<double> (parameters.lfos[l].rate->get ()));
+
+        const auto displayBufferSize = lfoDisplayBuf.getNumSamples ();
+        jassert (displayBufferSize > 0);
+        if (displayBufferSize <= 0)
+            continue;
+        auto* data = lfoDisplayBuf.getWritePointer (0);
+
+        for (int remaining = buffer.getNumSamples (); remaining > 0;)
         {
-            auto& osc = displayOscillators[l];
-            osc.setShape (static_cast<WaveShape> (parameters.lfos[l].shape->getIndex ()));
-            osc.setFrequency (static_cast<double> (parameters.lfos[l].rate->get ()));
+            const auto numSamples = juce::jmin (remaining, displayBufferSize);
+            for (int s = 0; s < numSamples; ++s)
+                data[s] = osc.getNextSample ();
 
-            auto* data = lfoDisplayBuf.getWritePointer (0);
-            const float* channelData[] = {data};
-            const auto displayBufferSize = lfoDisplayBuf.getNumSamples ();
-            jassert (displayBufferSize > 0);
-            if (displayBufferSize <= 0)
-                continue;
-
-            for (int remaining = buffer.getNumSamples (); remaining > 0;)
-            {
-                const auto numSamples = juce::jmin (remaining, displayBufferSize);
-                for (int s = 0; s < numSamples; ++s)
-                    data[s] = osc.getNextSample ();
-
-                lfoVis->pushBuffer (channelData, 1, numSamples);
-                remaining -= numSamples;
-            }
+            lfoDisplaySamples[l].pushSamples (data, numSamples);
+            remaining -= numSamples;
         }
     }
 }
