@@ -70,8 +70,9 @@ private:
 
     HeadroomSynthesiser synthesiser;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polyphonyHeadroom;
+    std::vector<int> activeVoiceCounts;
     std::vector<float> activeVoiceGains;
-    bool previousSampleHadActiveVoice = false;
+    int previousActiveVoiceCount = 0;
     float sourceLevelBound = 0.0f;
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.

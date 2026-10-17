@@ -44,6 +44,7 @@ TEST (KnownIssues, StaggeredNotesDoNotClipDuringHeadroomTransition)
     SynthHarness harness;
     loadInit (harness);
     harness.setParameter ("attack1", 0.0f);
+    harness.setParameter ("oscLevel1", 1.0f);
     harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Square));
 
     const auto audio = harness.render (0.5, {noteOn (0.0, 60), noteOn (0.2, 60)});

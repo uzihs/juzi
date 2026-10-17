@@ -139,8 +139,11 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         for (const auto& adsr : adsrs)
             activeAfterSample = activeAfterSample || adsr.isActive ();
 
-        if (activeVoiceGainBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
-            activeVoiceGainBuffer[startSample + sample - activeVoiceGainBufferStart] += vcaGain;
+        if (activeVoiceCountBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
+        {
+            ++activeVoiceCountBuffer[startSample + sample - activeVoiceCountBufferStart];
+            activeVoiceGainBuffer[startSample + sample - activeVoiceGainBufferStart] += vcaGain * level;
+        }
 
         if (!activeAfterSample)
         {
@@ -210,9 +213,11 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     filterPrepared = true;
 }
 
-void SynthVoice::setActiveVoiceGainBuffer (float* buffer, int startSample)
+void SynthVoice::setActiveVoiceBuffers (int* countBuffer, float* gainBuffer, int startSample)
 {
-    activeVoiceGainBuffer = buffer;
+    activeVoiceCountBuffer = countBuffer;
+    activeVoiceGainBuffer = gainBuffer;
+    activeVoiceCountBufferStart = startSample;
     activeVoiceGainBufferStart = startSample;
 }
 
