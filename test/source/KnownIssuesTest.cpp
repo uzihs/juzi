@@ -40,6 +40,60 @@ TEST (KnownIssues, ChordsDoNotClip)
     EXPECT_LE (peak (audio), 1.0f);
 }
 
+TEST (KnownIssues, LimiterRecoversSmoothlyAfterOverload)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr double overloadDuration = 0.1;
+    constexpr double recoveryDuration = 0.2;
+    constexpr int releaseWindowSamples = 480;
+    const std::vector<TimedMidi> chord{noteOn (0.0, 48), noteOn (0.0, 55), noteOn (0.0, 60), noteOn (0.0, 64),
+                                       noteOn (0.0, 67), noteOn (0.0, 72), noteOn (0.0, 76), noteOn (0.0, 79)};
+
+    SynthHarness recovering (sampleRate);
+    loadInit (recovering);
+    recovering.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Square));
+    recovering.setParameter ("attack1", 0.01f);
+    recovering.setParameter ("decay1", 0.01f);
+    recovering.setParameter ("sustain1", 1.0f);
+    recovering.setParameter ("outputVolume", 0.0f);
+    const auto overloaded = recovering.render (overloadDuration, chord);
+    EXPECT_NEAR (peak (overloaded), 1.0f, 1.0e-3f);
+
+    recovering.setParameter ("outputVolume", -24.0f);
+    const auto recovery = recovering.render (recoveryDuration);
+
+    SynthHarness reference (sampleRate);
+    loadInit (reference);
+    reference.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Square));
+    reference.setParameter ("attack1", 0.01f);
+    reference.setParameter ("decay1", 0.01f);
+    reference.setParameter ("sustain1", 1.0f);
+    reference.setParameter ("outputVolume", -24.0f);
+    const auto baseline = reference.render (overloadDuration + recoveryDuration, chord);
+    ASSERT_LT (peak (baseline), 1.0f);
+
+    const auto recoveryStart = recovering.secondsToSamples (overloadDuration);
+    std::vector<double> gainRatios;
+    for (int start = 0; start < recovery.getNumSamples (); start += releaseWindowSamples)
+    {
+        const auto* recoveredSamples = recovery.getReadPointer (0, start);
+        const auto* baselineSamples = baseline.getReadPointer (0, recoveryStart + start);
+        gainRatios.push_back (rms (recoveredSamples, releaseWindowSamples) /
+                              rms (baselineSamples, releaseWindowSamples));
+    }
+
+    ASSERT_EQ (gainRatios.size (), 20u);
+    EXPECT_LT (gainRatios.front (), 0.95);
+    for (size_t i = 1; i < gainRatios.size (); ++i)
+        EXPECT_GT (gainRatios[i], gainRatios[i - 1]);
+
+    const auto recoveredAfterRelease = gainRatios[4];
+    const auto releaseProgress = (recoveredAfterRelease - gainRatios.front ()) / (1.0 - gainRatios.front ());
+    EXPECT_GT (releaseProgress, 0.4);
+    EXPECT_LT (releaseProgress, 0.8);
+    EXPECT_GT (gainRatios.back (), 0.95);
+}
+
 TEST (KnownIssues, DISABLED_RetriggeringSameNoteDoesNotBuildUp)
 {
     // Issue #17: repeated note-ons for one key must not accumulate duplicate active voices.
