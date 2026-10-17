@@ -15,6 +15,7 @@ cmake --build build --target JuziTest        # build only the tests
 build/test/JuziTest                          # run everything
 build/test/JuziTest --gtest_filter='Preset*' # run one area
 ctest --preset default                       # same, through CTest (one process per test)
+scripts/coverage.sh                          # measure code coverage; report in build/coverage/html/index.html
 ```
 
 - Building only `JuziTest` doesn't bump `cmake/BuildNumber.txt`. A full build runs the build-number target, which does.
@@ -22,6 +23,7 @@ ctest --preset default                       # same, through CTest (one process 
 - Tests never touch the developer's real presets. Each processor under test points its preset folder at a temporary directory through `PresetManager::setPresetsDirectory`.
 - UI tests (planned) run headless. Tests that need real desktop windows (pop-up menus) will skip when no display is present. To force them on Linux CI, set `JUZI_TEST_REQUIRE_DISPLAY=1` and run under `xvfb-run`.
 - Acceptance tests for open bugs will be written as `DISABLED_` tests, so they don't block merges. Run them with `--gtest_also_run_disabled_tests`. When a bug is fixed, enable its test.
+- `scripts/coverage.sh` builds a separate instrumented `JuziTest` in `build/coverage` and reports which code under `juzi/` the suite executes (Clang source-based coverage; see the README for what the numbers include). The `coverage` CI job publishes the same report as an artifact.
 
 ## Test infrastructure (`test/source`)
 
@@ -109,7 +111,7 @@ ctest --preset default                       # same, through CTest (one process 
 
 ### 3. Processor behaviour
 
-**`PluginProcessorTest` / `AudioSampleQueueTest` ✅**
+**`PluginProcessorTest` / `AudioSampleQueueTest` ✅ (`PluginProcessorTest.cpp`)**
 - Display samples are available without an editor and match output audio and LFO oscillators.
 - LFO samples remain continuous between 30 Hz display updates at 192 kHz.
 - Display scratch storage stays fixed for short and oversized blocks.
