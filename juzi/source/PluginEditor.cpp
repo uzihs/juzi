@@ -379,7 +379,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // --- Oscilloscope (triggered live display) ---
     addAndMakeVisible (oscVisualiser);
-    processorRef.oscVisualiser.store (&oscVisualiser);
 
     // --- LFO visualisers ---
     for (size_t l = 0; l < numLfos; ++l)
@@ -388,7 +387,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
         vis.setBufferSize (512);
         addAndMakeVisible (vis);
-        processorRef.lfoVisualisers[l].store (&vis);
     }
 
     keyboardComponent.setAvailableRange (21, 108);
@@ -397,17 +395,34 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     modMatrixPanel->addControls ();
     oscVisualiser.setName ("Oscilloscope");
     setSize (900, 760);
+    startTimerHz (30);
 }
 
 PluginEditor::~PluginEditor ()
 {
+    stopTimer ();
     processorRef.presetManager.removeChangeListener (this);
 
-    processorRef.oscVisualiser.store (nullptr);
-    for (size_t l = 0; l < numLfos; ++l)
-        processorRef.lfoVisualisers[l].store (nullptr);
-
     setLookAndFeel (nullptr);
+}
+
+void PluginEditor::timerCallback ()
+{
+    std::array<float, VisualisationBuffer::capacity> samples;
+    const auto count = processorRef.oscDisplaySamples.popSamples (samples.data (), static_cast<int> (samples.size ()));
+    if (count > 0)
+        oscVisualiser.pushSamples (samples.data (), count);
+
+    for (size_t l = 0; l < numLfos; ++l)
+    {
+        const auto lfoCount =
+            processorRef.lfoDisplaySamples[l].popSamples (samples.data (), static_cast<int> (samples.size ()));
+        if (lfoCount > 0)
+        {
+            const float* channels[] = {samples.data ()};
+            lfoControls[l].visualiser.pushBuffer (channels, 1, lfoCount);
+        }
+    }
 }
 
 void PluginEditor::changeListenerCallback (juce::ChangeBroadcaster* source)

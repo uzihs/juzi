@@ -24,6 +24,7 @@ add_executable(JuziTest
   # Processor behaviour
   source/PluginProcessorTest.cpp
   source/ProcessorLifecycleTest.cpp
+  source/PluginProcessorTest.cpp
   source/ProcessorStateTest.cpp
   source/MidiHandlingTest.cpp
   source/RealtimeSafetyTest.cpp
@@ -45,6 +46,7 @@ add_executable(JuziTest
   source/EditorInteractionTest.cpp
   source/EditorPresetBarTest.cpp
   source/DisplayComponentsTest.cpp
+  source/VisualisationBufferTest.cpp
 )
 
 target_include_directories(JuziTest PRIVATE source)

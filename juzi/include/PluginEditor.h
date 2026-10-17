@@ -15,7 +15,7 @@ class ControlsPanel;
 class ModMatrixPanel;
 struct PluginEditorTestAccess;
 
-class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener
+class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener, private juce::Timer
 {
 public:
     explicit PluginEditor (PluginProcessor& processor);
@@ -127,6 +127,7 @@ private:
                       juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
                       std::unique_ptr<SliderAttachment>& attachment);
     void updateAdsrDisplay (size_t index);
+    void timerCallback () override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

@@ -26,9 +26,6 @@ TEST (PluginProcessorTest, KeepsPreparedLfoDisplayBufferSizeWhileProcessing)
     processor.prepareToPlay (44100.0, preparedBlockSize);
     const auto* preparedBufferData = juzi::PluginProcessorTestAccess::getLfoDisplayBufferData (processor);
 
-    juce::AudioVisualiserComponent visualiser (1);
-    processor.lfoVisualisers[0].store (&visualiser);
-
     juce::MidiBuffer midi;
     juce::AudioBuffer<float> shortBuffer (2, preparedBlockSize / 2);
     processor.processBlock (shortBuffer, midi);
@@ -39,6 +36,4 @@ TEST (PluginProcessorTest, KeepsPreparedLfoDisplayBufferSizeWhileProcessing)
     processor.processBlock (oversizedBuffer, midi);
     EXPECT_EQ (juzi::PluginProcessorTestAccess::getLfoDisplayBufferSize (processor), preparedBlockSize);
     EXPECT_EQ (juzi::PluginProcessorTestAccess::getLfoDisplayBufferData (processor), preparedBufferData);
-
-    processor.lfoVisualisers[0].store (nullptr);
 }
