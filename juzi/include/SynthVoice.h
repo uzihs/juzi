@@ -34,7 +34,7 @@ public:
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
-    void setActiveVoiceCountBuffer (int* buffer, int startSample);
+    void setActiveVoiceGainBuffer (float* buffer, int startSample);
     void setPolyphonicAttackFloor (bool shouldApply);
     void setFrequency (double frequencyHz);
 
@@ -58,8 +58,8 @@ private:
     bool filterPrepared = false;
     bool filterActive = false;
     float baseCutoffHz = 20000.0f;
-    int* activeVoiceCountBuffer = nullptr;
-    int activeVoiceCountBufferStart = 0;
+    float* activeVoiceGainBuffer = nullptr;
+    int activeVoiceGainBufferStart = 0;
     bool polyphonicAttackFloor = false;
 
     std::array<Lfo, numLfos> lfos;

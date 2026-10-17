@@ -184,6 +184,9 @@ TEST (MidiHandling, EightVoicesMixLinearly)
 
         SynthHarness single;
         single.loadInit ();
+        single.setParameter ("attack1", 0.0f);
+        single.setParameter ("decay1", 0.0f);
+        single.setParameter ("sustain1", 1.0f);
         const auto output = single.render (1.0, {noteOn (0.0, note, velocity), noteOff (0.6, note)});
 
         if (sumOfSingleNotes.getNumSamples () == 0)
@@ -195,6 +198,9 @@ TEST (MidiHandling, EightVoicesMixLinearly)
 
     SynthHarness harness;
     harness.loadInit ();
+    harness.setParameter ("attack1", 0.0f);
+    harness.setParameter ("decay1", 0.0f);
+    harness.setParameter ("sustain1", 1.0f);
     const auto output = harness.render (1.0, chord);
 
     ASSERT_EQ (output.getNumSamples (), sumOfSingleNotes.getNumSamples ());

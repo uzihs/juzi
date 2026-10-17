@@ -139,8 +139,8 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         for (const auto& adsr : adsrs)
             activeAfterSample = activeAfterSample || adsr.isActive ();
 
-        if (activeVoiceCountBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
-            ++activeVoiceCountBuffer[startSample + sample - activeVoiceCountBufferStart];
+        if (activeVoiceGainBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
+            activeVoiceGainBuffer[startSample + sample - activeVoiceGainBufferStart] += vcaGain;
 
         if (!activeAfterSample)
         {
@@ -210,10 +210,10 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     filterPrepared = true;
 }
 
-void SynthVoice::setActiveVoiceCountBuffer (int* buffer, int startSample)
+void SynthVoice::setActiveVoiceGainBuffer (float* buffer, int startSample)
 {
-    activeVoiceCountBuffer = buffer;
-    activeVoiceCountBufferStart = startSample;
+    activeVoiceGainBuffer = buffer;
+    activeVoiceGainBufferStart = startSample;
 }
 
 void SynthVoice::setPolyphonicAttackFloor (bool shouldApply)

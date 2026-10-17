@@ -14,44 +14,44 @@ PluginProcessor::HeadroomSynthesiser::HeadroomSynthesiser (PluginProcessor& proc
 void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample,
                                                          int numSamples)
 {
-    const auto countBufferSize = static_cast<int> (owner.activeVoiceCounts.size ());
-    if (countBufferSize <= 0)
+    const auto gainBufferSize = static_cast<int> (owner.activeVoiceGains.size ());
+    if (gainBufferSize <= 0)
     {
         for (auto* voice : owner.voices)
-            voice->setPolyphonicAttackFloor (owner.previousActiveVoiceCount > 0);
+            voice->setPolyphonicAttackFloor (owner.previousSampleHadActiveVoice);
         juce::Synthesiser::renderVoices (outputAudio, startSample, numSamples);
         return;
     }
 
     auto* const* outputChannels = outputAudio.getArrayOfWritePointers ();
 
-    for (int offset = 0; offset < numSamples; offset += countBufferSize)
+    for (int offset = 0; offset < numSamples; offset += gainBufferSize)
     {
         const auto chunkStart = startSample + offset;
-        const auto chunkSize = juce::jmin (countBufferSize, numSamples - offset);
-        std::fill_n (owner.activeVoiceCounts.data (), chunkSize, 0);
+        const auto chunkSize = juce::jmin (gainBufferSize, numSamples - offset);
+        std::fill_n (owner.activeVoiceGains.data (), chunkSize, 0.0f);
         for (auto* voice : owner.voices)
         {
-            voice->setActiveVoiceCountBuffer (owner.activeVoiceCounts.data (), chunkStart);
-            voice->setPolyphonicAttackFloor (owner.previousActiveVoiceCount > 0);
+            voice->setActiveVoiceGainBuffer (owner.activeVoiceGains.data (), chunkStart);
+            voice->setPolyphonicAttackFloor (owner.previousSampleHadActiveVoice);
         }
 
         juce::Synthesiser::renderVoices (outputAudio, chunkStart, chunkSize);
 
         for (int sample = 0; sample < chunkSize; ++sample)
         {
-            const auto activeVoices = owner.activeVoiceCounts[static_cast<size_t> (sample)];
+            const auto activeVoiceGain = owner.activeVoiceGains[static_cast<size_t> (sample)];
             const auto mixLevelBound =
-                activeVoices > 1 ? std::max (1.0f, owner.sourceLevelBound * static_cast<float> (activeVoices)) : 1.0f;
+                activeVoiceGain > 1.0f ? std::max (1.0f, owner.sourceLevelBound * activeVoiceGain) : 1.0f;
             const auto targetGain = 1.0f / mixLevelBound;
-            if (targetGain < owner.polyphonyHeadroom.getCurrentValue () && owner.previousActiveVoiceCount == 0)
+            if (targetGain < owner.polyphonyHeadroom.getCurrentValue ())
                 owner.polyphonyHeadroom.setCurrentAndTargetValue (targetGain);
             else
                 owner.polyphonyHeadroom.setTargetValue (targetGain);
             const auto gain = owner.polyphonyHeadroom.getNextValue ();
             for (int channel = 0; channel < outputAudio.getNumChannels (); ++channel)
                 outputChannels[channel][chunkStart + sample] *= gain;
-            owner.previousActiveVoiceCount = activeVoices;
+            owner.previousSampleHadActiveVoice = activeVoiceGain > 0.0f;
         }
     }
 }
@@ -85,8 +85,8 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     polyphonyHeadroom.reset (sampleRate, polyphonyHeadroomRampSeconds);
     polyphonyHeadroom.setCurrentAndTargetValue (1.0f);
-    previousActiveVoiceCount = 0;
-    activeVoiceCounts.resize (static_cast<size_t> (juce::jmax (1, samplesPerBlock)));
+    previousSampleHadActiveVoice = false;
+    activeVoiceGains.resize (static_cast<size_t> (juce::jmax (1, samplesPerBlock)));
 
     for (auto& osc : displayOscillators)
     {
