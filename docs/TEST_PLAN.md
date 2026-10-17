@@ -219,13 +219,15 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
 
-### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), all `DISABLED_`)
+### 6. Known issues (`KnownIssuesTest.cpp`)
 
-Acceptance tests that describe the correct behaviour for open bugs. They are expected to fail today.
+Polyphonic output is limited to full scale by a linked master limiter. Single notes below the
+ceiling retain their original level, and voices continue to sum linearly when limiting is inactive.
+
+The remaining disabled acceptance tests describe open bugs and are expected to fail today.
 
 | Test | Issue |
 |---|---|
-| Chords don't clip | #18, #9 |
 | Retriggering the same note doesn't build up | #17 |
 | Voice stealing is click-free and doesn't allocate | voice stealing (`juce::Synthesiser`) |
 | No stuck on-screen-keyboard note after re-prepare | #63 |

@@ -69,6 +69,9 @@ private:
     // Pre-allocated to avoid heap allocation on the audio thread
     juce::AudioBuffer<float> lfoDisplayBuf;
 
+    float outputLimiterGain = 1.0f;
+    float outputLimiterReleaseCoefficient = 0.0f;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
 
