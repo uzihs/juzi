@@ -42,7 +42,8 @@ juce::SynthesiserVoice* PluginProcessor::ClickAwareSynthesiser::findVoiceToSteal
                 continue;
 
             const auto* synthVoice = static_cast<const SynthVoice*> (voice);
-            const auto priority = synthVoice->getLastOutputMagnitude ();
+            const auto priority = synthVoice->hasRenderedSinceStart () ? synthVoice->getLastOutputMagnitude ()
+                                                                       : std::numeric_limits<float>::max ();
             const auto samePriority = !(priority < bestPriority) && !(bestPriority < priority);
             if (best == nullptr || priority < bestPriority || (samePriority && voice->wasStartedBefore (*best)))
             {

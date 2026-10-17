@@ -16,6 +16,7 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
 {
     level = velocity;
     lastOutputMagnitude = 0.0f;
+    renderedSinceStart = false;
 
     auto frequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
 
@@ -121,6 +122,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         // VCA: apply amplitude envelope after filter
         auto currentSample = filteredSample * level * vcaGain;
         lastOutputMagnitude = std::abs (currentSample);
+        renderedSinceStart = true;
 
         for (int channel = 0; channel < outputBuffer.getNumChannels (); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);

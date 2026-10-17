@@ -36,6 +36,7 @@ public:
     void prepareFilter (double sampleRate, int samplesPerBlock);
     void setFrequency (double frequencyHz);
     float getLastOutputMagnitude () const noexcept { return lastOutputMagnitude; }
+    bool hasRenderedSinceStart () const noexcept { return renderedSinceStart; }
 
     Lfo& getLfo (size_t index);
 
@@ -52,6 +53,7 @@ private:
     juce::Random noiseRandom;
     float level = 0.0f;
     float lastOutputMagnitude = 0.0f;
+    bool renderedSinceStart = false;
 
     juce::dsp::StateVariableTPTFilter<float> filter;
     bool filterPrepared = false;
