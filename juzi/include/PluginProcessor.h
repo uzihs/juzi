@@ -3,7 +3,7 @@
 #include "Parameters.h"
 #include "Oscillator.h"
 #include "PresetManager.h"
-#include "AudioSampleQueue.h"
+#include "VisualisationBuffer.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <vector>
 
@@ -47,20 +47,25 @@ public:
     Parameters parameters;
     PresetManager presetManager;
 
-    // Only the message thread consumes display samples; queue lifetime is independent of the editor.
-    int readOscilloscopeSamples (std::span<float> destination) { return oscilloscopeSamples.read (destination); }
-    int readLfoSamples (size_t index, std::span<float> destination) { return lfoSamples.at (index).read (destination); }
+    // Processor-owned queues remain valid when the editor is closed during playback.
+    VisualisationBuffer oscDisplaySamples;
+    std::array<VisualisationBuffer, numLfos> lfoDisplaySamples;
 
 private:
     friend struct PluginProcessorTestAccess;
 
-    juce::Synthesiser synthesiser;
+    class ClickAwareSynthesiser final : public juce::Synthesiser
+    {
+    protected:
+        juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay, int midiChannel,
+                                                  int midiNoteNumber) const override;
+    };
+
+    ClickAwareSynthesiser synthesiser;
+    juce::SmoothedValue<float> outputGain{0.8f};
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.
     std::vector<SynthVoice*> voices;
-
-    AudioSampleQueue oscilloscopeSamples;
-    std::array<AudioSampleQueue, numLfos> lfoSamples;
 
     // Dedicated oscillators for LFO waveform display (run on audio thread, no synthesis),
     // to avoid contention with the synth voices' oscillators which may have more complex state (e.g., filter cutoff
@@ -69,6 +74,9 @@ private:
 
     // Pre-allocated to avoid heap allocation on the audio thread
     juce::AudioBuffer<float> lfoDisplayBuf;
+
+    float outputLimiterGain = 1.0f;
+    float outputLimiterReleaseCoefficient = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

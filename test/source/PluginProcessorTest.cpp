@@ -43,53 +43,55 @@ TEST (PluginProcessorTest, KeepsPreparedLfoDisplayBufferSizeWhileProcessing)
     EXPECT_EQ (juzi::PluginProcessorTestAccess::getLfoDisplayBufferData (processor), preparedBufferData);
 
     std::array<float, preparedBlockSize * 3> samples{};
-    EXPECT_EQ (processor.readLfoSamples (0, samples), shortBuffer.getNumSamples () + oversizedBuffer.getNumSamples ());
+    EXPECT_EQ (processor.lfoDisplaySamples[0].popSamples (samples.data (), static_cast<int> (samples.size ())),
+               shortBuffer.getNumSamples () + oversizedBuffer.getNumSamples ());
 }
 
-TEST (AudioSampleQueueTest, EmptyReadsAndZeroLengthTransfersAreSafe)
+TEST (VisualisationBuffer, EmptyReadsAndZeroLengthTransfersAreSafe)
 {
-    juzi::AudioSampleQueue queue;
+    juzi::VisualisationBuffer queue;
     std::array<float, 4> samples{1.0f, 2.0f, 3.0f, 4.0f};
-    EXPECT_EQ (queue.read (samples), 0);
-    queue.push ({});
-    EXPECT_EQ (queue.read ({}), 0);
-    queue.push (samples);
-    EXPECT_EQ (queue.read ({}), 0);
+    EXPECT_EQ (queue.popSamples (samples.data (), 4), 0);
+    queue.pushSamples (samples.data (), 0);
+    EXPECT_EQ (queue.popSamples (samples.data (), 0), 0);
+    queue.pushSamples (samples.data (), 4);
+    EXPECT_EQ (queue.popSamples (samples.data (), 0), 0);
     std::array<float, 4> output{};
-    EXPECT_EQ (queue.read (output), 4);
+    EXPECT_EQ (queue.popSamples (output.data (), 4), 4);
     EXPECT_EQ (output, samples);
 }
 
-TEST (AudioSampleQueueTest, PreservesSampleOrderAcrossWraparoundAndPartialReads)
+TEST (VisualisationBuffer, PreservesSampleOrderAcrossWraparoundAndPartialReads)
 {
-    juzi::AudioSampleQueue queue;
-    std::array<float, juzi::AudioSampleQueue::capacity + 1000> samples{};
+    juzi::VisualisationBuffer queue;
+    std::array<float, juzi::VisualisationBuffer::capacity + 1000> samples{};
     std::iota (samples.begin (), samples.end (), 0.0f);
-    queue.push (std::span (samples).first (juzi::AudioSampleQueue::capacity - 1000));
-    std::array<float, juzi::AudioSampleQueue::capacity - 2000> first{};
-    ASSERT_EQ (queue.read (first), static_cast<int> (first.size ()));
+    queue.pushSamples (samples.data (), juzi::VisualisationBuffer::capacity - 1000);
+    std::array<float, juzi::VisualisationBuffer::capacity - 2000> first{};
+    ASSERT_EQ (queue.popSamples (first.data (), static_cast<int> (first.size ())), static_cast<int> (first.size ()));
     EXPECT_TRUE (std::equal (first.begin (), first.end (), samples.begin ()));
-    queue.push (std::span (samples).subspan (juzi::AudioSampleQueue::capacity - 1000));
+    queue.pushSamples (samples.data () + juzi::VisualisationBuffer::capacity - 1000, 2000);
     std::array<float, 3000> rest{};
-    ASSERT_EQ (queue.read (rest), 3000);
+    ASSERT_EQ (queue.popSamples (rest.data (), 3000), 3000);
     EXPECT_TRUE (std::equal (rest.begin (), rest.end (), samples.begin () + static_cast<int> (first.size ())));
-    EXPECT_EQ (queue.read (rest), 0);
+    EXPECT_EQ (queue.popSamples (rest.data (), 3000), 0);
 }
 
-TEST (AudioSampleQueueTest, FullQueueDropsNewSamplesAndResumesAfterReading)
+TEST (VisualisationBuffer, FullQueueDropsNewSamplesAndResumesAfterReading)
 {
-    juzi::AudioSampleQueue queue;
-    std::array<float, juzi::AudioSampleQueue::capacity + 100> samples{};
+    juzi::VisualisationBuffer queue;
+    std::array<float, juzi::VisualisationBuffer::capacity + 100> samples{};
     std::iota (samples.begin (), samples.end (), 0.0f);
-    queue.push (samples);
+    queue.pushSamples (samples.data (), static_cast<int> (samples.size ()));
     const std::array<float, 2> next{10.0f, 20.0f};
-    queue.push (next);
-    std::array<float, juzi::AudioSampleQueue::capacity> output{};
-    ASSERT_EQ (queue.read (output), juzi::AudioSampleQueue::capacity - 1);
+    queue.pushSamples (next.data (), 2);
+    std::array<float, juzi::VisualisationBuffer::capacity> output{};
+    ASSERT_EQ (queue.popSamples (output.data (), static_cast<int> (output.size ())),
+               juzi::VisualisationBuffer::capacity - 1);
     EXPECT_TRUE (std::equal (output.begin (), output.end () - 1, samples.begin ()));
-    EXPECT_EQ (queue.read (output), 0);
-    queue.push (next);
-    EXPECT_EQ (queue.read (output), 2);
+    EXPECT_EQ (queue.popSamples (output.data (), static_cast<int> (output.size ())), 0);
+    queue.pushSamples (next.data (), 2);
+    EXPECT_EQ (queue.popSamples (output.data (), static_cast<int> (output.size ())), 2);
     EXPECT_EQ (output[0], next[0]);
     EXPECT_EQ (output[1], next[1]);
 }
@@ -106,15 +108,15 @@ TEST (PluginProcessorTest, ProvidesOutputAndLfoSamplesWithoutAnEditor)
 
     std::array<float, blockSize> samples{};
     juzi::PluginProcessor otherProcessor;
-    EXPECT_EQ (otherProcessor.readOscilloscopeSamples (samples), 0);
+    EXPECT_EQ (otherProcessor.oscDisplaySamples.popSamples (samples.data (), blockSize), 0);
     for (size_t l = 0; l < juzi::numLfos; ++l)
-        EXPECT_EQ (otherProcessor.readLfoSamples (l, samples), 0);
+        EXPECT_EQ (otherProcessor.lfoDisplaySamples[l].popSamples (samples.data (), blockSize), 0);
 
-    ASSERT_EQ (processor.readOscilloscopeSamples (samples), blockSize);
+    ASSERT_EQ (processor.oscDisplaySamples.popSamples (samples.data (), blockSize), blockSize);
     EXPECT_TRUE (std::equal (samples.begin (), samples.end (), audio.getReadPointer (0)));
     EXPECT_TRUE (
         std::any_of (samples.begin (), samples.end (), [] (float sample) { return std::abs (sample) > 1.0e-6f; }));
-    EXPECT_EQ (processor.readOscilloscopeSamples (samples), 0);
+    EXPECT_EQ (processor.oscDisplaySamples.popSamples (samples.data (), blockSize), 0);
 
     for (size_t l = 0; l < juzi::numLfos; ++l)
     {
@@ -123,10 +125,10 @@ TEST (PluginProcessorTest, ProvidesOutputAndLfoSamplesWithoutAnEditor)
         expected.reset ();
         expected.setShape (static_cast<juzi::WaveShape> (processor.parameters.lfos[l].shape->getIndex ()));
         expected.setFrequency (processor.parameters.lfos[l].rate->get ());
-        ASSERT_EQ (processor.readLfoSamples (l, samples), blockSize);
+        ASSERT_EQ (processor.lfoDisplaySamples[l].popSamples (samples.data (), blockSize), blockSize);
         for (const auto sample : samples)
             EXPECT_FLOAT_EQ (sample, expected.getNextSample ());
-        EXPECT_EQ (processor.readLfoSamples (l, samples), 0);
+        EXPECT_EQ (processor.lfoDisplaySamples[l].popSamples (samples.data (), blockSize), 0);
     }
 }
 
@@ -158,10 +160,10 @@ TEST (PluginProcessorTest, PreservesLfoSamplesBetweenDisplayUpdatesAtHighSampleR
 
         for (size_t l = 0; l < juzi::numLfos; ++l)
         {
-            ASSERT_EQ (processor.readLfoSamples (l, samples), samplesPerUpdate);
+            ASSERT_EQ (processor.lfoDisplaySamples[l].popSamples (samples.data (), samplesPerUpdate), samplesPerUpdate);
             for (const auto sample : samples)
                 EXPECT_FLOAT_EQ (sample, expected[l].getNextSample ());
-            EXPECT_EQ (processor.readLfoSamples (l, samples), 0);
+            EXPECT_EQ (processor.lfoDisplaySamples[l].popSamples (samples.data (), samplesPerUpdate), 0);
         }
     }
 }

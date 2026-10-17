@@ -56,8 +56,8 @@ struct ScheduledChange
 };
 
 // Two seconds of playing: chords, a melody, the sustain pedal, all-notes-off, pitch bend and
-// controllers, plus a stream of parameter changes. It never needs more than the 8 voices:
-// stealing a voice allocates (see KnownIssues).
+// controllers, plus a stream of parameter changes. It never needs more than the 8 voices,
+// so no voice is ever stolen.
 struct Session
 {
     std::vector<ScheduledEvent> events;
@@ -270,9 +270,9 @@ TEST (RealtimeSafety, NoAllocationWithNotesControllersAndParameterChanges)
 
 TEST (RealtimeSafety, NoAllocationWithTheEditorAttached)
 {
-    // Display sample queues must remain allocation-free even with an editor open.
+    // Queue saturation while the message thread is idle must not allocate.
     SynthHarness harness (sampleRate, maxBlockSize);
-    const std::unique_ptr<juce::AudioProcessorEditor> editor (harness.getProcessor ().createEditorAndMakeActive ());
+    const std::unique_ptr<juce::AudioProcessorEditor> editor (harness.getProcessor ().createEditor ());
     ASSERT_NE (editor, nullptr);
 
     expectNoAllocations (harness, {maxBlockSize});

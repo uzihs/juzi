@@ -57,8 +57,10 @@ TEST_F (EditorTestFixture, OscilloscopeReceivesTheProcessorOutputEndToEnd)
     juce::MidiBuffer midi;
     midi.addEvent (juce::MidiMessage::noteOn (1, 69, 1.0f), 0);
     processor->processBlock (audio, midi);
-    juzi::PluginEditorTestAccess::updateDisplays (*editor);
 
+    const auto beforeUpdate = ui::snapshot (juzi::PluginEditorTestAccess::oscilloscope (*editor));
+    EXPECT_EQ (ui::countPixelsNear (beforeUpdate, juzi::JuziLookAndFeel::accentBright, 20), 0);
+    juzi::PluginEditorTestAccess::updateVisualisers (*editor);
     const auto image = ui::snapshot (juzi::PluginEditorTestAccess::oscilloscope (*editor));
     EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::accentBright, 20), 0);
 }
@@ -71,7 +73,39 @@ TEST_F (EditorTestFixture, TimerPullsScopeAndLfoSamplesFromTheProcessor)
     ui::pumpMessages (100);
 
     std::array<float, 1024> samples{};
-    EXPECT_EQ (processor->readOscilloscopeSamples (samples), 0);
-    for (size_t l = 0; l < juzi::numLfos; ++l)
-        EXPECT_EQ (processor->readLfoSamples (l, samples), 0);
+    EXPECT_EQ (processor->oscDisplaySamples.popSamples (samples.data (), 1024), 0);
+    for (auto& lfo : processor->lfoDisplaySamples)
+        EXPECT_EQ (lfo.popSamples (samples.data (), 1024), 0);
+}
+
+TEST_F (EditorTestFixture, LfoDisplaysUpdateOnlyOnTheMessageThread)
+{
+    setPlainParameter (*processor, "lfoRate1", 20.0f);
+    setPlainParameter (*processor, "lfoRate2", 20.0f);
+    std::array<juce::Image, juzi::numLfos> before;
+    for (size_t l = 0; l < before.size (); ++l)
+    {
+        juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser.setBufferSize (16);
+        before[l] = ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser);
+    }
+
+    juce::AudioBuffer<float> audio (2, 2048);
+    juce::MidiBuffer midi;
+    processor->processBlock (audio, midi);
+
+    for (size_t l = 0; l < before.size (); ++l)
+        EXPECT_EQ (ui::countPixelsNear (before[l], juzi::JuziLookAndFeel::highlight, 20),
+                   ui::countPixelsNear (ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser),
+                                        juzi::JuziLookAndFeel::highlight, 20));
+
+    juzi::PluginEditorTestAccess::updateVisualisers (*editor);
+    for (size_t l = 0; l < before.size (); ++l)
+    {
+        auto& display = juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser;
+        // AudioVisualiserComponent transfers pending levels into its painted history on its timer.
+        ui::pumpMessages (50);
+        const auto after = ui::snapshot (display);
+        EXPECT_GT (ui::countPixelsNear (after, juzi::JuziLookAndFeel::highlight, 20),
+                   ui::countPixelsNear (before[l], juzi::JuziLookAndFeel::highlight, 20));
+    }
 }

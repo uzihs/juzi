@@ -15,6 +15,8 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
                             int /*currentPitchWheelPosition*/)
 {
     level = velocity;
+    lastOutputMagnitude = 0.0f;
+    renderedSinceStart = false;
 
     auto frequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
 
@@ -77,7 +79,8 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         {
             const auto& src = modSources[s];
             float signal = 0.0f;
-            auto vcaAmt = modAmounts[s][static_cast<size_t> (ModDest::Vca)];
+            const auto vcaAmt = modAmounts[s][static_cast<size_t> (ModDest::Vca)].getNextValue ();
+            const auto filterAmt = modAmounts[s][static_cast<size_t> (ModDest::Filter)].getNextValue ();
 
             switch (src.type)
             {
@@ -93,29 +96,33 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             if (std::fpclassify (vcaAmt) != FP_ZERO)
                 vcaGain *= (1.0f - vcaAmt) + vcaAmt * signal;
 
-            filterMod += signal * modAmounts[s][static_cast<size_t> (ModDest::Filter)];
+            filterMod += signal * filterAmt;
         }
 
         vcaGain = juce::jlimit (0.0f, 1.0f, vcaGain);
 
-        const float noiseSample = noiseLevel > 0.0f ? noiseRandom.nextFloat () * 2.0f - 1.0f : 0.0f;
-        float rawSample = noiseSample * noiseLevel;
+        const auto currentNoiseLevel = noiseLevel.getNextValue ();
+        const float noiseSample = currentNoiseLevel > 0.0f ? noiseRandom.nextFloat () * 2.0f - 1.0f : 0.0f;
+        float rawSample = noiseSample * currentNoiseLevel;
         for (size_t o = 0; o < numOscs; ++o)
-            rawSample += oscillators[o].getNextSample () * oscLevels[o];
+            rawSample += oscillators[o].getNextSample () * oscLevels[o].getNextValue ();
 
         // VCF: filter the raw oscillator signal before VCA gain
+        const auto baseCutoff = baseCutoffHz.getNextValue ();
         float filteredSample = rawSample;
         if (filterPrepared && filterActive)
         {
             filterMod = juce::jlimit (-1.0f, 1.0f, filterMod);
-            auto modulatedCutoff = (filterMod >= 0.0f) ? baseCutoffHz + filterMod * (20000.0f - baseCutoffHz)
-                                                       : baseCutoffHz + filterMod * (baseCutoffHz - 20.0f);
+            auto modulatedCutoff = (filterMod >= 0.0f) ? baseCutoff + filterMod * (20000.0f - baseCutoff)
+                                                       : baseCutoff + filterMod * (baseCutoff - 20.0f);
             filter.setCutoffFrequency (juce::jlimit (20.0f, 20000.0f, modulatedCutoff));
             filteredSample = filter.processSample (0, rawSample);
         }
 
         // VCA: apply amplitude envelope after filter
         auto currentSample = filteredSample * level * vcaGain;
+        lastOutputMagnitude = std::abs (currentSample);
+        renderedSinceStart = true;
 
         for (int channel = 0; channel < outputBuffer.getNumChannels (); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
@@ -136,7 +143,16 @@ void SynthVoice::setAdsrParameters (size_t index, const juce::ADSR::Parameters& 
 
 void SynthVoice::setModAmounts (const std::array<std::array<float, numModDests>, numModSources>& amounts)
 {
-    modAmounts = amounts;
+    const auto voiceActive = isVoiceActive ();
+    for (size_t source = 0; source < numModSources; ++source)
+        for (size_t destination = 0; destination < numModDests; ++destination)
+        {
+            auto& amount = modAmounts[source][destination];
+            if (voiceActive)
+                amount.setTargetValue (amounts[source][destination]);
+            else
+                amount.setCurrentAndTargetValue (amounts[source][destination]);
+        }
 }
 
 void SynthVoice::setOscWaveShape (size_t index, WaveShape shape)
@@ -147,9 +163,17 @@ void SynthVoice::setOscWaveShape (size_t index, WaveShape shape)
 
 void SynthVoice::setMixLevels (float osc1, float osc2, float noise)
 {
-    oscLevels[0] = osc1;
-    oscLevels[1] = osc2;
-    noiseLevel = noise;
+    const auto voiceActive = isVoiceActive ();
+    const auto setLevel = [voiceActive] (auto& smoothLevel, float target)
+    {
+        if (voiceActive)
+            smoothLevel.setTargetValue (target);
+        else
+            smoothLevel.setCurrentAndTargetValue (target);
+    };
+    setLevel (oscLevels[0], osc1);
+    setLevel (oscLevels[1], osc2);
+    setLevel (noiseLevel, noise);
 }
 
 void SynthVoice::setFilterType (FilterType type)
@@ -175,12 +199,23 @@ void SynthVoice::setFilterType (FilterType type)
 
 void SynthVoice::setCutoffFrequency (float frequencyHz)
 {
-    baseCutoffHz = frequencyHz;
-    filter.setCutoffFrequency (frequencyHz);
+    if (isVoiceActive ())
+        baseCutoffHz.setTargetValue (frequencyHz);
+    else
+        baseCutoffHz.setCurrentAndTargetValue (frequencyHz);
 }
 
 void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
 {
+    constexpr double smoothingTimeSeconds = 0.01;
+    baseCutoffHz.reset (sampleRate, smoothingTimeSeconds);
+    for (auto& source : modAmounts)
+        for (auto& amount : source)
+            amount.reset (sampleRate, smoothingTimeSeconds);
+    for (auto& levelToSmooth : oscLevels)
+        levelToSmooth.reset (sampleRate, smoothingTimeSeconds);
+    noiseLevel.reset (sampleRate, smoothingTimeSeconds);
+
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
     spec.maximumBlockSize = static_cast<juce::uint32> (samplesPerBlock);

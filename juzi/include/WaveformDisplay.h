@@ -17,7 +17,7 @@ public:
     WaveformDisplay () { startTimerHz (30); }
     ~WaveformDisplay () override { stopTimer (); }
 
-    // Queue samples received from the editor timer for the next repaint.
+    // Called on the message thread after draining the processor's sample queue.
     void pushSamples (const float* data, int numSamples)
     {
         // The split into two regions handles the circular buffer wrap — e.g., if the write position is near the end of
@@ -95,10 +95,11 @@ private:
         g.strokePath (path, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    // The index manager tracks read/write positions but holds no data itself.
+    // The lock-free index manager (juce::AbstractFifo). It tracks read/write positions but holds no
+    // data itself. It separates samples pending display from samples consumed by paint.
     juce::AbstractFifo fifo{ringBufferSize};
 
-    // The editor timer writes samples via pushSamples; paint drains them on the same message thread.
+    // The message thread writes into this buffer via pushSamples and reads it in paint.
     std::array<float, ringBufferSize> ringBuffer{};
 
     // A private scratch buffer used only by the UI thread in paint. It linearizes the data read
