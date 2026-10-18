@@ -34,6 +34,24 @@ The workflow builds the AU, VST3, and standalone targets, packages them into
 `Juzi-macOS.pkg`, and attaches the installer to a GitHub Release. It also creates
 or updates the repository's `Release` label. Use a new version tag for each release.
 
+To create the same installer locally on macOS, without pushing a tag:
+
+```bash
+scripts/package-macos.sh          # defaults to the project's version
+scripts/package-macos.sh 0.3.1    # explicit installer version, like a release tag
+```
+
+The workflow and local command share this script. It configures the Release preset,
+builds universal AU, VST3, and standalone products, and writes
+`release-build/Juzi-macOS.pkg`. The installer targets `/Applications` and the
+system AU/VST3 plugin folders; the script does not install it. The package is
+unsigned and unnotarized, matching the existing workflow. An explicit version
+changes the installer metadata, not the app's compiled version.
+Temporary staging files are cleaned up and the existing build number is restored,
+including uncommitted edits. As with normal JUCE builds, plugins may be copied to
+your user plugin folders during the build. Set `JUZI_BUILD_JOBS` to override the
+default of 3 parallel jobs. See `scripts/package-macos.sh --help` for prerequisites.
+
 ## CI quality checks
 
 Every push and pull request runs clang-format 18, Linux and macOS builds of
