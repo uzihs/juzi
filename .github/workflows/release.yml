@@ -19,13 +19,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Configure Release build
-        run: cmake --preset release
-
-      - name: Build AU, VST3, and standalone
-        run: cmake --build release-build --config Release --target Juzi_All --parallel 3
-
-      - name: Package installer
+      - name: Build and package installer
         shell: bash
         run: |
           set -euo pipefail
@@ -36,32 +30,7 @@ jobs:
             exit 1
           fi
 
-          find_artifact() {
-            local artifact
-            artifact="$(find release-build -type d -name "$1" -print -quit)"
-            if [[ -z "$artifact" ]]; then
-              echo "Could not find built artifact: $1" >&2
-              exit 1
-            fi
-            printf '%s' "$artifact"
-          }
-
-          package_root="$RUNNER_TEMP/juzi-pkgroot"
-          mkdir -p \
-            "$package_root/Applications" \
-            "$package_root/Library/Audio/Plug-Ins/Components" \
-            "$package_root/Library/Audio/Plug-Ins/VST3"
-
-          cp -R "$(find_artifact Juzi.app)" "$package_root/Applications/"
-          cp -R "$(find_artifact Juzi.component)" "$package_root/Library/Audio/Plug-Ins/Components/"
-          cp -R "$(find_artifact Juzi.vst3)" "$package_root/Library/Audio/Plug-Ins/VST3/"
-
-          pkgbuild \
-            --root "$package_root" \
-            --identifier com.juziaudio.juzi \
-            --version "$version" \
-            --install-location / \
-            "$RUNNER_TEMP/Juzi-macOS.pkg"
+          scripts/package-macos.sh "$version"
 
       - name: Create GitHub release
         env:
@@ -71,6 +40,6 @@ jobs:
             --color 5319e7 \
             --description "Release-related work" \
             --force
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/Juzi-macOS.pkg" \
+          gh release create "$GITHUB_REF_NAME" "release-build/Juzi-macOS.pkg" \
             --title "$GITHUB_REF_NAME" \
             --generate-notes
