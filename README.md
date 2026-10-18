@@ -15,6 +15,12 @@ build/test/JuziTest --gtest_filter='Preset*'
 Build all, without tests: cmake --build build --target Juzi_All --parallel
 Build only standalone: cmake --build build --target Juzi_Standalone --parallel
 
+The standalone app uses the original Dual Waves artwork in
+[`resources/juzi-icon.svg`](resources/juzi-icon.svg), matching the UI's navy,
+orange, and blue palette. JUCE's `ICON_BIG` build setting generates the required
+app-icon resolutions from this vector source, including the macOS bundle icon.
+After changing the artwork, reconfigure CMake and rebuild the standalone target.
+
 ## Creating a macOS release
 
 Push a version tag in `vMAJOR.MINOR.PATCH` format to trigger the macOS release workflow:
