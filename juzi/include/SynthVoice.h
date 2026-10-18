@@ -37,6 +37,8 @@ public:
     void setActiveVoiceBuffers (int* countBuffer, float* gainBuffer, int startSample);
     void setPolyphonicAttackFloor (bool shouldApply);
     void setFrequency (double frequencyHz);
+    float getLastOutputMagnitude () const noexcept { return lastOutputMagnitude; }
+    bool hasRenderedSinceStart () const noexcept { return renderedSinceStart; }
 
     Lfo& getLfo (size_t index);
 
@@ -44,20 +46,21 @@ private:
     std::array<juce::ADSR, numAdsrs> adsrs;
     std::array<juce::ADSR::Parameters, numAdsrs> adsrParams{{{0.1f, 0.1f, 0.8f, 0.3f}, {0.1f, 0.1f, 0.8f, 0.3f}}};
 
-    std::array<std::array<float, numModDests>, numModSources> modAmounts{
-        {{{0.0f, 0.0f}}, {{0.0f, 0.0f}}, {{0.0f, 0.0f}}, {{0.0f, 0.0f}}}};
+    std::array<std::array<juce::SmoothedValue<float>, numModDests>, numModSources> modAmounts;
 
     std::array<WaveShape, numOscs> oscShapes = {WaveShape::Sine, WaveShape::Sine};
     std::array<Oscillator, numOscs> oscillators;
-    std::array<float, numOscs> oscLevels = {1.0f, 0.0f};
-    float noiseLevel = 0.0f;
+    std::array<juce::SmoothedValue<float>, numOscs> oscLevels{{1.0f, 0.0f}};
+    juce::SmoothedValue<float> noiseLevel{0.0f};
     juce::Random noiseRandom;
     float level = 0.0f;
+    float lastOutputMagnitude = 0.0f;
+    bool renderedSinceStart = false;
 
     juce::dsp::StateVariableTPTFilter<float> filter;
     bool filterPrepared = false;
     bool filterActive = false;
-    float baseCutoffHz = 20000.0f;
+    juce::SmoothedValue<float> baseCutoffHz{20000.0f};
     int* activeVoiceCountBuffer = nullptr;
     int activeVoiceCountBufferStart = 0;
     float* activeVoiceGainBuffer = nullptr;

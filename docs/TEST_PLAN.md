@@ -111,8 +111,11 @@ scripts/coverage.sh                          # measure code coverage; report in 
 
 ### 3. Processor behaviour
 
-**`PluginProcessor` ✅ (`PluginProcessorTest.cpp`)**
-- Processing shorter and oversized blocks preserves the prepared LFO display buffer's size and storage.
+**`PluginProcessorTest` / `VisualisationBuffer` ✅ (`PluginProcessorTest.cpp`, `VisualisationBufferTest.cpp`)**
+- Display samples are available without an editor and match output audio and LFO oscillators.
+- LFO samples remain continuous between 30 Hz display updates at 192 kHz.
+- Display scratch storage stays fixed for short and oversized blocks.
+- Sample queues preserve order across partial reads and wraparound, safely handle empty transfers, and drop new samples when full.
 
 **`ProcessorLifecycle` ✅**
 - Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
@@ -128,7 +131,7 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - Velocity 0 acts as note-off.
 - Omni note-on; channel-specific note-off.
 - Sustain pedal; CC120/CC123.
-- 8-voice polyphony mixes linearly; the 9th note steals the oldest unprotected voice.
+- 8-voice polyphony mixes linearly; the 9th note steals the quietest unprotected voice without a click.
 - On-screen keyboard notes are injected.
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
@@ -186,8 +189,8 @@ scripts/coverage.sh                          # measure code coverage; report in 
 
 **`Editor` ✅ (`EditorTest.cpp`)**
 - Size 900×760.
-- Opening and closing the editor 20 times is safe.
-- Visualiser hooks are set and cleared.
+- Opening and closing the editor 20 times while audio processing continues is safe.
+- Display sample queues belong to the processor; the editor polls them on the message thread.
 - Background colour.
 - All controls lie inside the window, can be reached with the mouse and don't overlap.
 - Minimum control sizes.
@@ -218,8 +221,9 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - The ADSR display draws its sustain plateau at the right height.
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
+- The editor timer drains both oscilloscope and LFO sample queues.
 
-### 6. Known issues (`KnownIssuesTest.cpp`)
+### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), open ones are `DISABLED_`)
 
 Polyphonic output is limited to full scale by a linked master limiter. Single notes below the
 ceiling retain their original level, and voices continue to sum linearly when limiting is inactive.
@@ -229,14 +233,20 @@ The remaining disabled acceptance tests describe open bugs and are expected to f
 | Test | Issue |
 |---|---|
 | Retriggering the same note doesn't build up | #17 |
-| Voice stealing is click-free and doesn't allocate | voice stealing (`juce::Synthesiser`) |
 | No stuck on-screen-keyboard note after re-prepare | #63 |
 | Pitch bend and mod wheel respond | #64 |
 | No audible aliasing on high saw notes | #7 |
 | Default parameter state has an envelope (no click) | default state vs Init |
-| Volume and mixer changes are smoothed (no zipper noise) | — |
 | Presets with missing parameters reset them to defaults | — |
 | Filter stays stable at low sample rates | to confirm |
+
+Fixed bugs keep their test here, enabled, as a regression guard:
+
+| Test | Issue |
+|---|---|
+| Volume and mixer changes are smoothed (no zipper noise) | #14 |
+| Filter cutoff changes are smoothed | #14 |
+| Modulation amount changes are smoothed | #14 |
 
 ## CI recommendations
 

@@ -18,6 +18,11 @@ void setDoubleClickDefault (juce::Slider& slider, juce::AudioProcessorValueTreeS
 }
 } // namespace
 
+juce::AudioProcessorEditor* PluginProcessor::createEditor ()
+{
+    return std::make_unique<PluginEditor> (*this).release ();
+}
+
 class ControlsPanel final : public juce::Component
 {
 public:
