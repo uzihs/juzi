@@ -76,7 +76,9 @@ TEST_F (EditorTestFixture, ManualMelodyHelperPlaysAndLoopsNotesOnTheKeyboard)
 
         EXPECT_TRUE (processor->keyboardState.isNoteOn (1, melody[i]));
         if (i > 0)
+        {
             EXPECT_FALSE (processor->keyboardState.isNoteOn (1, melody[i - 1]));
+        }
     }
 
     helper.nextStepTimeMs = 0.0;
