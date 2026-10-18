@@ -87,7 +87,7 @@ juce_add_plugin(Juzi
   PLUGIN_CODE           Juzi
   FORMATS               AU Standalone VST3
   PRODUCT_NAME          "Juzi"
-  ICON_BIG              "${CMAKE_CURRENT_SOURCE_DIR}/resources/juzi-icon.svg"
+  ICON_BIG              "${CMAKE_CURRENT_SOURCE_DIR}/resources/juzi-icon.png"
   COPY_PLUGIN_AFTER_BUILD TRUE
 )
 
