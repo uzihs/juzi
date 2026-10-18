@@ -65,6 +65,19 @@ TEST_F (EditorTestFixture, OscilloscopeReceivesTheProcessorOutputEndToEnd)
     EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::accentBright, 20), 0);
 }
 
+TEST_F (EditorTestFixture, TimerPullsScopeAndLfoSamplesFromTheProcessor)
+{
+    juce::AudioBuffer<float> audio (2, 1024);
+    juce::MidiBuffer midi;
+    processor->processBlock (audio, midi);
+    ui::pumpMessages (100);
+
+    std::array<float, 1024> samples{};
+    EXPECT_EQ (processor->oscDisplaySamples.popSamples (samples.data (), 1024), 0);
+    for (auto& lfo : processor->lfoDisplaySamples)
+        EXPECT_EQ (lfo.popSamples (samples.data (), 1024), 0);
+}
+
 TEST_F (EditorTestFixture, LfoDisplaysUpdateOnlyOnTheMessageThread)
 {
     setPlainParameter (*processor, "lfoRate1", 20.0f);

@@ -6,6 +6,7 @@
 #include "helpers/UiDriver.h"
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <thread>
@@ -62,16 +63,28 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
 TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyDuringAudioProcessing)
 {
     editor.reset ();
-    std::atomic<bool> finished{false};
-    std::thread audioThread (
-        [this, &finished]
+    std::atomic<int> processedBlocks{0};
+    std::jthread audioThread (
+        [this, &processedBlocks] (std::stop_token stop)
         {
             juce::AudioBuffer<float> audio (2, 512);
             juce::MidiBuffer midi;
-            while (!finished.load ())
+            midi.addEvent (juce::MidiMessage::noteOn (1, 69, 1.0f), 0);
+            while (!stop.stop_requested ())
+            {
                 processor->processBlock (audio, midi);
+                midi.clear ();
+                ++processedBlocks;
+                processedBlocks.notify_one ();
+            }
         });
 
+    auto waitForAudioBlock = [&processedBlocks]
+    {
+        const auto previous = processedBlocks.load ();
+        processedBlocks.wait (previous);
+    };
+    waitForAudioBlock ();
     for (int i = 0; i < 20; ++i)
     {
         auto instance =
@@ -79,10 +92,18 @@ TEST_F (EditorFixture, CanOpenAndCloseRepeatedlyDuringAudioProcessing)
         EXPECT_NE (instance, nullptr);
         if (instance != nullptr)
             PluginEditorTestAccess::updateVisualisers (*instance);
+        waitForAudioBlock ();
         instance.reset ();
+        waitForAudioBlock ();
     }
-    finished.store (true);
+    audioThread.request_stop ();
     audioThread.join ();
+    EXPECT_GT (processedBlocks.load (), 40);
+
+    std::array<float, 512> samples{};
+    EXPECT_GT (processor->oscDisplaySamples.popSamples (samples.data (), 512), 0);
+    for (auto& lfo : processor->lfoDisplaySamples)
+        EXPECT_GT (lfo.popSamples (samples.data (), 512), 0);
 }
 
 TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)

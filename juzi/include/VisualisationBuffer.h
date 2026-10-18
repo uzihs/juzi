@@ -11,7 +11,8 @@ namespace juzi
 class VisualisationBuffer
 {
 public:
-    static constexpr int capacity = 4096;
+    // Allow more than two 30 Hz display intervals at 192 kHz.
+    static constexpr int capacity = 16384;
     VisualisationBuffer () = default;
 
     int pushSamples (const float* data, int numSamples) noexcept

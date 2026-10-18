@@ -1,5 +1,4 @@
 #include "../include/PluginProcessor.h"
-#include "../include/PluginEditor.h"
 #include "../include/SynthSound.h"
 #include "../include/SynthVoice.h"
 #include <algorithm>
@@ -219,11 +218,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             remaining -= numSamples;
         }
     }
-}
-
-juce::AudioProcessorEditor* PluginProcessor::createEditor ()
-{
-    return std::make_unique<PluginEditor> (*this).release ();
 }
 
 bool PluginProcessor::hasEditor () const

@@ -111,8 +111,11 @@ scripts/coverage.sh                          # measure code coverage; report in 
 
 ### 3. Processor behaviour
 
-**`PluginProcessor` ✅ (`PluginProcessorTest.cpp`)**
-- Processing shorter and oversized blocks preserves the prepared LFO display buffer's size and storage.
+**`PluginProcessorTest` / `VisualisationBuffer` ✅ (`PluginProcessorTest.cpp`, `VisualisationBufferTest.cpp`)**
+- Display samples are available without an editor and match output audio and LFO oscillators.
+- LFO samples remain continuous between 30 Hz display updates at 192 kHz.
+- Display scratch storage stays fixed for short and oversized blocks.
+- Sample queues preserve order across partial reads and wraparound, safely handle empty transfers, and drop new samples when full.
 
 **`ProcessorLifecycle` ✅**
 - Capabilities: name, MIDI in, no MIDI out, stereo output, tail, programs.
@@ -186,8 +189,8 @@ scripts/coverage.sh                          # measure code coverage; report in 
 
 **`Editor` ✅ (`EditorTest.cpp`)**
 - Size 900×760.
-- Opening and closing the editor 20 times is safe.
-- Visualiser hooks are set and cleared.
+- Opening and closing the editor 20 times while audio processing continues is safe.
+- Display sample queues belong to the processor; the editor polls them on the message thread.
 - Background colour.
 - All controls lie inside the window, can be reached with the mouse and don't overlap.
 - Minimum control sizes.
@@ -218,6 +221,7 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - The ADSR display draws its sustain plateau at the right height.
 - The oscilloscope draws a trace only when it has enough samples.
 - Oscilloscope end to end.
+- The editor timer drains both oscilloscope and LFO sample queues.
 
 ### 6. Known issues (`KnownIssues` ✅ (`KnownIssuesTest.cpp`), open ones are `DISABLED_`)
 
