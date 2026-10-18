@@ -14,6 +14,11 @@ struct PluginEditorTestAccess
     static auto& cutoffSlider (PluginEditor& editor) { return editor.cutoffSlider; }
     static auto& adsrs (PluginEditor& editor) { return editor.adsrControls; }
     static auto& lfos (PluginEditor& editor) { return editor.lfoControls; }
+    static auto& manualTestHelpers (PluginEditor& editor) { return editor.manualTestHelpers; }
+    static void updateManualTestHelpers (PluginEditor& editor)
+    {
+        editor.updateManualTestHelpers (juce::Time::getMillisecondCounterHiRes ());
+    }
     static auto& modulationSliders (PluginEditor& editor) { return editor.modSliders; }
     static auto& modulationHeaders (PluginEditor& editor) { return editor.modDestHeaders; }
     static auto& modulationRows (PluginEditor& editor) { return editor.modSourceRowLabels; }

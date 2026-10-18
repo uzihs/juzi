@@ -118,6 +118,8 @@ void ModMatrixPanel::addControls ()
     for (auto& row : editor.modSliders)
         for (auto& slider : row)
             addAndMakeVisible (slider);
+    for (auto& helper : editor.manualTestHelpers)
+        addAndMakeVisible (helper.button);
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p)
@@ -382,6 +384,27 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
     }
 
+    for (size_t i = 0; i < manualTestHelpers.size (); ++i)
+    {
+        auto& helper = manualTestHelpers[i];
+        helper.button.setButtonText ("Manual Tests Helper " + juce::String (i + 1));
+        helper.button.onClick = [this, i]
+        {
+            auto& activeHelper = manualTestHelpers[i];
+            if (activeHelper.button.getToggleState ())
+            {
+                activeHelper.step = 0;
+                activeHelper.nextStepTimeMs = 0.0;
+            }
+            else
+            {
+                stopManualTestHelper (activeHelper);
+                activeHelper.step = 0;
+                activeHelper.nextStepTimeMs = 0.0;
+            }
+        };
+    }
+
     // --- Oscilloscope (triggered live display) ---
     addAndMakeVisible (oscVisualiser);
 
@@ -406,6 +429,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 PluginEditor::~PluginEditor ()
 {
     stopTimer ();
+    for (auto& helper : manualTestHelpers)
+        stopManualTestHelper (helper);
     processorRef.presetManager.removeChangeListener (this);
 
     setLookAndFeel (nullptr);
@@ -413,6 +438,8 @@ PluginEditor::~PluginEditor ()
 
 void PluginEditor::timerCallback ()
 {
+    updateManualTestHelpers (juce::Time::getMillisecondCounterHiRes ());
+
     std::array<float, VisualisationBuffer::capacity> samples;
     const auto count = processorRef.oscDisplaySamples.popSamples (samples.data (), static_cast<int> (samples.size ()));
     if (count > 0)
@@ -428,6 +455,42 @@ void PluginEditor::timerCallback ()
             lfoControls[l].visualiser.pushBuffer (channels, 1, lfoCount);
         }
     }
+}
+
+void PluginEditor::updateManualTestHelpers (double nowMs)
+{
+    constexpr std::array<std::array<std::array<int, 4>, 4>, 2> phrases{{
+        {{{60, 0, 0, 0}, {62, 0, 0, 0}, {64, 0, 0, 0}, {67, 0, 0, 0}}},
+        {{{48, 52, 55, 72}, {43, 50, 55, 74}, {45, 52, 57, 76}, {43, 50, 55, 79}}},
+    }};
+
+    for (size_t helperIndex = 0; helperIndex < manualTestHelpers.size (); ++helperIndex)
+    {
+        auto& helper = manualTestHelpers[helperIndex];
+        if (!helper.button.getToggleState () || helper.nextStepTimeMs > nowMs)
+            continue;
+
+        stopManualTestHelper (helper);
+
+        const auto& notes = phrases[helperIndex][helper.step];
+        helper.activeNoteCount = helperIndex == 0 ? 1 : notes.size ();
+        for (size_t i = 0; i < helper.activeNoteCount; ++i)
+        {
+            helper.activeNotes[i] = notes[i];
+            processorRef.keyboardState.noteOn (1, notes[i], 0.8f);
+        }
+
+        helper.step = (helper.step + 1) % phrases[helperIndex].size ();
+        helper.nextStepTimeMs = nowMs + 350.0;
+    }
+}
+
+void PluginEditor::stopManualTestHelper (ManualTestHelper& helper)
+{
+    for (size_t i = 0; i < helper.activeNoteCount; ++i)
+        processorRef.keyboardState.noteOff (1, helper.activeNotes[i], 0.0f);
+
+    helper.activeNoteCount = 0;
 }
 
 void PluginEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -806,6 +869,13 @@ void ModMatrixPanel::resized ()
         modSourceRowLabels[e].setBounds (row.removeFromLeft (rowLabelWidth).withHeight (knobSize));
         for (size_t d = 0; d < numModDests; ++d)
             modSliders[e][d].setBounds (row.removeFromLeft (knobSize));
+        modInner.removeFromTop (4);
+    }
+
+    modInner.removeFromTop (4);
+    for (auto& helper : editor.manualTestHelpers)
+    {
+        helper.button.setBounds (modInner.removeFromTop (24));
         modInner.removeFromTop (4);
     }
 }

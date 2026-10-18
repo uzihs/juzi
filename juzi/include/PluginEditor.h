@@ -110,6 +110,16 @@ private:
     static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;
 
+    struct ManualTestHelper
+    {
+        juce::ToggleButton button;
+        std::array<int, 4> activeNotes{};
+        size_t activeNoteCount = 0;
+        size_t step = 0;
+        double nextStepTimeMs = 0.0;
+    };
+    std::array<ManualTestHelper, 2> manualTestHelpers;
+
     // Waveform displays
     WaveformDisplay oscVisualiser;
 
@@ -126,6 +136,8 @@ private:
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
                       juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
                       std::unique_ptr<SliderAttachment>& attachment);
+    void updateManualTestHelpers (double nowMs);
+    void stopManualTestHelper (ManualTestHelper& helper);
     void updateAdsrDisplay (size_t index);
     void timerCallback () override;
 
