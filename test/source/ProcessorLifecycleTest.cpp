@@ -203,14 +203,17 @@ TEST (ProcessorLifecycle, BlocksLargerThanPreparedAreRenderedCorrectly)
 {
     SynthHarness reference (48000.0, 256);
     reference.loadInit ();
-    const auto expected = reference.render (2048.0 / 48000.0, {noteOn (0.0, a4)});
+    const auto events =
+        std::vector<TimedMidi>{noteOn (0.0, a4), noteOn (768.0 / 48000.0, 60), noteOff (1536.0 / 48000.0, 60)};
+    const auto expected = reference.render (2048.0 / 48000.0, events);
 
     // Some hosts exceed the block size they announced; the output must still be right.
     SynthHarness harness (48000.0, 256);
     harness.loadInit ();
     juce::AudioBuffer<float> oversized (2, 2048);
     juce::MidiBuffer midi;
-    midi.addEvent (juce::MidiMessage::noteOn (1, a4, 1.0f), 0);
+    for (const auto& event : events)
+        midi.addEvent (event.message, harness.secondsToSamples (event.timeSeconds));
     harness.processBlock (oversized, midi);
 
     EXPECT_TRUE (juzi::test::allFinite (oversized));

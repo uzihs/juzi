@@ -176,7 +176,6 @@ TEST (MidiHandling, EightVoicesMixLinearlyBelowTheLimiterCeiling)
 
     std::vector<TimedMidi> chord;
     juce::AudioBuffer<float> sumOfSingleNotes;
-    float loudestSingleNote = 0.0f;
 
     for (const auto& [note, velocity] : notes)
     {
@@ -185,9 +184,11 @@ TEST (MidiHandling, EightVoicesMixLinearlyBelowTheLimiterCeiling)
 
         SynthHarness single;
         single.loadInit ();
+        single.setParameter ("attack1", 0.0f);
+        single.setParameter ("decay1", 0.0f);
+        single.setParameter ("sustain1", 1.0f);
         single.setParameter ("outputVolume", -24.0f);
         const auto output = single.render (1.0, {noteOn (0.0, note, velocity), noteOff (0.6, note)});
-        loudestSingleNote = std::max (loudestSingleNote, peak (output));
 
         if (sumOfSingleNotes.getNumSamples () == 0)
             sumOfSingleNotes.makeCopyOf (output);
@@ -198,19 +199,23 @@ TEST (MidiHandling, EightVoicesMixLinearlyBelowTheLimiterCeiling)
 
     SynthHarness harness;
     harness.loadInit ();
+    harness.setParameter ("attack1", 0.0f);
+    harness.setParameter ("decay1", 0.0f);
+    harness.setParameter ("sustain1", 1.0f);
     harness.setParameter ("outputVolume", -24.0f);
     const auto output = harness.render (1.0, chord);
 
     ASSERT_EQ (output.getNumSamples (), sumOfSingleNotes.getNumSamples ());
     float maxError = 0.0f;
+    const auto actual = view (output, sampleRate, 0.2, 0.5);
+    const auto expected = view (sumOfSingleNotes, sampleRate, 0.2, 0.5);
 
-    for (int channel = 0; channel < output.getNumChannels (); ++channel)
-        for (int i = 0; i < output.getNumSamples (); ++i)
-            maxError =
-                std::max (maxError, std::abs (output.getSample (channel, i) - sumOfSingleNotes.getSample (channel, i)));
+    for (int i = 0; i < actual.numSamples; ++i)
+        maxError =
+            std::max (maxError, std::abs (actual.data[i] - expected.data[i] / static_cast<float> (notes.size ())));
 
     EXPECT_LT (maxError, 1.0e-5f);
-    EXPECT_GT (peak (output), loudestSingleNote);
+    EXPECT_LE (peak (output), 1.0f);
     EXPECT_LT (peak (output), 1.0f) << "the limiter should remain inactive below full scale";
 }
 

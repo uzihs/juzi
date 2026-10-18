@@ -173,6 +173,7 @@ TEST (Modulation, LfoRestartsOnEachNote)
     harness.setParameter ("lfoDepth1", 1.0f);
     harness.setParameter ("modLFO1ToVCA", 1.0f);
     harness.setParameter ("release1", 0.01f);
+    harness.setParameter ("release2", 0.01f);
 
     const auto secondStart = harness.secondsToSamples (0.2);
     const auto output =

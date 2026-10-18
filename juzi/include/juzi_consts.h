@@ -26,6 +26,7 @@ inline const juce::StringArray filterTypeNames{"Off", "Low Pass", "High Pass", "
 static constexpr size_t numOscs = 2;
 static constexpr int numAdsrs = 2;
 static constexpr int numLfos = 2;
+inline constexpr float polyphonyHeadroomRampSeconds = 0.01f;
 inline const juce::StringArray modSourceNames{"ADSR1", "ADSR2", "LFO1", "LFO2"};
 
 enum class ModSourceType

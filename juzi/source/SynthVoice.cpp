@@ -1,5 +1,6 @@
 #include "../include/SynthVoice.h"
 #include "../include/juzi_consts.h"
+#include <algorithm>
 #include <cstddef>
 #include <cmath>
 
@@ -30,8 +31,12 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
 
     for (auto& adsr : adsrs)
     {
+        const auto adsrIndex = static_cast<size_t> (&adsr - adsrs.data ());
         adsr.setSampleRate (getSampleRate ());
-        adsr.setParameters (adsrParams[static_cast<size_t> (&adsr - adsrs.data ())]);
+        auto params = adsrParams[adsrIndex];
+        if (polyphonicAttackFloor && modAmounts[adsrIndex][static_cast<size_t> (ModDest::Vca)].getTargetValue () > 0.0f)
+            params.attack = std::max (params.attack, 2.0f * polyphonyHeadroomRampSeconds);
+        adsr.setParameters (params);
         adsr.noteOn ();
     }
 
@@ -69,6 +74,16 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
+        bool activeBeforeSample = false;
+        for (const auto& adsr : adsrs)
+            activeBeforeSample = activeBeforeSample || adsr.isActive ();
+
+        if (!activeBeforeSample)
+        {
+            clearCurrentNote ();
+            break;
+        }
+
         // VCA starts at full gain; mod sources can only reduce it (multiplicative).
         // ADSR→VCA: lerps from 1.0 (no effect) to signal (full effect) based on amount.
         // LFO→VCA:  same wet/dry approach.
@@ -126,14 +141,23 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
 
         for (int channel = 0; channel < outputBuffer.getNumChannels (); ++channel)
             outputBuffer.addSample (channel, startSample + sample, currentSample);
+
+        bool activeAfterSample = false;
+        for (const auto& adsr : adsrs)
+            activeAfterSample = activeAfterSample || adsr.isActive ();
+
+        if (activeVoiceCountBuffer != nullptr && vcaGain > 0.0f && (activeBeforeSample || activeAfterSample))
+        {
+            ++activeVoiceCountBuffer[startSample + sample - activeVoiceCountBufferStart];
+            activeVoiceGainBuffer[startSample + sample - activeVoiceGainBufferStart] += vcaGain;
+        }
+
+        if (!activeAfterSample)
+        {
+            clearCurrentNote ();
+            break;
+        }
     }
-
-    bool anyActive = false;
-    for (const auto& adsr : adsrs)
-        anyActive = anyActive || adsr.isActive ();
-
-    if (!anyActive)
-        clearCurrentNote ();
 }
 
 void SynthVoice::setAdsrParameters (size_t index, const juce::ADSR::Parameters& params)
@@ -222,6 +246,19 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     spec.numChannels = 1;
     filter.prepare (spec);
     filterPrepared = true;
+}
+
+void SynthVoice::setActiveVoiceBuffers (int* countBuffer, float* gainBuffer, int startSample)
+{
+    activeVoiceCountBuffer = countBuffer;
+    activeVoiceGainBuffer = gainBuffer;
+    activeVoiceCountBufferStart = startSample;
+    activeVoiceGainBufferStart = startSample;
+}
+
+void SynthVoice::setPolyphonicAttackFloor (bool shouldApply)
+{
+    polyphonicAttackFloor = shouldApply;
 }
 
 Lfo& SynthVoice::getLfo (size_t index)

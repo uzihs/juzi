@@ -52,16 +52,28 @@ public:
     std::array<VisualisationBuffer, numLfos> lfoDisplaySamples;
 
 private:
-    friend struct PluginProcessorTestAccess;
-
-    class ClickAwareSynthesiser final : public juce::Synthesiser
+    class HeadroomSynthesiser final : public juce::Synthesiser
     {
+    public:
+        explicit HeadroomSynthesiser (PluginProcessor& owner);
+
     protected:
+        void renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
         juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay, int midiChannel,
                                                   int midiNoteNumber) const override;
+
+    private:
+        PluginProcessor& owner;
     };
 
-    ClickAwareSynthesiser synthesiser;
+    friend struct PluginProcessorTestAccess;
+
+    HeadroomSynthesiser synthesiser;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polyphonyHeadroom;
+    std::vector<int> activeVoiceCounts;
+    std::vector<float> activeVoiceGains;
+    int previousActiveVoiceCount = 0;
+    float sourceLevelBound = 0.0f;
     juce::SmoothedValue<float> outputGain{0.8f};
 
     // Typed, non-owning pointers to the voices owned by synthesiser, filled once in the constructor.

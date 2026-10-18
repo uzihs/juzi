@@ -34,6 +34,8 @@ public:
     void setFilterType (FilterType type);
     void setCutoffFrequency (float frequencyHz);
     void prepareFilter (double sampleRate, int samplesPerBlock);
+    void setActiveVoiceBuffers (int* countBuffer, float* gainBuffer, int startSample);
+    void setPolyphonicAttackFloor (bool shouldApply);
     void setFrequency (double frequencyHz);
     float getLastOutputMagnitude () const noexcept { return lastOutputMagnitude; }
     bool hasRenderedSinceStart () const noexcept { return renderedSinceStart; }
@@ -59,6 +61,11 @@ private:
     bool filterPrepared = false;
     bool filterActive = false;
     juce::SmoothedValue<float> baseCutoffHz{20000.0f};
+    int* activeVoiceCountBuffer = nullptr;
+    int activeVoiceCountBufferStart = 0;
+    float* activeVoiceGainBuffer = nullptr;
+    int activeVoiceGainBufferStart = 0;
+    bool polyphonicAttackFloor = false;
 
     std::array<Lfo, numLfos> lfos;
 };
