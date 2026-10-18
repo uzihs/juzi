@@ -59,6 +59,7 @@ TEST_F (EditorTestFixture, ManualMelodyHelperPlaysAndLoopsNotesOnTheKeyboard)
     auto& helpers = PluginEditorTestAccess::manualTestHelpers (*editor);
     auto& helper = helpers[0];
 
+    EXPECT_NE (dynamic_cast<juce::TextButton*> (&helper.button), nullptr);
     EXPECT_EQ (helper.button.getButtonText (), "Manual Tests Helper 1");
     EXPECT_GT (helper.button.getY (), PluginEditorTestAccess::modulationSliders (*editor).back ().back ().getBottom ());
     ASSERT_TRUE (mouse.click (helper.button));
@@ -96,6 +97,7 @@ TEST_F (EditorTestFixture, ManualHarmonyHelperPlaysAndReleasesAChordAndMelody)
     ui::Mouse mouse (*editor);
     auto& helper = PluginEditorTestAccess::manualTestHelpers (*editor)[1];
 
+    EXPECT_NE (dynamic_cast<juce::TextButton*> (&helper.button), nullptr);
     EXPECT_EQ (helper.button.getButtonText (), "Manual Tests Helper 2");
     ASSERT_TRUE (mouse.click (helper.button));
     EXPECT_TRUE (helper.button.getToggleState ());
@@ -109,6 +111,130 @@ TEST_F (EditorTestFixture, ManualHarmonyHelperPlaysAndReleasesAChordAndMelody)
     EXPECT_FALSE (helper.button.getToggleState ());
     for (const auto note : chordAndMelody)
         EXPECT_FALSE (processor->keyboardState.isNoteOn (1, note));
+}
+
+TEST_F (EditorTestFixture, ManualHelperControlsAreAnchoredToTheBottomOfThePanel)
+{
+    auto& helpers = PluginEditorTestAccess::manualTestHelpers (*editor);
+    const auto matrixBottom = PluginEditorTestAccess::modulationSliders (*editor).back ().back ().getBottom ();
+
+    auto* panel = helpers[0].button.getParentComponent ();
+    ASSERT_NE (panel, nullptr);
+    EXPECT_EQ (helpers[0].button.getY (), panel->getHeight () - 6 - 142);
+    EXPECT_GT (helpers[0].button.getY (), matrixBottom);
+    EXPECT_EQ (helpers[0].button.getHeight (), 24);
+    EXPECT_EQ (helpers[1].button.getY () - helpers[0].button.getBottom (), 4);
+    EXPECT_EQ (helpers[1].button.getHeight (), 24);
+    for (auto* slider : ui::findAll<juce::Slider> (*panel))
+        if (slider->getName () == "Helper Rate")
+            EXPECT_EQ (slider->getBottom (), panel->getHeight () - 6);
+}
+
+TEST_F (EditorTestFixture, ManualHelperButtonsShowAnOrangeBackgroundOnlyWhenOn)
+{
+    ui::Mouse mouse (*editor);
+    for (auto& helper : PluginEditorTestAccess::manualTestHelpers (*editor))
+    {
+        const auto countOrangePixels = [&helper]
+        { return ui::countPixelsNear (ui::snapshot (helper.button), juzi::JuziLookAndFeel::accent, 45); };
+        EXPECT_LT (countOrangePixels (), 20);
+        ASSERT_TRUE (mouse.click (helper.button));
+        EXPECT_GT (countOrangePixels (), helper.button.getWidth () * helper.button.getHeight () / 2);
+        ASSERT_TRUE (mouse.click (helper.button));
+        EXPECT_LT (countOrangePixels (), 20);
+    }
+}
+
+TEST_F (EditorTestFixture, ManualHelpersSwitchExclusivelyAndAllowBothOff)
+{
+    ui::Mouse mouse (*editor);
+    auto& helpers = PluginEditorTestAccess::manualTestHelpers (*editor);
+    EXPECT_FALSE (helpers[0].button.getToggleState ());
+    EXPECT_FALSE (helpers[1].button.getToggleState ());
+
+    constexpr std::array<int, 3> selections{0, 1, 0};
+    for (const auto selection : selections)
+    {
+        auto& selected = helpers[static_cast<size_t> (selection)];
+        auto& other = helpers[static_cast<size_t> (1 - selection)];
+        const auto previousNotes = other.activeNotes;
+        const auto previousNoteCount = other.activeNoteCount;
+
+        ASSERT_TRUE (mouse.click (selected.button));
+        EXPECT_TRUE (selected.button.getToggleState ());
+        EXPECT_FALSE (other.button.getToggleState ());
+        EXPECT_EQ (other.activeNoteCount, 0u);
+        for (size_t i = 0; i < previousNoteCount; ++i)
+            EXPECT_FALSE (processor->keyboardState.isNoteOn (1, previousNotes[i]));
+
+        PluginEditorTestAccess::updateManualTestHelpers (*editor);
+        const auto firstNote = selection == 0 ? 60 : 48;
+        EXPECT_TRUE (processor->keyboardState.isNoteOn (1, firstNote));
+    }
+
+    ASSERT_TRUE (mouse.click (helpers[0].button));
+    PluginEditorTestAccess::updateManualTestHelpers (*editor);
+    EXPECT_FALSE (helpers[0].button.getToggleState ());
+    EXPECT_FALSE (helpers[1].button.getToggleState ());
+    EXPECT_FALSE (processor->keyboardState.isNoteOnForChannels (0xffff, 60));
+    EXPECT_FALSE (processor->keyboardState.isNoteOnForChannels (0xffff, 48));
+}
+
+TEST_F (EditorTestFixture, SharedHelperRateKnobIsReachableBelowTheButtons)
+{
+    const auto labels = ui::findLabelsWithText (*editor, "Helper Rate");
+    ASSERT_EQ (labels.size (), 1u);
+    juce::Slider* rate = nullptr;
+    for (auto* slider : ui::findAll<juce::Slider> (*editor))
+        if (slider->getName () == "Helper Rate")
+            rate = slider;
+    ASSERT_NE (rate, nullptr);
+    EXPECT_TRUE (rate->isRotary ());
+    EXPECT_GT (labels[0]->getY (), PluginEditorTestAccess::manualTestHelpers (*editor)[1].button.getBottom ());
+    EXPECT_LE (labels[0]->getBottom (), rate->getY ());
+    EXPECT_EQ (rate->getTextFromValue (2.0), "2.00 steps/s");
+
+    ui::Mouse mouse (*editor);
+    ASSERT_TRUE (ui::moveSliderTo (mouse, *rate, 5.0));
+    EXPECT_NEAR (rate->getValue (), 5.0, 0.2);
+    ASSERT_TRUE (mouse.doubleClick (*rate, ui::getSliderGrabPoint (*rate)));
+    EXPECT_DOUBLE_EQ (rate->getValue (), 1000.0 / 350.0);
+}
+
+TEST_F (EditorTestFixture, SharedHelperRateControlsBothPhrasesWithoutRestartingThem)
+{
+    juce::Slider* rate = nullptr;
+    for (auto* slider : ui::findAll<juce::Slider> (*editor))
+        if (slider->getName () == "Helper Rate")
+            rate = slider;
+    ASSERT_NE (rate, nullptr);
+
+    for (auto& helper : PluginEditorTestAccess::manualTestHelpers (*editor))
+    {
+        helper.button.setToggleState (true, juce::dontSendNotification);
+        helper.nextStepTimeMs = 0.0;
+        helper.step = 0;
+        rate->setValue (1000.0 / 350.0, juce::dontSendNotification);
+        PluginEditorTestAccess::updateManualTestHelpers (*editor, 10000.0);
+        EXPECT_NEAR (helper.nextStepTimeMs, 10350.0, 0.001);
+        EXPECT_EQ (helper.step, 1u);
+
+        double nextStep = 10350.0;
+        constexpr std::array<std::array<double, 2>, 3> ratesAndIntervals{{{0.5, 2000.0}, {10.0, 100.0}, {2.0, 500.0}}};
+        for (const auto& rateAndInterval : ratesAndIntervals)
+        {
+            rate->setValue (rateAndInterval[0], juce::dontSendNotification);
+            const auto previousStep = helper.step;
+            PluginEditorTestAccess::updateManualTestHelpers (*editor, nextStep - 1.0);
+            EXPECT_EQ (helper.step, previousStep);
+            PluginEditorTestAccess::updateManualTestHelpers (*editor, nextStep);
+            EXPECT_EQ (helper.step, (previousStep + 1) % 4);
+            EXPECT_NEAR (helper.nextStepTimeMs, nextStep + rateAndInterval[1], 0.001);
+            nextStep += rateAndInterval[1];
+        }
+        helper.button.setToggleState (false, juce::dontSendNotification);
+        helper.button.onClick ();
+    }
 }
 
 TEST_F (EditorTestFixture, ModulationSliderTextShowsTwoDecimalPlaces)
