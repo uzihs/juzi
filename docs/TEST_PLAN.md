@@ -209,6 +209,12 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - Dragging knobs and clicking linear sliders changes the parameters.
 - Double-click resets to the default.
 - Radio buttons select the shape and filter type.
+- Manual helper push buttons and the rate knob are anchored to the bottom of the MOD MATRIX panel.
+  The buttons turn orange while On and toggle looping MIDI playback.
+- Switching helpers releases the previous phrase immediately; only one can be On, and both can be Off.
+- A shared Helper Rate knob controls both phrases at 0.5-10 steps/second, defaulting to one step every 350 ms.
+  Changes take effect when scheduling the next interval without restarting the phrase; double-click restores
+  the default. This editor-only test control is not host-automatable or stored in presets.
 - Mod-slider text.
 
 **`EditorPresetBar` ✅ (`EditorPresetBarTest.cpp`)**

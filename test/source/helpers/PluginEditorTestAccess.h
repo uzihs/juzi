@@ -19,6 +19,7 @@ struct PluginEditorTestAccess
     {
         editor.updateManualTestHelpers (juce::Time::getMillisecondCounterHiRes ());
     }
+    static void updateManualTestHelpers (PluginEditor& editor, double nowMs) { editor.updateManualTestHelpers (nowMs); }
     static auto& modulationSliders (PluginEditor& editor) { return editor.modSliders; }
     static auto& modulationHeaders (PluginEditor& editor) { return editor.modDestHeaders; }
     static auto& modulationRows (PluginEditor& editor) { return editor.modSourceRowLabels; }

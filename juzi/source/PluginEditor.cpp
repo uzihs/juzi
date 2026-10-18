@@ -120,6 +120,8 @@ void ModMatrixPanel::addControls ()
             addAndMakeVisible (slider);
     for (auto& helper : editor.manualTestHelpers)
         addAndMakeVisible (helper.button);
+    addAndMakeVisible (editor.manualTestRateLabel);
+    addAndMakeVisible (editor.manualTestRateSlider);
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p)
@@ -384,15 +386,39 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
     }
 
+    manualTestRateSlider.setName ("Helper Rate");
+    manualTestRateSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    manualTestRateSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 100, 14);
+    manualTestRateSlider.setRange (0.5, 10.0);
+    manualTestRateSlider.setNumDecimalPlacesToDisplay (2);
+    manualTestRateSlider.setTextValueSuffix (" steps/s");
+    manualTestRateSlider.setValue (1000.0 / 350.0, juce::dontSendNotification);
+    manualTestRateSlider.setDoubleClickReturnValue (true, 1000.0 / 350.0);
+    manualTestRateLabel.setText ("Helper Rate", juce::dontSendNotification);
+    manualTestRateLabel.setJustificationType (juce::Justification::centred);
+
     for (size_t i = 0; i < manualTestHelpers.size (); ++i)
     {
         auto& helper = manualTestHelpers[i];
         helper.button.setButtonText ("Manual Tests Helper " + juce::String (i + 1));
+        helper.button.setClickingTogglesState (true);
+        helper.button.setColour (juce::TextButton::buttonOnColourId, JuziLookAndFeel::accent);
+        helper.button.setColour (juce::TextButton::textColourOnId, JuziLookAndFeel::bgDark);
         helper.button.onClick = [this, i]
         {
             auto& activeHelper = manualTestHelpers[i];
             if (activeHelper.button.getToggleState ())
             {
+                for (auto& otherHelper : manualTestHelpers)
+                {
+                    if (&otherHelper == &activeHelper)
+                        continue;
+
+                    otherHelper.button.setToggleState (false, juce::dontSendNotification);
+                    stopManualTestHelper (otherHelper);
+                    otherHelper.step = 0;
+                    otherHelper.nextStepTimeMs = 0.0;
+                }
                 activeHelper.step = 0;
                 activeHelper.nextStepTimeMs = 0.0;
             }
@@ -481,7 +507,7 @@ void PluginEditor::updateManualTestHelpers (double nowMs)
         }
 
         helper.step = (helper.step + 1) % phrases[helperIndex].size ();
-        helper.nextStepTimeMs = nowMs + 350.0;
+        helper.nextStepTimeMs = nowMs + 1000.0 / manualTestRateSlider.getValue ();
     }
 }
 
@@ -688,8 +714,10 @@ void ControlsPanel::resized ()
     keyboardComponent.setBounds (
         keyboardArea.withSizeKeepingCentre (keyboardArea.getWidth (), keyboardArea.getHeight ()));
 
-    // Main oscilloscope — full width, just above keyboard
-    oscVisualiser.setBounds (area.removeFromBottom (275).reduced (4, 2));
+    // Keep the oscilloscope clear of the manual helper controls.
+    auto oscilloscopeArea = area.removeFromBottom (275).reduced (4, 2);
+    oscilloscopeArea.removeFromRight (170);
+    oscVisualiser.setBounds (oscilloscopeArea);
 
     // Split remaining area: left for synth params, right fixed-width for mod matrix
     auto panelArea = area.reduced (4, 2);
@@ -872,12 +900,21 @@ void ModMatrixPanel::resized ()
         modInner.removeFromTop (4);
     }
 
-    modInner.removeFromTop (4);
+    constexpr auto helperButtonHeight = 24;
+    constexpr auto helperSpacing = 4;
+    constexpr auto rateLabelHeight = 18;
+    constexpr auto rateSliderHeight = 64;
+    constexpr auto helperControlsHeight =
+        2 * (helperButtonHeight + helperSpacing) + helperSpacing + rateLabelHeight + rateSliderHeight;
+    auto helperArea = modInner.removeFromBottom (helperControlsHeight);
     for (auto& helper : editor.manualTestHelpers)
     {
-        helper.button.setBounds (modInner.removeFromTop (24));
-        modInner.removeFromTop (4);
+        helper.button.setBounds (helperArea.removeFromTop (helperButtonHeight));
+        helperArea.removeFromTop (helperSpacing);
     }
+    helperArea.removeFromTop (helperSpacing);
+    editor.manualTestRateLabel.setBounds (helperArea.removeFromTop (rateLabelHeight));
+    editor.manualTestRateSlider.setBounds (helperArea.removeFromTop (rateSliderHeight));
 }
 
 void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,

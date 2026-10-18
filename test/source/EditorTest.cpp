@@ -45,7 +45,7 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     ASSERT_NE (editor, nullptr);
     EXPECT_EQ (editor->getWidth (), 900);
     EXPECT_EQ (editor->getHeight (), 760);
-    EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 25u);
+    EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 26u);
     const auto buttons = ui::findAll<juce::Button> (*editor);
     EXPECT_EQ (std::count_if (buttons.begin (), buttons.end (), [] (const auto* button)
                               { return button->getParentComponent ()->getName () == "Synth Controls"; }),

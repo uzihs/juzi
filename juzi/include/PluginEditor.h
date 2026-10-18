@@ -112,13 +112,15 @@ private:
 
     struct ManualTestHelper
     {
-        juce::ToggleButton button;
+        juce::TextButton button;
         std::array<int, 4> activeNotes{};
         size_t activeNoteCount = 0;
         size_t step = 0;
         double nextStepTimeMs = 0.0;
     };
     std::array<ManualTestHelper, 2> manualTestHelpers;
+    juce::Slider manualTestRateSlider;
+    juce::Label manualTestRateLabel;
 
     // Waveform displays
     WaveformDisplay oscVisualiser;
