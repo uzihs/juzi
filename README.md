@@ -15,6 +15,19 @@ build/test/JuziTest --gtest_filter='Preset*'
 Build all, without tests: cmake --build build --target Juzi_All --parallel
 Build only standalone: cmake --build build --target Juzi_Standalone --parallel
 
+## Creating a macOS release
+
+Push a version tag in `vMAJOR.MINOR.PATCH` format to trigger the macOS release workflow:
+
+```bash
+git tag v0.3.1
+git push origin v0.3.1
+```
+
+The workflow builds the AU, VST3, and standalone targets, packages them into
+`Juzi-macOS.pkg`, and attaches the installer to a GitHub Release. It also creates
+or updates the repository's `Release` label. Use a new version tag for each release.
+
 ## CI quality checks
 
 Every push and pull request runs clang-format 18, Linux and macOS builds of
