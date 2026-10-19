@@ -146,7 +146,11 @@ TEST (ProcessorState, LegacyLinearOutputVolumeIsMigrated)
 {
     SynthHarness harness;
     auto& processor = harness.getProcessor ();
-    auto legacyState = processor.apvts.copyState ();
+    const auto currentState = getState (processor);
+    const auto currentXml =
+        juce::AudioProcessor::getXmlFromBinary (currentState.getData (), static_cast<int> (currentState.getSize ()));
+    ASSERT_NE (currentXml, nullptr);
+    auto legacyState = juce::ValueTree::fromXml (*currentXml);
     legacyState.removeProperty (juzi::Parameters::outputVolumeStateVersionProperty, nullptr);
     auto volume = legacyState.getChildWithProperty ("id", juzi::Parameters::outputVolumeId);
     ASSERT_TRUE (volume.isValid ());

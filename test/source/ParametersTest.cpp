@@ -78,12 +78,7 @@ class Parameters : public ::testing::Test
 protected:
     juce::RangedAudioParameter& get (const juce::String& id)
     {
-        auto* parameter = harness.getProcessor ().apvts.getParameter (id);
-
-        if (parameter == nullptr)
-            throw std::runtime_error (("Missing parameter " + id).toStdString ());
-
-        return *parameter;
+        return juzi::Parameters::getParameter (harness.getProcessor (), id);
     }
 
     juzi::test::SynthHarness harness;
@@ -168,40 +163,41 @@ TEST_F (Parameters, ParametersStructBindsEveryParameter)
 {
     auto& processor = harness.getProcessor ();
     auto& p = processor.parameters;
-    auto& apvts = processor.apvts;
 
     for (int i = 0; i < static_cast<int> (juzi::numOscs); ++i)
     {
-        EXPECT_EQ (p.oscs[static_cast<size_t> (i)].shape, apvts.getParameter (juzi::Parameters::oscShapeId (i)));
-        EXPECT_EQ (p.oscs[static_cast<size_t> (i)].level, apvts.getParameter (juzi::Parameters::oscLevelId (i)));
+        EXPECT_EQ (p.oscs[static_cast<size_t> (i)].shape,
+                   &juzi::Parameters::getParameter (processor, juzi::Parameters::oscShapeId (i)));
+        EXPECT_EQ (p.oscs[static_cast<size_t> (i)].level,
+                   &juzi::Parameters::getParameter (processor, juzi::Parameters::oscLevelId (i)));
     }
 
     for (int i = 0; i < juzi::numAdsrs; ++i)
     {
         const auto& adsr = p.adsrs[static_cast<size_t> (i)];
-        EXPECT_EQ (adsr.attack, apvts.getParameter (juzi::Parameters::attackId (i)));
-        EXPECT_EQ (adsr.decay, apvts.getParameter (juzi::Parameters::decayId (i)));
-        EXPECT_EQ (adsr.sustain, apvts.getParameter (juzi::Parameters::sustainId (i)));
-        EXPECT_EQ (adsr.release, apvts.getParameter (juzi::Parameters::releaseId (i)));
+        EXPECT_EQ (adsr.attack, &juzi::Parameters::getParameter (processor, juzi::Parameters::attackId (i)));
+        EXPECT_EQ (adsr.decay, &juzi::Parameters::getParameter (processor, juzi::Parameters::decayId (i)));
+        EXPECT_EQ (adsr.sustain, &juzi::Parameters::getParameter (processor, juzi::Parameters::sustainId (i)));
+        EXPECT_EQ (adsr.release, &juzi::Parameters::getParameter (processor, juzi::Parameters::releaseId (i)));
     }
 
     for (int i = 0; i < juzi::numLfos; ++i)
     {
         const auto& lfo = p.lfos[static_cast<size_t> (i)];
-        EXPECT_EQ (lfo.rate, apvts.getParameter (juzi::Parameters::lfoRateId (i)));
-        EXPECT_EQ (lfo.depth, apvts.getParameter (juzi::Parameters::lfoDepthId (i)));
-        EXPECT_EQ (lfo.shape, apvts.getParameter (juzi::Parameters::lfoShapeId (i)));
+        EXPECT_EQ (lfo.rate, &juzi::Parameters::getParameter (processor, juzi::Parameters::lfoRateId (i)));
+        EXPECT_EQ (lfo.depth, &juzi::Parameters::getParameter (processor, juzi::Parameters::lfoDepthId (i)));
+        EXPECT_EQ (lfo.shape, &juzi::Parameters::getParameter (processor, juzi::Parameters::lfoShapeId (i)));
     }
 
     for (int s = 0; s < juzi::numModSources; ++s)
         for (int d = 0; d < juzi::numModDests; ++d)
             EXPECT_EQ (p.mod[static_cast<size_t> (s)][static_cast<size_t> (d)],
-                       apvts.getParameter (juzi::Parameters::modId (s, d)));
+                       &juzi::Parameters::getParameter (processor, juzi::Parameters::modId (s, d)));
 
-    EXPECT_EQ (&p.filterType, apvts.getParameter (juzi::Parameters::filterTypeId));
-    EXPECT_EQ (&p.cutoff, apvts.getParameter (juzi::Parameters::cutoffId));
-    EXPECT_EQ (&p.noiseLevel, apvts.getParameter (juzi::Parameters::noiseLevelId));
-    EXPECT_EQ (&p.outputVolume, apvts.getParameter (juzi::Parameters::outputVolumeId));
+    EXPECT_EQ (&p.filterType, &juzi::Parameters::getParameter (processor, juzi::Parameters::filterTypeId));
+    EXPECT_EQ (&p.cutoff, &juzi::Parameters::getParameter (processor, juzi::Parameters::cutoffId));
+    EXPECT_EQ (&p.noiseLevel, &juzi::Parameters::getParameter (processor, juzi::Parameters::noiseLevelId));
+    EXPECT_EQ (&p.outputVolume, &juzi::Parameters::getParameter (processor, juzi::Parameters::outputVolumeId));
 }
 
 TEST_F (Parameters, AdsrSnapshotReflectsCurrentValues)

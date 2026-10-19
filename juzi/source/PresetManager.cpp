@@ -29,8 +29,8 @@ juce::File getDefaultPresetsDirectory ()
 }
 } // namespace
 
-PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s)
-    : apvts (s), presetsDirectory (getDefaultPresetsDirectory ())
+PresetManager::PresetManager (wolfsound::JuceParameterHolder& p)
+    : parameters (p), presetsDirectory (getDefaultPresetsDirectory ())
 {
     registerInternalPresets ();
     refreshPresetsList ();
@@ -38,7 +38,7 @@ PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s)
     // Default to the first internal preset on launch (typically "Init").
     if (!presets.empty () && presets.front ().isInternal ())
     {
-        apvts.replaceState (presets.front ().getInternalState ().createCopy ());
+        Parameters::applyState (parameters, presets.front ().getInternalState ());
         currentIndex = 0;
     }
 }
@@ -100,7 +100,7 @@ void PresetManager::registerInternalPresets ()
         }
 
         auto* inner = xml->getFirstChildElement ();
-        if (inner == nullptr || !inner->hasTagName (apvts.state.getType ()))
+        if (inner == nullptr || !inner->hasTagName (Parameters::stateType))
         {
             jassertfalse;
             continue;
@@ -217,12 +217,12 @@ bool PresetManager::loadFromFile (const juce::File& file)
         return false;
 
     auto* inner = xml->getFirstChildElement ();
-    if (inner == nullptr || !inner->hasTagName (apvts.state.getType ()))
+    if (inner == nullptr || !inner->hasTagName (Parameters::stateType))
         return false;
 
     auto state = juce::ValueTree::fromXml (*inner);
     Parameters::migrateLegacyOutputVolumeState (state);
-    apvts.replaceState (state);
+    Parameters::applyState (parameters, state);
     return true;
 }
 
@@ -234,7 +234,7 @@ bool PresetManager::loadPreset (int index)
     const auto& preset = presets[static_cast<size_t> (index)];
     if (preset.isInternal ())
     {
-        apvts.replaceState (preset.getInternalState ().createCopy ());
+        Parameters::applyState (parameters, preset.getInternalState ());
     }
     else
     {
@@ -271,8 +271,7 @@ bool PresetManager::savePreset (const juce::String& rawName)
     auto file = getPresetsDirectory ().getChildFile (safeName + fileExtension);
 
     juce::XmlElement root (xmlRootTag);
-    auto state = apvts.copyState ();
-    Parameters::markOutputVolumeStateCurrent (state);
+    auto state = Parameters::createState (parameters);
     auto inner = state.createXml ();
     if (inner)
         root.addChildElement (inner.release ());

@@ -59,13 +59,7 @@ void SynthHarness::prepare (double newSampleRate, int newBlockSize)
 
 juce::RangedAudioParameter& SynthHarness::getParameterObject (const juce::String& parameterId) const
 {
-    auto* parameter = processor->apvts.getParameter (parameterId);
-    jassert (parameter != nullptr);
-
-    if (parameter == nullptr)
-        throw std::invalid_argument (("Unknown parameter: " + parameterId).toStdString ());
-
-    return *parameter;
+    return Parameters::getParameter (*processor, parameterId);
 }
 
 void SynthHarness::setParameter (const juce::String& parameterId, float plainValue)

@@ -200,19 +200,23 @@ TEST (KnownIssues, ModulationAmountChangesAreSmoothed)
     EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
 }
 
-TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)
+TEST (KnownIssues, MissingPresetParametersResetToDefaults)
 {
     // Missing preset params: loading an older/incomplete state must restore omitted values to defaults.
     SynthHarness harness;
     harness.loadInit ();
     harness.setParameter ("noiseLevel", 0.7f);
-    auto state = harness.getProcessor ().apvts.copyState ();
-    const auto noise = state.getChildWithProperty ("id", "noiseLevel");
-    if (noise.isValid ())
-        state.removeChild (noise, nullptr);
-    harness.getProcessor ().apvts.replaceState (state);
-    EXPECT_FLOAT_EQ (harness.getParameter ("noiseLevel"),
-                     harness.getProcessor ().apvts.getParameter ("noiseLevel")->getDefaultValue ());
+    juce::ValueTree state (juzi::Parameters::stateType);
+    auto cutoff = juce::ValueTree ("PARAM");
+    cutoff.setProperty ("id", juzi::Parameters::cutoffId, nullptr);
+    cutoff.setProperty ("value", 7000.0f, nullptr);
+    state.addChild (cutoff, -1, nullptr);
+    const auto xml = state.createXml ();
+    juce::MemoryBlock binary;
+    juce::AudioProcessor::copyXmlToBinary (*xml, binary);
+    harness.getProcessor ().setStateInformation (binary.getData (), static_cast<int> (binary.getSize ()));
+    auto& noise = juzi::Parameters::getParameter (harness.getProcessor (), "noiseLevel");
+    EXPECT_FLOAT_EQ (harness.getParameter ("noiseLevel"), noise.convertFrom0to1 (noise.getDefaultValue ()));
 }
 
 TEST (KnownIssues, DISABLED_FilterRemainsStableAtLowSampleRates)

@@ -58,7 +58,7 @@ std::vector<SliderBinding> getSliderBindings (juzi::PluginEditor& editor)
 void checkChoiceButtons (juzi::PluginProcessor& processor, juzi::PluginEditor& editor, const juce::String& id,
                          auto& buttons, int choices)
 {
-    auto* parameter = processor.apvts.getParameter (id);
+    auto* parameter = &juzi::Parameters::getParameter (processor, id);
     ASSERT_NE (parameter, nullptr);
     for (int index = 0; index < choices; ++index)
     {
@@ -86,7 +86,7 @@ TEST_F (EditorTestFixture, EverySliderIsBoundToItsParameterInBothDirections)
     for (const auto& binding : bindings)
     {
         SCOPED_TRACE (binding.id);
-        auto* parameter = processor->apvts.getParameter (binding.id);
+        auto* parameter = &juzi::Parameters::getParameter (*processor, binding.id);
         ASSERT_NE (parameter, nullptr);
 
         const auto fromParameter = parameter->convertFrom0to1 (0.63f);

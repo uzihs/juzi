@@ -68,6 +68,14 @@ CPMAddPackage(
   OPTIONS "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
 )
 
+CPMAddPackage(
+  NAME WOLFSOUND_DSP_UTILS
+  GITHUB_REPOSITORY JanWilczek/wolfsound-dsp-utils
+  GIT_TAG v0.6.1
+  SOURCE_DIR ${LIB_DIR}/wolfsound-dsp-utils
+  OPTIONS "BUILD_TESTS OFF"
+)
+
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   include(CheckCXXCompilerFlag)
   check_cxx_compiler_flag("-Wcharacter-conversion" JUZI_HAS_CHARACTER_CONVERSION_WARNING)
@@ -98,6 +106,7 @@ target_compile_definitions(Juzi PRIVATE
 )
 
 juce_add_module(juzi ALIAS_NAMESPACE juzi)
+target_link_libraries(juzi INTERFACE wolfsound::wolfsound_dsp_utils)
 
 # Factory presets embedded as binary resources. Add new *.juzipreset files
 # here to ship them with the plugin.

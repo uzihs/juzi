@@ -16,7 +16,7 @@ class SynthVoice;
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
-    PluginProcessor ();
+    explicit PluginProcessor (wolfsound::JuceParameterHolder::Builder builder = {});
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources () override;
@@ -43,8 +43,12 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::MidiKeyboardState keyboardState;
-    juce::AudioProcessorValueTreeState apvts;
     Parameters parameters;
+
+private:
+    wolfsound::JuceParameterHolder parameterHolder;
+
+public:
     PresetManager presetManager;
 
     // Processor-owned queues remain valid when the editor is closed during playback.

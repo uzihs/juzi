@@ -37,16 +37,14 @@ protected:
 
 inline void setPlainParameter (PluginProcessor& processor, const juce::String& id, float value)
 {
-    auto* parameter = processor.apvts.getParameter (id);
-    jassert (parameter != nullptr);
-    parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    auto& parameter = Parameters::getParameter (processor, id);
+    parameter.setValueNotifyingHost (parameter.convertTo0to1 (value));
 }
 
 inline float getPlainParameter (PluginProcessor& processor, const juce::String& id)
 {
-    auto* parameter = processor.apvts.getParameter (id);
-    jassert (parameter != nullptr);
-    return parameter->convertFrom0to1 (parameter->getValue ());
+    auto& parameter = Parameters::getParameter (processor, id);
+    return parameter.convertFrom0to1 (parameter.getValue ());
 }
 
 } // namespace juzi::test

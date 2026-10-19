@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_core/juce_core.h>
+#include <wolfsound/juce/wolfsound_ParameterHolder.hpp>
 #include <variant>
 
 namespace juzi
@@ -23,7 +24,7 @@ public:
     static constexpr const char* fileExtension = ".juzipreset";
     static constexpr const char* xmlRootTag = "JuziPreset";
 
-    explicit PresetManager (juce::AudioProcessorValueTreeState& apvts);
+    explicit PresetManager (wolfsound::JuceParameterHolder& parameters);
 
     juce::File getPresetsDirectory () const;
 
@@ -41,7 +42,7 @@ public:
 
     bool savePreset (const juce::String& name);
 
-    // Clears the "currently loaded" indicator without touching APVTS state.
+    // Clears the "currently loaded" indicator without touching parameter values.
     // Use when the state is replaced from outside (e.g. host session recall).
     void clearCurrentSelection ();
 
@@ -61,7 +62,7 @@ private:
     bool loadFromFile (const juce::File&);
     int getNumPresets () const noexcept { return static_cast<int> (presets.size ()); }
 
-    juce::AudioProcessorValueTreeState& apvts;
+    wolfsound::JuceParameterHolder& parameters;
     juce::File presetsDirectory;
     std::vector<PresetEntry> presets; // internal presets first, then user presets
     int currentIndex = -1;

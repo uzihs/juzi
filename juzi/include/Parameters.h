@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <wolfsound/juce/wolfsound_ParameterHolder.hpp>
 #include "juzi_consts.h"
 
 namespace juzi
@@ -14,6 +15,7 @@ struct Parameters
     static constexpr auto cutoffId = "cutoff";
     static constexpr auto noiseLevelId = "noiseLevel";
     static constexpr auto outputVolumeId = "outputVolume";
+    static constexpr auto stateType = "Parameters";
     static constexpr auto outputVolumeStateVersionProperty = "outputVolumeStateVersion";
     static constexpr int outputVolumeStateVersion = 1;
     static constexpr float outputVolumeMinimumDb = -60.0f;
@@ -35,35 +37,11 @@ struct Parameters
         return "mod" + modSourceNames[source] + "To" + modDestNames[dest];
     }
 
-    // ── Construction & Layout ───────────────────────────────
-    explicit Parameters (juce::AudioProcessorValueTreeState& state)
-        : filterType (getParam<juce::AudioParameterChoice> (state, filterTypeId)),
-          cutoff (getParam<juce::AudioParameterFloat> (state, cutoffId)),
-          noiseLevel (getParam<juce::AudioParameterFloat> (state, noiseLevelId)),
-          outputVolume (getParam<juce::AudioParameterFloat> (state, outputVolumeId))
-    {
-        for (int i = 0; i < static_cast<int> (numOscs); ++i)
-            oscs[static_cast<size_t> (i)] = {&getParam<juce::AudioParameterChoice> (state, oscShapeId (i)),
-                                             &getParam<juce::AudioParameterFloat> (state, oscLevelId (i))};
-
-        for (int i = 0; i < numAdsrs; ++i)
-            adsrs[static_cast<size_t> (i)] = {&getParam<juce::AudioParameterFloat> (state, attackId (i)),
-                                              &getParam<juce::AudioParameterFloat> (state, decayId (i)),
-                                              &getParam<juce::AudioParameterFloat> (state, sustainId (i)),
-                                              &getParam<juce::AudioParameterFloat> (state, releaseId (i))};
-
-        for (int i = 0; i < numLfos; ++i)
-            lfos[static_cast<size_t> (i)] = {&getParam<juce::AudioParameterFloat> (state, lfoRateId (i)),
-                                             &getParam<juce::AudioParameterFloat> (state, lfoDepthId (i)),
-                                             &getParam<juce::AudioParameterChoice> (state, lfoShapeId (i))};
-
-        for (auto s = 0; s < numModSources; ++s)
-            for (auto d = 0; d < numModDests; ++d)
-                mod[static_cast<size_t> (s)][static_cast<size_t> (d)] =
-                    &getParam<juce::AudioParameterFloat> (state, modId (s, d));
-    }
-
-    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout ();
+    // ── Construction & State ────────────────────────────────
+    explicit Parameters (wolfsound::JuceParameterHolder::Builder& builder);
+    static juce::RangedAudioParameter& getParameter (juce::AudioProcessor& processor, juce::StringRef parameterId);
+    static juce::ValueTree createState (wolfsound::JuceParameterHolder& parameters);
+    static void applyState (wolfsound::JuceParameterHolder& parameters, const juce::ValueTree& state);
     static void markOutputVolumeStateCurrent (juce::ValueTree& state);
     static void migrateLegacyOutputVolumeState (juce::ValueTree& state);
 
@@ -76,8 +54,6 @@ struct Parameters
     std::array<OscParams, numOscs> oscs;
 
     // ── Filter & Noise ──────────────────────────────────────
-    juce::AudioParameterChoice& filterType;
-    juce::AudioParameterFloat& cutoff;
     juce::AudioParameterFloat& noiseLevel;
     juce::AudioParameterFloat& outputVolume;
 
@@ -96,6 +72,8 @@ struct Parameters
     };
 
     std::array<Adsr, numAdsrs> adsrs;
+    juce::AudioParameterChoice& filterType;
+    juce::AudioParameterFloat& cutoff;
 
     // ── LFOs ────────────────────────────────────────────────
     struct Lfo
@@ -112,15 +90,6 @@ struct Parameters
 
     JUCE_DECLARE_NON_COPYABLE (Parameters)
     JUCE_DECLARE_NON_MOVEABLE (Parameters)
-
-private:
-    template <typename ParamType>
-    static ParamType& getParam (juce::AudioProcessorValueTreeState& state, juce::StringRef paramId)
-    {
-        auto* p = dynamic_cast<ParamType*> (state.getParameter (paramId));
-        jassert (p != nullptr);
-        return *p;
-    }
 };
 
 } // namespace juzi

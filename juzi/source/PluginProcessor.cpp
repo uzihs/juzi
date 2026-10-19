@@ -125,10 +125,10 @@ juce::SynthesiserVoice* PluginProcessor::HeadroomSynthesiser::findVoiceToSteal (
     return highest != nullptr ? highest : lowest;
 }
 
-PluginProcessor::PluginProcessor ()
+PluginProcessor::PluginProcessor (wolfsound::JuceParameterHolder::Builder builder)
     : AudioProcessor (BusesProperties ().withOutput ("Output", juce::AudioChannelSet::stereo (), true)),
-      keyboardState (), apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout ()), parameters (apvts),
-      presetManager (apvts), synthesiser (*this)
+      keyboardState (), parameters (builder), parameterHolder (std::move (builder).build (*this)),
+      presetManager (parameterHolder), synthesiser (*this)
 {
     constexpr auto numVoices = 8;
 
@@ -323,8 +323,7 @@ void PluginProcessor::changeProgramName (int /*index*/, const juce::String& /*ne
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState ();
-    Parameters::markOutputVolumeStateCurrent (state);
+    auto state = Parameters::createState (parameterHolder);
     auto xml = state.createXml ();
     copyXmlToBinary (*xml, destData);
 }
@@ -340,11 +339,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml != nullptr)
     {
-        if (xml->hasTagName (apvts.state.getType ()))
+        if (xml->hasTagName (Parameters::stateType))
         {
             auto state = juce::ValueTree::fromXml (*xml);
-            Parameters::migrateLegacyOutputVolumeState (state);
-            apvts.replaceState (state);
+            Parameters::applyState (parameterHolder, state);
             presetManager.clearCurrentSelection ();
         }
     }
