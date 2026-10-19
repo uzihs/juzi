@@ -26,8 +26,8 @@ After changing the artwork, reconfigure CMake and rebuild the standalone target.
 Push a version tag in `vMAJOR.MINOR.PATCH` format to trigger the macOS release workflow:
 
 ```bash
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 The workflow builds the AU, VST3, and standalone targets, packages them into
@@ -38,7 +38,7 @@ To create the same installer locally on macOS, without pushing a tag:
 
 ```bash
 scripts/package-macos.sh          # defaults to the project's version
-scripts/package-macos.sh 0.3.1    # explicit installer version, like a release tag
+scripts/package-macos.sh 0.4.0    # explicit installer version, like a release tag
 ```
 
 The workflow and local command share this script. It configures the Release preset,
