@@ -56,13 +56,20 @@ target_compile_definitions(JuziTest PRIVATE
 
 target_link_libraries(JuziTest
   PRIVATE
-    GTest::gtest
-    juzi::juzi
+    juzi_core
+    GTest::gtest_main
+)
+
+# Add the directory containing juzi/juzi.h to include paths
+target_include_directories(JuziTest PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/..
+    ${JUCE_SOURCE_DIR}/modules
 )
 
 target_compile_definitions(JuziTest PRIVATE
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
+  JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
   # Lets UI tests run the message loop (MessageManager::runDispatchLoopUntil).
   JUCE_MODAL_LOOPS_PERMITTED=1
 )

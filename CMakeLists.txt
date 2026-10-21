@@ -97,7 +97,39 @@ target_compile_definitions(Juzi PRIVATE
   JUCE_VST3_CAN_REPLACE_VST2=0
 )
 
-juce_add_module(juzi ALIAS_NAMESPACE juzi)
+# --- Replace juce_add_module with static library ---
+add_library(juzi_core STATIC
+    juzi/source/Parameters.cpp
+    juzi/source/SynthVoice.cpp
+    juzi/source/PresetManager.cpp
+    juzi/source/PluginProcessor.cpp
+    juzi/source/PluginEditor.cpp
+)
+
+# Set C++ standard and include directories
+target_compile_features(juzi_core PUBLIC cxx_std_17)
+target_include_directories(juzi_core PUBLIC 
+    juzi/include
+    ${CMAKE_CURRENT_BINARY_DIR}/generated  # Add this to include generated files like Version.h
+)
+
+# Link against JUCE libraries directly
+target_link_libraries(juzi_core PRIVATE 
+    juce::juce_audio_basics
+    juce::juce_audio_devices
+    juce::juce_audio_formats
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_core
+    juce::juce_dsp
+    juce::juce_gui_basics
+)
+
+# Apply JUCE recommended flags
+target_compile_options(juzi_core PRIVATE 
+    $<$<CONFIG:Debug>:${juce_recommended_debug_config_flags}>
+    $<$<CONFIG:Release>:${juce_recommended_release_config_flags}>
+)
 
 # Factory presets embedded as binary resources. Add new *.juzipreset files
 # here to ship them with the plugin.
@@ -112,7 +144,6 @@ juce_add_binary_data(JuziPresetData
     "juzi/presets/Noise Sweep.juzipreset"
     "juzi/presets/Dual Lead.juzipreset"
 )
-target_link_libraries(juzi INTERFACE JuziPresetData)
 
 # --- Auto-increment build number on every build ---
 add_custom_target(IncrementBuildNumber ALL
@@ -126,16 +157,20 @@ add_custom_target(IncrementBuildNumber ALL
 )
 add_dependencies(Juzi IncrementBuildNumber)
 
-target_include_directories(juzi INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+# --- Update plugin target to link against static library ---
+# Link juzi_core with JuziPresetData to ensure include paths are inherited
+target_link_libraries(juzi_core PRIVATE JuziPresetData)
 
-target_compile_options(juzi INTERFACE
+target_compile_options(juzi_core INTERFACE
   "$<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS_CXX}>"
   "$<$<COMPILE_LANGUAGE:C>:${PROJECT_WARNINGS_C}>"
 )
 
 target_link_libraries(Juzi
   PRIVATE
-    juzi::juzi
+    juzi_core
+    juce::juce_audio_devices
+    juce::juce_audio_utils
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
