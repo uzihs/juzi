@@ -54,10 +54,15 @@ target_compile_definitions(JuziTest PRIVATE
   JUZI_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
+target_include_directories(JuziTest PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/.. # Add the directory containing juzi/juzi.h to include paths
+    ${JUCE_SOURCE_DIR}/modules
+)
+
 target_link_libraries(JuziTest
   PRIVATE
-    GTest::gtest
-    juzi::juzi
+    Juzi  # Link directly to the 'shared code' static library target instead of a juce module library
+    GTest::gtest_main
 )
 
 target_compile_definitions(JuziTest PRIVATE

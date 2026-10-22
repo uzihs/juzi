@@ -91,13 +91,34 @@ juce_add_plugin(Juzi
   COPY_PLUGIN_AFTER_BUILD TRUE
 )
 
+# Add source files directly to the plugin target (direct approach)
+target_sources(Juzi
+  PRIVATE
+    juzi/source/Parameters.cpp
+    juzi/source/PluginEditor.cpp
+    juzi/source/PluginProcessor.cpp
+    juzi/source/PresetManager.cpp
+    juzi/source/SynthVoice.cpp
+    # Add header files for project visibility in IDE
+    juzi/include/AdsrDisplay.h
+    juzi/include/JuziLookAndFeel.h
+    juzi/include/Lfo.h
+    juzi/include/Oscillator.h
+    juzi/include/Parameters.h
+    juzi/include/PluginEditor.h
+    juzi/include/PluginProcessor.h
+    juzi/include/PresetManager.h
+    juzi/include/SynthSound.h
+    juzi/include/SynthVoice.h
+    juzi/include/WaveformDisplay.h
+    juzi/include/juzi_consts.h
+)
+
 target_compile_definitions(Juzi PRIVATE
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
   JUCE_VST3_CAN_REPLACE_VST2=0
 )
-
-juce_add_module(juzi ALIAS_NAMESPACE juzi)
 
 # Factory presets embedded as binary resources. Add new *.juzipreset files
 # here to ship them with the plugin.
@@ -112,7 +133,6 @@ juce_add_binary_data(JuziPresetData
     "juzi/presets/Noise Sweep.juzipreset"
     "juzi/presets/Dual Lead.juzipreset"
 )
-target_link_libraries(juzi INTERFACE JuziPresetData)
 
 # --- Auto-increment build number on every build ---
 add_custom_target(IncrementBuildNumber ALL
@@ -126,16 +146,19 @@ add_custom_target(IncrementBuildNumber ALL
 )
 add_dependencies(Juzi IncrementBuildNumber)
 
-target_include_directories(juzi INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-
-target_compile_options(juzi INTERFACE
-  "$<$<COMPILE_LANGUAGE:CXX>:${PROJECT_WARNINGS_CXX}>"
-  "$<$<COMPILE_LANGUAGE:C>:${PROJECT_WARNINGS_C}>"
+# Set include directories for the plugin target
+target_include_directories(Juzi PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/juzi/include"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated"
 )
 
+# Link against JUCE modules needed for the plugin
 target_link_libraries(Juzi
   PRIVATE
-    juzi::juzi
+    juce::juce_audio_utils
+    juce::juce_audio_devices
+    juce::juce_dsp
+    JuziPresetData
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
