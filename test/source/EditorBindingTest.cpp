@@ -3,6 +3,7 @@
 
 #include "helpers/EditorTestFixture.h"
 
+#include <cmath>
 #include <array>
 #include <vector>
 
@@ -177,11 +178,20 @@ TEST_F (EditorTestFixture, FilterResponseFollowsTheFilterControls)
 {
     using juzi::FilterResponseDisplay;
     using juzi::FilterType;
-    EXPECT_FLOAT_EQ (FilterResponseDisplay::magnitudeAt (FilterType::Off, 50.0f, 1000.0f), 1.0f);
-    EXPECT_NEAR (FilterResponseDisplay::magnitudeAt (FilterType::LowPass, 1000.0f, 1000.0f), 0.7071f, 1.0e-3f);
-    EXPECT_LT (FilterResponseDisplay::magnitudeAt (FilterType::LowPass, 10000.0f, 1000.0f), 0.02f);
-    EXPECT_LT (FilterResponseDisplay::magnitudeAt (FilterType::HighPass, 100.0f, 1000.0f), 0.02f);
-    EXPECT_NEAR (FilterResponseDisplay::magnitudeAt (FilterType::BandPass, 1000.0f, 1000.0f), 0.7071f, 1.0e-3f);
+    const auto db = [] (FilterType type, float frequency, float cutoff, double rate)
+    { return juce::Decibels::gainToDecibels (FilterResponseDisplay::magnitudeAt (type, frequency, cutoff, rate)); };
+    EXPECT_FLOAT_EQ (db (FilterType::Off, 50.0f, 1000.0f, 48000.0), 0.0f);
+    EXPECT_NEAR (db (FilterType::LowPass, 1000.0f, 1000.0f, 48000.0), -3.01f, 0.01f);
+    EXPECT_NEAR (db (FilterType::BandPass, 1000.0f, 1000.0f, 48000.0), -3.01f, 0.01f);
+    EXPECT_LT (db (FilterType::HighPass, 100.0f, 1000.0f, 48000.0), -35.0f);
+
+    // Matches the prewarped digital filter near Nyquist, not the analogue prototype.
+    EXPECT_NEAR (db (FilterType::LowPass, 20000.0f, 10000.0f, 48000.0), -27.5f, 0.1f);
+    EXPECT_NEAR (db (FilterType::LowPass, 20000.0f, 10000.0f, 0.0), -12.3f, 0.1f);
+    EXPECT_TRUE (std::isfinite (db (FilterType::HighPass, 20000.0f, 2000.0f, 32000.0)));
+
+    // The editor draws the curve at the processor's sample rate.
+    EXPECT_DOUBLE_EQ (PluginEditorTestAccess::filterResponse (*editor).getSampleRate (), processor->getSampleRate ());
 
     auto& display = PluginEditorTestAccess::filterResponse (*editor);
     const auto snapshotFor = [&] (int type, float cutoff)

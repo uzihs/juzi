@@ -618,6 +618,9 @@ void PluginEditor::timerCallback ()
 {
     updateManualTestHelpers (juce::Time::getMillisecondCounterHiRes ());
 
+    if (!juce::exactlyEqual (filterResponse.getSampleRate (), processorRef.getSampleRate ()))
+        updateFilterResponse ();
+
     std::array<float, VisualisationBuffer::capacity> samples;
     const auto count = processorRef.oscDisplaySamples.popSamples (samples.data (), static_cast<int> (samples.size ()));
     if (count > 0)
@@ -816,7 +819,7 @@ void PluginEditor::updateAdsrDisplay (size_t index)
 void PluginEditor::updateFilterResponse ()
 {
     filterResponse.setFilter (static_cast<FilterType> (processorRef.parameters.filterType.getIndex ()),
-                              static_cast<float> (cutoffSlider.getValue ()));
+                              static_cast<float> (cutoffSlider.getValue ()), processorRef.getSampleRate ());
 }
 
 } // namespace juzi

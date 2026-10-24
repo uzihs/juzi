@@ -240,7 +240,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WaveShapePreview)
 };
 
-// Magnitude response of the voice filter (a state-variable filter at its default resonance) on a
+// Magnitude response of the voice filter (a TPT state-variable filter at its default resonance) on a
 // logarithmic 20 Hz – 20 kHz axis.
 class FilterResponseDisplay final : public juce::Component
 {
@@ -252,26 +252,41 @@ public:
 
     FilterResponseDisplay () = default;
 
-    void setFilter (FilterType newType, float newCutoff)
+    // A sample rate of 0 (not yet known) draws the analogue prototype.
+    void setFilter (FilterType newType, float newCutoff, double newSampleRate)
     {
         type = newType;
         cutoff = juce::jlimit (minFrequency, maxFrequency, newCutoff);
+        sampleRate = newSampleRate;
         repaint ();
     }
 
-    static float magnitudeAt (FilterType filterType, float frequency, float cutoffFrequency)
+    double getSampleRate () const { return sampleRate; }
+
+    static float magnitudeAt (FilterType filterType, float frequency, float cutoffFrequency, double rate)
     {
-        constexpr auto q = 0.70710678f;
-        const auto x = frequency / cutoffFrequency;
-        const auto denominator = std::sqrt ((1.0f - x * x) * (1.0f - x * x) + (x / q) * (x / q));
+        // The TPT filter is the analogue prototype under a prewarped bilinear transform, so its
+        // response at f is the prototype's at tan(pi f / rate) / tan(pi fc / rate).
+        auto x = static_cast<double> (frequency) / cutoffFrequency;
+        if (rate > 0.0)
+        {
+            const auto nearNyquist = 0.4999 * rate;
+            const auto warp = [rate, nearNyquist] (double f)
+            { return std::tan (juce::MathConstants<double>::pi * juce::jmin (f, nearNyquist) / rate); };
+            x = warp (frequency) / warp (cutoffFrequency);
+        }
+
+        // At the default resonance (Q = 1/sqrt 2), (1 - x^2)^2 + (x/Q)^2 = 1 + x^4.
+        const auto denominator = static_cast<float> (std::sqrt (1.0 + x * x * x * x));
+        const auto ratio = static_cast<float> (x);
         switch (filterType)
         {
         case FilterType::LowPass:
             return 1.0f / denominator;
         case FilterType::HighPass:
-            return x * x / denominator;
+            return ratio * ratio / denominator;
         case FilterType::BandPass:
-            return x / denominator;
+            return ratio / denominator;
         case FilterType::Off:
         default:
             return 1.0f;
@@ -311,7 +326,8 @@ public:
         {
             const auto proportion = static_cast<float> (i) / static_cast<float> (points);
             const auto frequency = minFrequency * std::pow (maxFrequency / minFrequency, proportion);
-            const auto db = juce::Decibels::gainToDecibels (magnitudeAt (type, frequency, cutoff), bottomDb - 1.0f);
+            const auto db =
+                juce::Decibels::gainToDecibels (magnitudeAt (type, frequency, cutoff, sampleRate), bottomDb - 1.0f);
             const auto x = plot.getX () + proportion * plot.getWidth ();
             if (i == 0)
                 curve.startNewSubPath (x, yFor (db));
@@ -337,6 +353,7 @@ public:
 private:
     FilterType type = FilterType::Off;
     float cutoff = 2000.0f;
+    double sampleRate = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FilterResponseDisplay)
 };
