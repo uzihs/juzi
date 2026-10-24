@@ -9,6 +9,11 @@ namespace
 {
 using namespace juzi::test;
 using juzi::PluginEditorTestAccess;
+
+juce::String helperName (const char* utf8)
+{
+    return juce::String (juce::CharPointer_UTF8 (utf8));
+}
 } // namespace
 
 TEST_F (EditorTestFixture, KnobAndLinearGesturesChangeTheirParameters)
@@ -60,8 +65,7 @@ TEST_F (EditorTestFixture, ManualMelodyHelperPlaysAndLoopsNotesOnTheKeyboard)
     auto& helper = helpers[0];
 
     EXPECT_NE (dynamic_cast<juce::TextButton*> (&helper.button), nullptr);
-    EXPECT_EQ (helper.button.getButtonText (), "Manual Tests Helper 1");
-    EXPECT_GT (helper.button.getY (), PluginEditorTestAccess::modulationSliders (*editor).back ().back ().getBottom ());
+    EXPECT_EQ (helper.button.getButtonText (), helperName ("Helper 1 \xc2\xb7 Melody"));
     ASSERT_TRUE (mouse.click (helper.button));
     EXPECT_TRUE (helper.button.getToggleState ());
 
@@ -98,7 +102,7 @@ TEST_F (EditorTestFixture, ManualHarmonyHelperPlaysAndReleasesAChordAndMelody)
     auto& helper = PluginEditorTestAccess::manualTestHelpers (*editor)[1];
 
     EXPECT_NE (dynamic_cast<juce::TextButton*> (&helper.button), nullptr);
-    EXPECT_EQ (helper.button.getButtonText (), "Manual Tests Helper 2");
+    EXPECT_EQ (helper.button.getButtonText (), helperName ("Helper 2 \xc2\xb7 Chords"));
     ASSERT_TRUE (mouse.click (helper.button));
     EXPECT_TRUE (helper.button.getToggleState ());
 
@@ -113,21 +117,28 @@ TEST_F (EditorTestFixture, ManualHarmonyHelperPlaysAndReleasesAChordAndMelody)
         EXPECT_FALSE (processor->keyboardState.isNoteOn (1, note));
 }
 
-TEST_F (EditorTestFixture, ManualHelperControlsAreAnchoredToTheBottomOfThePanel)
+TEST_F (EditorTestFixture, ManualHelperControlsSitRightOfTheKeyboard)
 {
     auto& helpers = PluginEditorTestAccess::manualTestHelpers (*editor);
-    const auto matrixBottom = PluginEditorTestAccess::modulationSliders (*editor).back ().back ().getBottom ();
+    const auto& keyboard = PluginEditorTestAccess::keyboard (*editor);
 
-    auto* panel = helpers[0].button.getParentComponent ();
-    ASSERT_NE (panel, nullptr);
-    EXPECT_EQ (helpers[0].button.getY (), panel->getHeight () - 6 - 142);
-    EXPECT_GT (helpers[0].button.getY (), matrixBottom);
-    EXPECT_EQ (helpers[0].button.getHeight (), 24);
-    EXPECT_EQ (helpers[1].button.getY () - helpers[0].button.getBottom (), 4);
-    EXPECT_EQ (helpers[1].button.getHeight (), 24);
-    for (auto* slider : ui::findAll<juce::Slider> (*panel))
+    for (auto& helper : helpers)
+    {
+        EXPECT_EQ (helper.button.getParentComponent (), keyboard.getParentComponent ());
+        EXPECT_GT (helper.button.getX (), keyboard.getRight ());
+        EXPECT_GE (helper.button.getY (), keyboard.getY ());
+        EXPECT_LE (helper.button.getBottom (), keyboard.getBottom ());
+        EXPECT_EQ (helper.button.getHeight (), 32);
+    }
+    EXPECT_EQ (helpers[0].button.getX (), helpers[1].button.getX ());
+    EXPECT_EQ (helpers[1].button.getY () - helpers[0].button.getBottom (), 6);
+
+    for (auto* slider : ui::findAll<juce::Slider> (*editor))
         if (slider->getName () == "Helper Rate")
-            EXPECT_EQ (slider->getBottom (), panel->getHeight () - 6);
+        {
+            EXPECT_GT (slider->getX (), helpers[0].button.getRight ());
+            EXPECT_LE (slider->getRight (), editor->getWidth ());
+        }
 }
 
 TEST_F (EditorTestFixture, ManualHelperButtonsShowAnOrangeBackgroundOnlyWhenOn)
@@ -180,7 +191,7 @@ TEST_F (EditorTestFixture, ManualHelpersSwitchExclusivelyAndAllowBothOff)
     EXPECT_FALSE (processor->keyboardState.isNoteOnForChannels (0xffff, 48));
 }
 
-TEST_F (EditorTestFixture, SharedHelperRateKnobIsReachableBelowTheButtons)
+TEST_F (EditorTestFixture, SharedHelperRateKnobIsReachableBesideTheButtons)
 {
     const auto labels = ui::findLabelsWithText (*editor, "Helper Rate");
     ASSERT_EQ (labels.size (), 1u);
@@ -190,7 +201,7 @@ TEST_F (EditorTestFixture, SharedHelperRateKnobIsReachableBelowTheButtons)
             rate = slider;
     ASSERT_NE (rate, nullptr);
     EXPECT_TRUE (rate->isRotary ());
-    EXPECT_GT (labels[0]->getY (), PluginEditorTestAccess::manualTestHelpers (*editor)[1].button.getBottom ());
+    EXPECT_GE (labels[0]->getX (), PluginEditorTestAccess::manualTestHelpers (*editor)[1].button.getRight ());
     EXPECT_LE (labels[0]->getBottom (), rate->getY ());
     EXPECT_EQ (rate->getTextFromValue (2.0), "2.00 steps/s");
 
@@ -237,9 +248,37 @@ TEST_F (EditorTestFixture, SharedHelperRateControlsBothPhrasesWithoutRestartingT
     }
 }
 
-TEST_F (EditorTestFixture, ModulationSliderTextShowsTwoDecimalPlaces)
+TEST_F (EditorTestFixture, ModulationSliderTextShowsSignedPercentages)
 {
     auto& slider = PluginEditorTestAccess::modulationSliders (*editor)[2][1];
     slider.setValue (0.375, juce::dontSendNotification);
-    EXPECT_EQ (slider.getTextFromValue (slider.getValue ()), "0.38");
+    EXPECT_EQ (slider.getTextFromValue (slider.getValue ()), "+38%");
+    EXPECT_NEAR (slider.getValueFromText ("-25%"), -0.25, 1.0e-9);
+    EXPECT_NEAR (slider.getValueFromText ("+60"), 0.6, 1.0e-9);
+}
+
+TEST_F (EditorTestFixture, ModulationAmountsAreBipolarBarsColouredBySource)
+{
+    auto& sliders = PluginEditorTestAccess::modulationSliders (*editor);
+    for (size_t source = 0; source < sliders.size (); ++source)
+        for (auto& slider : sliders[source])
+        {
+            EXPECT_EQ (slider.getSliderStyle (), juce::Slider::LinearHorizontal);
+            EXPECT_TRUE (static_cast<bool> (slider.getProperties ()[juzi::JuziLookAndFeel::bipolarProperty]));
+            EXPECT_EQ (slider.findColour (juce::Slider::trackColourId),
+                       source < 2 ? juzi::JuziLookAndFeel::envColour : juzi::JuziLookAndFeel::lfoColour);
+        }
+
+    // At zero nothing is filled: no track colour except the centre mark.
+    auto& slider = sliders[3][0];
+    slider.setValue (0.0, juce::sendNotificationSync);
+    const auto bar = slider.getLocalBounds ().withTrimmedRight (52);
+    EXPECT_LT (ui::countPixelsNear (ui::snapshot (slider), juzi::JuziLookAndFeel::lfoColour, 10, bar), 5);
+
+    slider.setValue (-1.0, juce::sendNotificationSync);
+    const auto image = ui::snapshot (slider);
+    const auto leftHalf = bar.withWidth (bar.getWidth () / 2);
+    const auto rightHalf = bar.withTrimmedLeft (bar.getWidth () / 2 + 2);
+    EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::lfoColour, 10, leftHalf), 100);
+    EXPECT_EQ (ui::countPixelsNear (image, juzi::JuziLookAndFeel::lfoColour, 10, rightHalf), 0);
 }

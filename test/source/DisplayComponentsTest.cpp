@@ -17,6 +17,19 @@ int countNear (const juce::Image& image, juce::Colour colour, juce::Rectangle<in
 {
     return ui::countPixelsNear (image, colour, 40, region);
 }
+
+bool imagesMatch (const juce::Image& a, const juce::Image& b)
+{
+    if (a.getBounds () != b.getBounds ())
+        return false;
+
+    for (int y = 0; y < a.getHeight (); ++y)
+        for (int x = 0; x < a.getWidth (); ++x)
+            if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                return false;
+
+    return true;
+}
 } // namespace
 
 TEST (DisplayComponents, AdsrDisplaySustainPlateauIsAtTheRequestedHeight)
@@ -27,8 +40,8 @@ TEST (DisplayComponents, AdsrDisplaySustainPlateauIsAtTheRequestedHeight)
     const auto image = ui::snapshot (display);
     const juce::Rectangle<int> expectedPlateau{105, 52, 35, 5};
     const juce::Rectangle<int> wrongHeight{105, 34, 35, 7};
-    EXPECT_GT (countNear (image, juzi::JuziLookAndFeel::highlight, expectedPlateau), 10);
-    EXPECT_EQ (countNear (image, juzi::JuziLookAndFeel::highlight, wrongHeight), 0);
+    EXPECT_GT (countNear (image, juzi::JuziLookAndFeel::envColour, expectedPlateau), 10);
+    EXPECT_EQ (countNear (image, juzi::JuziLookAndFeel::envColour, wrongHeight), 0);
 }
 
 TEST (DisplayComponents, OscilloscopeDoesNotDrawTraceUntilItHasEnoughSamples)
@@ -78,34 +91,47 @@ TEST_F (EditorTestFixture, TimerPullsScopeAndLfoSamplesFromTheProcessor)
         EXPECT_EQ (lfo.popSamples (samples.data (), 1024), 0);
 }
 
-TEST_F (EditorTestFixture, LfoDisplaysUpdateOnlyOnTheMessageThread)
+TEST_F (EditorTestFixture, LfoPhaseMarkersUpdateOnlyOnTheMessageThread)
 {
     setPlainParameter (*processor, "lfoRate1", 20.0f);
-    setPlainParameter (*processor, "lfoRate2", 20.0f);
+    setPlainParameter (*processor, "lfoRate2", 5.0f);
     std::array<juce::Image, juzi::numLfos> before;
     for (size_t l = 0; l < before.size (); ++l)
-    {
-        juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser.setBufferSize (16);
-        before[l] = ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser);
-    }
+        before[l] = ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].display);
 
     juce::AudioBuffer<float> audio (2, 2048);
     juce::MidiBuffer midi;
     processor->processBlock (audio, midi);
 
     for (size_t l = 0; l < before.size (); ++l)
-        EXPECT_EQ (ui::countPixelsNear (before[l], juzi::JuziLookAndFeel::highlight, 20),
-                   ui::countPixelsNear (ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser),
-                                        juzi::JuziLookAndFeel::highlight, 20));
+    {
+        EXPECT_GT (processor->lfoDisplayPhase[l].load (), 0.0f);
+        EXPECT_TRUE (imagesMatch (before[l], ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].display)));
+    }
 
     juzi::PluginEditorTestAccess::updateVisualisers (*editor);
     for (size_t l = 0; l < before.size (); ++l)
-    {
-        auto& display = juzi::PluginEditorTestAccess::lfos (*editor)[l].visualiser;
-        // AudioVisualiserComponent transfers pending levels into its painted history on its timer.
-        ui::pumpMessages (50);
-        const auto after = ui::snapshot (display);
-        EXPECT_GT (ui::countPixelsNear (after, juzi::JuziLookAndFeel::highlight, 20),
-                   ui::countPixelsNear (before[l], juzi::JuziLookAndFeel::highlight, 20));
-    }
+        EXPECT_FALSE (imagesMatch (before[l], ui::snapshot (juzi::PluginEditorTestAccess::lfos (*editor)[l].display)));
+}
+
+TEST (DisplayComponents, WavePreviewMarksThePhaseAndDimsWhenSilent)
+{
+    juzi::WaveShapePreview preview (1.0);
+    preview.setSize (120, 40);
+    preview.setColour (juzi::JuziLookAndFeel::lfoColour);
+    preview.setShape (juzi::WaveShape::Square);
+    const auto colour = juzi::JuziLookAndFeel::lfoColour;
+
+    const auto lit = ui::snapshot (preview);
+    EXPECT_GT (ui::countPixelsNear (lit, colour, 20), 100);
+
+    // A square wave is high for the first half cycle: the marker dot sits in the top half.
+    preview.setPhase (0.25f);
+    const auto marked = ui::snapshot (preview);
+    const auto dotArea = juce::Rectangle<int> (34, 0, 12, 14);
+    EXPECT_GT (ui::countPixelsNear (marked, colour, 20, dotArea), ui::countPixelsNear (lit, colour, 20, dotArea));
+
+    preview.setPhase (std::nullopt);
+    preview.setDimmed (true);
+    EXPECT_EQ (ui::countPixelsNear (ui::snapshot (preview), colour, 20), 0);
 }

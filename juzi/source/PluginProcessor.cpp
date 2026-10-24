@@ -276,6 +276,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             lfoDisplaySamples[l].pushSamples (data, numSamples);
             remaining -= numSamples;
         }
+
+        lfoDisplayPhase[l].store (static_cast<float> (osc.getNormalisedPhase ()), std::memory_order_relaxed);
     }
 }
 

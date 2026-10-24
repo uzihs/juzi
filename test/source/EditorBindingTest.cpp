@@ -131,10 +131,12 @@ TEST_F (EditorTestFixture, LabelsAndModulationMatrixAlignWithTheirControls)
         }
     }
 
+    // Modulators read left to right: ENV 1, ENV 2, LFO 1, LFO 2.
     auto& lfos = PluginEditorTestAccess::lfos (*editor);
-    EXPECT_LT (adsrs[0].titleLabel.getX (), lfos[0].titleLabel.getX ());
-    EXPECT_LT (adsrs[0].titleLabel.getY (), adsrs[1].titleLabel.getY ());
-    EXPECT_LT (lfos[0].titleLabel.getY (), lfos[1].titleLabel.getY ());
+    EXPECT_LT (adsrs[0].section.getRight (), adsrs[1].section.getX ());
+    EXPECT_LT (adsrs[1].section.getRight (), lfos[0].section.getX ());
+    EXPECT_LT (lfos[0].section.getRight (), lfos[1].section.getX ());
+    EXPECT_EQ (adsrs[0].section.getY (), lfos[1].section.getY ());
 
     auto& headers = PluginEditorTestAccess::modulationHeaders (*editor);
     auto& rows = PluginEditorTestAccess::modulationRows (*editor);
@@ -153,11 +155,47 @@ TEST_F (EditorTestFixture, LabelsAndModulationMatrixAlignWithTheirControls)
 
 TEST_F (EditorTestFixture, TextBoxesUseThePlannedParameterFormats)
 {
-    EXPECT_TRUE (PluginEditorTestAccess::cutoffSlider (*editor).getTextFromValue (440.0).endsWith (" Hz"));
-    EXPECT_EQ (PluginEditorTestAccess::modulationSliders (*editor)[0][0].getTextFromValue (0.0), "0.00");
-    EXPECT_EQ (PluginEditorTestAccess::modulationSliders (*editor)[0][0].getTextFromValue (-0.2), "-0.20");
+    auto& cutoff = PluginEditorTestAccess::cutoffSlider (*editor);
+    EXPECT_EQ (cutoff.getTextFromValue (440.0), "440 Hz");
+    EXPECT_EQ (cutoff.getTextFromValue (2000.0), "2.00 kHz");
+    EXPECT_NEAR (cutoff.getValueFromText ("1.5 kHz"), 1500.0, 1.0e-6);
+    EXPECT_EQ (PluginEditorTestAccess::modulationSliders (*editor)[0][0].getTextFromValue (0.0), "0%");
+    EXPECT_EQ (PluginEditorTestAccess::modulationSliders (*editor)[0][0].getTextFromValue (-0.2), "-20%");
+    EXPECT_EQ (PluginEditorTestAccess::volumeSlider (*editor).getTextFromValue (-2.5), "-2.5 dB");
+    EXPECT_EQ (PluginEditorTestAccess::oscillators (*editor)[0].levelSlider.getTextFromValue (0.5), "50%");
 
     auto& adsr = PluginEditorTestAccess::adsrs (*editor)[0];
-    EXPECT_FALSE (adsr.attackSlider.getTextFromValue (0.25).isEmpty ());
-    EXPECT_FALSE (adsr.sustainSlider.getTextFromValue (0.5).isEmpty ());
+    EXPECT_EQ (adsr.attackSlider.getTextFromValue (0.25), "250 ms");
+    EXPECT_EQ (adsr.releaseSlider.getTextFromValue (1.5), "1.50 s");
+    EXPECT_NEAR (adsr.decaySlider.getValueFromText ("40 ms"), 0.04, 1.0e-9);
+    EXPECT_NEAR (adsr.decaySlider.getValueFromText ("2 s"), 2.0, 1.0e-9);
+    EXPECT_EQ (adsr.sustainSlider.getTextFromValue (0.5), "50%");
+    EXPECT_EQ (PluginEditorTestAccess::lfos (*editor)[0].rateSlider.getTextFromValue (4.0), "4.00 Hz");
+}
+
+TEST_F (EditorTestFixture, FilterResponseFollowsTheFilterControls)
+{
+    using juzi::FilterResponseDisplay;
+    using juzi::FilterType;
+    EXPECT_FLOAT_EQ (FilterResponseDisplay::magnitudeAt (FilterType::Off, 50.0f, 1000.0f), 1.0f);
+    EXPECT_NEAR (FilterResponseDisplay::magnitudeAt (FilterType::LowPass, 1000.0f, 1000.0f), 0.7071f, 1.0e-3f);
+    EXPECT_LT (FilterResponseDisplay::magnitudeAt (FilterType::LowPass, 10000.0f, 1000.0f), 0.02f);
+    EXPECT_LT (FilterResponseDisplay::magnitudeAt (FilterType::HighPass, 100.0f, 1000.0f), 0.02f);
+    EXPECT_NEAR (FilterResponseDisplay::magnitudeAt (FilterType::BandPass, 1000.0f, 1000.0f), 0.7071f, 1.0e-3f);
+
+    auto& display = PluginEditorTestAccess::filterResponse (*editor);
+    const auto snapshotFor = [&] (int type, float cutoff)
+    {
+        setPlainParameter (*processor, "filterType", static_cast<float> (type));
+        setPlainParameter (*processor, "cutoff", cutoff);
+        ui::pumpMessages ();
+        return ui::snapshot (display);
+    };
+    // The high end of the curve: flat at 0 dB with the filter off, at the bottom for a 200 Hz low-pass.
+    const auto highEndTop = display.getLocalBounds ().removeFromRight (40).removeFromTop (display.getHeight () / 2);
+    const auto filterColour = juzi::JuziLookAndFeel::filterColour;
+    const auto off = snapshotFor (static_cast<int> (FilterType::Off), 200.0f);
+    EXPECT_GT (ui::countPixelsNear (off, filterColour, 30, highEndTop), 20);
+    const auto lowPass = snapshotFor (static_cast<int> (FilterType::LowPass), 200.0f);
+    EXPECT_EQ (ui::countPixelsNear (lowPass, filterColour, 30, highEndTop), 0);
 }

@@ -36,12 +36,23 @@ private:
 
     void paint (juce::Graphics& g) override
     {
-        auto bounds = getLocalBounds ().toFloat ().reduced (2.0f);
+        auto bounds = getLocalBounds ().toFloat ();
 
-        g.setColour (JuziLookAndFeel::bgPanel);
-        g.fillRoundedRectangle (bounds, 3.0f);
-        g.setColour (JuziLookAndFeel::divider);
-        g.drawRoundedRectangle (bounds, 3.0f, 1.0f);
+        g.setColour (JuziLookAndFeel::bgInset);
+        g.fillRoundedRectangle (bounds, 6.0f);
+
+        for (int i = 1; i < 4; ++i)
+        {
+            const auto fraction = static_cast<float> (i) / 4.0f;
+            g.setColour (i == 2 ? JuziLookAndFeel::controlOutline : JuziLookAndFeel::gridLine);
+            g.drawHorizontalLine (juce::roundToInt (bounds.getY () + fraction * bounds.getHeight ()), bounds.getX (),
+                                  bounds.getRight ());
+            g.setColour (JuziLookAndFeel::gridLine);
+            g.drawVerticalLine (juce::roundToInt (bounds.getX () + fraction * bounds.getWidth ()), bounds.getY (),
+                                bounds.getBottom ());
+        }
+
+        bounds.reduce (6.0f, 4.0f);
 
         // Drain all available samples into workBuffer, keeping the most recent
         const int available = fifo.getNumReady ();

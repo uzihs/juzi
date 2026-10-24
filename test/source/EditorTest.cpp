@@ -43,20 +43,21 @@ protected:
 TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
 {
     ASSERT_NE (editor, nullptr);
-    EXPECT_EQ (editor->getWidth (), 900);
-    EXPECT_EQ (editor->getHeight (), 760);
+    EXPECT_EQ (editor->getWidth (), 1100);
+    EXPECT_EQ (editor->getHeight (), 820);
     EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 26u);
-    const auto buttons = ui::findAll<juce::Button> (*editor);
-    EXPECT_EQ (std::count_if (buttons.begin (), buttons.end (), [] (const auto* button)
-                              { return button->getParentComponent ()->getName () == "Synth Controls"; }),
-               23);
-    EXPECT_EQ (PluginEditorTestAccess::noiseSlider (*editor).getParentComponent ()->getName (), "Synth Controls");
+    // Shape choices for two oscillators and two LFOs, plus the filter type.
+    EXPECT_EQ (ui::findAll<juzi::SegmentButton> (*editor).size (), 20u);
+    // Preset previous/next/save, octave down/up and the two manual test helpers.
+    EXPECT_EQ (ui::findAll<juce::TextButton> (*editor).size (), 7u);
+    EXPECT_EQ (PluginEditorTestAccess::noiseSlider (*editor).getParentComponent ()->getName (), "NOISE");
     EXPECT_EQ (PluginEditorTestAccess::modulationSliders (*editor)[0][0].getParentComponent ()->getName (),
-               "Mod Matrix");
+               "MODULATION");
+    EXPECT_EQ (PluginEditorTestAccess::oscilloscope (*editor).getParentComponent ()->getName (), "SCOPE");
     EXPECT_EQ (ui::findAll<juce::ComboBox> (*editor).size (), 1u);
     EXPECT_EQ (ui::findAll<juce::MidiKeyboardComponent> (*editor).size (), 1u);
-    EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart (), 21);
-    EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeEnd (), 108);
+    EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeStart (), 36);
+    EXPECT_EQ (PluginEditorTestAccess::keyboard (*editor).getRangeEnd (), 84);
     EXPECT_NE (dynamic_cast<const juzi::JuziLookAndFeel*> (&editor->getLookAndFeel ()), nullptr);
 }
 
@@ -110,13 +111,19 @@ TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)
 {
     const auto image = ui::snapshot (*editor);
     EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::bgDark, 0), 1000);
-    EXPECT_TRUE (PluginEditorTestAccess::version (*editor).getText ().startsWith ("juzi "));
+    EXPECT_EQ (PluginEditorTestAccess::logo (*editor).getText (), "juzi");
+    EXPECT_TRUE (PluginEditorTestAccess::version (*editor).getText ().containsChar ('.'));
     EXPECT_EQ (PluginEditorTestAccess::filterLabel (*editor).getText (), "FILTER");
-    EXPECT_EQ (PluginEditorTestAccess::modulationLabel (*editor).getText (), "MOD MATRIX");
-    EXPECT_EQ (ui::findLabelsWithText (*editor, "ADSR 1").size (), 1u);
-    EXPECT_EQ (ui::findLabelsWithText (*editor, "ADSR 2").size (), 1u);
-    EXPECT_EQ (ui::findLabelsWithText (*editor, "LFO 1").size (), 1u);
-    EXPECT_EQ (ui::findLabelsWithText (*editor, "LFO 2").size (), 1u);
+    EXPECT_EQ (PluginEditorTestAccess::modulationLabel (*editor).getText (), "MODULATION");
+    EXPECT_EQ (PluginEditorTestAccess::oscillators (*editor)[1].section.getTitleLabel ().getText (), "OSC 2");
+    EXPECT_EQ (PluginEditorTestAccess::adsrs (*editor)[0].section.getTitleLabel ().getText (), "ENV 1");
+    EXPECT_EQ (PluginEditorTestAccess::adsrs (*editor)[1].section.getTitleLabel ().getText (), "ENV 2");
+    EXPECT_EQ (PluginEditorTestAccess::lfos (*editor)[0].section.getTitleLabel ().getText (), "LFO 1");
+    EXPECT_EQ (PluginEditorTestAccess::lfos (*editor)[1].section.getTitleLabel ().getText (), "LFO 2");
+
+    const juce::StringArray rows{"ENV 1", "ENV 2", "LFO 1", "LFO 2"};
+    for (size_t i = 0; i < PluginEditorTestAccess::modulationRows (*editor).size (); ++i)
+        EXPECT_EQ (PluginEditorTestAccess::modulationRows (*editor)[i].getText (), rows[static_cast<int> (i)]);
 }
 
 TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
@@ -137,14 +144,9 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
                 {
                     auto* other = children.getUnchecked (j);
                     if (other->isVisible () && !other->getBounds ().isEmpty ())
-                    {
-                        const auto panelCoversOscilloscope =
-                            (child->getName () == "Mod Matrix" && other->getName () == "Oscilloscope") ||
-                            (other->getName () == "Mod Matrix" && child->getName () == "Oscilloscope");
-                        EXPECT_TRUE (panelCoversOscilloscope || !bounds.intersects (other->getBounds ()))
+                        EXPECT_FALSE (bounds.intersects (other->getBounds ()))
                             << "child " << i << " " << bounds.toString () << " overlaps child " << j << " "
                             << other->getBounds ().toString ();
-                    }
                 }
             }
 
@@ -162,11 +164,41 @@ TEST_F (EditorFixture, ControlsAreInsideReachableAndDoNotOverlap)
 
     for (auto* button : ui::findAll<juce::Button> (*editor))
     {
-        if (button->getParentComponent ()->getName () == "Synth Controls")
-        {
-            EXPECT_GE (button->getWidth (), 20);
-            EXPECT_GE (button->getHeight (), 18);
-        }
+        // The keyboard's own scroll buttons are hidden; the octave buttons replace them.
+        if (!button->isShowing ())
+            continue;
+
+        EXPECT_GE (button->getWidth (), 20);
+        EXPECT_GE (button->getHeight (), 18);
         EXPECT_TRUE (mouse.componentAt (*button, button->getLocalBounds ().toFloat ().getCentre ()) != nullptr);
     }
+}
+
+TEST_F (EditorFixture, OctaveButtonsMoveTheFourOctaveKeyboardWindow)
+{
+    ui::Mouse mouse (*editor);
+    auto& keyboard = PluginEditorTestAccess::keyboard (*editor);
+    auto& down = PluginEditorTestAccess::octaveDownButton (*editor);
+    auto& up = PluginEditorTestAccess::octaveUpButton (*editor);
+    auto& range = PluginEditorTestAccess::octaveRangeLabel (*editor);
+    const auto dash = juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x93 "));
+    EXPECT_EQ (range.getText (), "C2" + dash + "C6");
+
+    ASSERT_TRUE (mouse.click (up));
+    EXPECT_EQ (keyboard.getRangeStart (), 48);
+    EXPECT_EQ (keyboard.getRangeEnd (), 96);
+    EXPECT_EQ (range.getText (), "C3" + dash + "C7");
+
+    ASSERT_TRUE (mouse.click (up));
+    EXPECT_EQ (keyboard.getRangeEnd (), 108);
+    EXPECT_FALSE (up.isEnabled ());
+
+    for (int i = 0; i < 3; ++i)
+        ASSERT_TRUE (mouse.click (down));
+    EXPECT_EQ (keyboard.getRangeStart (), 24);
+    EXPECT_FALSE (down.isEnabled ());
+    EXPECT_TRUE (up.isEnabled ());
+
+    // The visible white keys fill the keyboard's width.
+    EXPECT_NEAR (keyboard.getKeyWidth () * 29.0f, static_cast<float> (keyboard.getWidth ()), 1.0f);
 }
