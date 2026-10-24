@@ -62,6 +62,7 @@ private:
         explicit HeadroomSynthesiser (PluginProcessor& owner);
 
     protected:
+        using juce::Synthesiser::renderVoices;
         void renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
         juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay, int midiChannel,
                                                   int midiNoteNumber) const override;

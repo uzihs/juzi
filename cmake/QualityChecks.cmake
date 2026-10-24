@@ -14,6 +14,8 @@ if(JUZI_ENABLE_CLANG_TIDY)
       "${PROJECT_SOURCE_DIR}/juzi/juzi.cpp"
       "-p=${PROJECT_BINARY_DIR}"
       "--header-filter=^${PROJECT_SOURCE_DIR}/juzi/(include|source)/.*"
+      # Omit the counts of diagnostics filtered out of JUCE and system headers.
+      "--quiet"
     DEPENDS Juzi
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM

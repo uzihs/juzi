@@ -139,6 +139,8 @@ target_link_libraries(Juzi
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
+    # GCC otherwise runs the LTO link serially and warns about it; must follow JUCE's -flto.
+    "$<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:GNU>>:-flto=auto>"
     juce::juce_recommended_warning_flags
 )
 

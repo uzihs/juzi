@@ -228,13 +228,13 @@ void PluginEditor::setupChoice (juce::Component& parent, SegmentButtons& buttons
 
     attachment = std::make_unique<juce::ParameterAttachment> (
         *processorRef.apvts.getParameter (paramId),
-        [&buttons, onChoiceChanged = std::move (onChoiceChanged)] (float newValue)
+        [&buttons, notifyChoice = std::move (onChoiceChanged)] (float newValue)
         {
             const auto index = juce::roundToInt (newValue);
             for (size_t i = 0; i < buttons.size (); ++i)
                 buttons[i].setToggleState (static_cast<int> (i) == index, juce::dontSendNotification);
-            if (onChoiceChanged)
-                onChoiceChanged (index);
+            if (notifyChoice)
+                notifyChoice (index);
         },
         nullptr);
     attachment->sendInitialUpdate ();

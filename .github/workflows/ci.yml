@@ -13,8 +13,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Set the default branch for new repositories
+        # Silences git's initial-branch hint when actions/checkout runs git init.
+        run: sudo git config --system init.defaultBranch main
+
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install clang-format
         run: |
@@ -51,8 +55,12 @@ jobs:
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
 
     steps:
+      - name: Set the default branch for new repositories
+        # Silences git's initial-branch hint when actions/checkout runs git init.
+        run: sudo git config --system init.defaultBranch main
+
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install JUCE dependencies
         if: runner.os == 'Linux'
@@ -120,8 +128,12 @@ jobs:
       PLUGINVAL_VERSION: v1.0.4
 
     steps:
+      - name: Set the default branch for new repositories
+        # Silences git's initial-branch hint when actions/checkout runs git init.
+        run: sudo git config --system init.defaultBranch main
+
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install JUCE dependencies
         if: runner.os == 'Linux'
@@ -177,7 +189,7 @@ jobs:
 
       - name: Upload plugin validation logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: plugin-validation-${{ matrix.os }}
           path: artifacts/pluginval/
