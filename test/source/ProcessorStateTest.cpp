@@ -146,7 +146,7 @@ TEST (ProcessorState, LegacyLinearOutputVolumeIsMigrated)
 {
     SynthHarness harness;
     auto& processor = harness.getProcessor ();
-    auto legacyState = processor.apvts.copyState ();
+    auto legacyState = processor.parameters.copyState ();
     legacyState.removeProperty (juzi::Parameters::outputVolumeStateVersionProperty, nullptr);
     auto volume = legacyState.getChildWithProperty ("id", juzi::Parameters::outputVolumeId);
     ASSERT_TRUE (volume.isValid ());
@@ -278,4 +278,36 @@ TEST (ProcessorState, TheStandaloneWrapperIgnoresStateRecall)
 
     expectValuesEqual (getValues (*standalone), before);
     EXPECT_EQ (standalone->presetManager.getCurrentIndex (), presetIndex);
+}
+
+TEST (ProcessorState, ParametersMissingFromStateResetToDefaults)
+{
+    SynthHarness harness;
+    auto& parameters = harness.getProcessor ().parameters;
+    harness.setParameter (juzi::Parameters::noiseLevelId, 0.7f);
+    harness.setParameter (juzi::Parameters::cutoffId, 500.0f);
+
+    auto state = parameters.copyState ();
+    state.removeChild (state.getChildWithProperty ("id", juzi::Parameters::noiseLevelId), nullptr);
+
+    ASSERT_TRUE (parameters.replaceState (state));
+    const juce::RangedAudioParameter& noise = parameters.noiseLevel;
+    EXPECT_FLOAT_EQ (noise.getValue (), noise.getDefaultValue ());
+    EXPECT_NEAR (parameters.cutoff.get (), 500.0f, 1.0f);
+}
+
+TEST (ProcessorState, StateOfAnotherTypeIsRejected)
+{
+    SynthHarness harness;
+    auto& parameters = harness.getProcessor ().parameters;
+    harness.setParameter (juzi::Parameters::noiseLevelId, 0.7f);
+
+    auto state = parameters.copyState ();
+    juce::ValueTree foreign ("SomethingElse");
+    for (const auto& child : state)
+        foreign.appendChild (child.createCopy (), nullptr);
+    foreign.getChildWithProperty ("id", juzi::Parameters::noiseLevelId).setProperty ("value", 0.1f, nullptr);
+
+    EXPECT_FALSE (parameters.replaceState (foreign));
+    EXPECT_NEAR (parameters.noiseLevel.get (), 0.7f, 1.0e-6f);
 }

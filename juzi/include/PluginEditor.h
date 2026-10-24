@@ -45,7 +45,7 @@ private:
     void refreshPresetCombo ();
     void promptSavePreset ();
 
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using SliderAttachment = juce::SliderParameterAttachment;
 
     // Oscillator controls (shape radio buttons + level slider), one per oscillator
     struct OscControls
@@ -136,8 +136,7 @@ private:
     std::unique_ptr<ModMatrixPanel> modMatrixPanel;
 
     void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
-                      juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
-                      std::unique_ptr<SliderAttachment>& attachment);
+                      juce::RangedAudioParameter& parameter, std::unique_ptr<SliderAttachment>& attachment);
     void updateManualTestHelpers (double nowMs);
     void stopManualTestHelper (ManualTestHelper& helper);
     void updateAdsrDisplay (size_t index);

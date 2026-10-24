@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "ParameterHolder.h"
 #include "juzi_consts.h"
 
 namespace juzi
@@ -35,37 +36,22 @@ struct Parameters
         return "mod" + modSourceNames[source] + "To" + modDestNames[dest];
     }
 
-    // ── Construction & Layout ───────────────────────────────
-    explicit Parameters (juce::AudioProcessorValueTreeState& state)
-        : filterType (getParam<juce::AudioParameterChoice> (state, filterTypeId)),
-          cutoff (getParam<juce::AudioParameterFloat> (state, cutoffId)),
-          noiseLevel (getParam<juce::AudioParameterFloat> (state, noiseLevelId)),
-          outputVolume (getParam<juce::AudioParameterFloat> (state, outputVolumeId))
-    {
-        for (int i = 0; i < static_cast<int> (numOscs); ++i)
-            oscs[static_cast<size_t> (i)] = {&getParam<juce::AudioParameterChoice> (state, oscShapeId (i)),
-                                             &getParam<juce::AudioParameterFloat> (state, oscLevelId (i))};
+    // Root type of the serialised parameter state (unchanged from the former APVTS state for compatibility).
+    static constexpr auto stateType = "Parameters";
 
-        for (int i = 0; i < numAdsrs; ++i)
-            adsrs[static_cast<size_t> (i)] = {&getParam<juce::AudioParameterFloat> (state, attackId (i)),
-                                              &getParam<juce::AudioParameterFloat> (state, decayId (i)),
-                                              &getParam<juce::AudioParameterFloat> (state, sustainId (i)),
-                                              &getParam<juce::AudioParameterFloat> (state, releaseId (i))};
+    // ── Construction & State ────────────────────────────────
+    // Creates every parameter and hands ownership to the processor, in the order the host sees them.
+    explicit Parameters (juce::AudioProcessor& processor);
 
-        for (int i = 0; i < numLfos; ++i)
-            lfos[static_cast<size_t> (i)] = {&getParam<juce::AudioParameterFloat> (state, lfoRateId (i)),
-                                             &getParam<juce::AudioParameterFloat> (state, lfoDepthId (i)),
-                                             &getParam<juce::AudioParameterChoice> (state, lfoShapeId (i))};
+    // Snapshot of all parameter values, safe to call from any thread.
+    juce::ValueTree copyState () const;
 
-        for (auto s = 0; s < numModSources; ++s)
-            for (auto d = 0; d < numModDests; ++d)
-                mod[static_cast<size_t> (s)][static_cast<size_t> (d)] =
-                    &getParam<juce::AudioParameterFloat> (state, modId (s, d));
-    }
+    // Applies a snapshot created by copyState() (or an older version of it). Parameters missing from the
+    // snapshot are reset to their defaults. Returns false, leaving the parameters untouched, if the
+    // snapshot has the wrong type.
+    bool replaceState (const juce::ValueTree& state);
 
-    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout ();
-    static void markOutputVolumeStateCurrent (juce::ValueTree& state);
-    static void migrateLegacyOutputVolumeState (juce::ValueTree& state);
+    // Parameter members are declared in host parameter order because their initialisers create them.
 
     // ── Oscillators ─────────────────────────────────────────
     struct OscParams
@@ -75,9 +61,7 @@ struct Parameters
     };
     std::array<OscParams, numOscs> oscs;
 
-    // ── Filter & Noise ──────────────────────────────────────
-    juce::AudioParameterChoice& filterType;
-    juce::AudioParameterFloat& cutoff;
+    // ── Noise & Output ──────────────────────────────────────
     juce::AudioParameterFloat& noiseLevel;
     juce::AudioParameterFloat& outputVolume;
 
@@ -97,6 +81,10 @@ struct Parameters
 
     std::array<Adsr, numAdsrs> adsrs;
 
+    // ── Filter ──────────────────────────────────────────────
+    juce::AudioParameterChoice& filterType;
+    juce::AudioParameterFloat& cutoff;
+
     // ── LFOs ────────────────────────────────────────────────
     struct Lfo
     {
@@ -108,19 +96,22 @@ struct Parameters
     std::array<Lfo, numLfos> lfos;
 
     // ── Mod Matrix [source][dest] ───────────────────────────
-    std::array<std::array<juce::AudioParameterFloat*, numModDests>, numModSources> mod{};
+    std::array<std::array<juce::AudioParameterFloat*, numModDests>, numModSources> mod;
 
     JUCE_DECLARE_NON_COPYABLE (Parameters)
     JUCE_DECLARE_NON_MOVEABLE (Parameters)
 
 private:
-    template <typename ParamType>
-    static ParamType& getParam (juce::AudioProcessorValueTreeState& state, juce::StringRef paramId)
-    {
-        auto* p = dynamic_cast<ParamType*> (state.getParameter (paramId));
-        jassert (p != nullptr);
-        return *p;
-    }
+    using Builder = JuceParameterHolder::Builder;
+
+    Parameters (juce::AudioProcessor& processor, Builder builder);
+
+    static std::array<OscParams, numOscs> addOscs (Builder&);
+    static std::array<Adsr, numAdsrs> addAdsrs (Builder&);
+    static std::array<Lfo, numLfos> addLfos (Builder&);
+    static std::array<std::array<juce::AudioParameterFloat*, numModDests>, numModSources> addModMatrix (Builder&);
+
+    JuceParameterHolder holder;
 };
 
 } // namespace juzi

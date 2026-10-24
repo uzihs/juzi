@@ -94,4 +94,7 @@ private:
 // All parameter IDs of the plug-in, in layout order.
 juce::StringArray getAllParameterIds (juce::AudioProcessor& processor);
 
+// The processor's parameter with the given ID, or nullptr.
+juce::RangedAudioParameter* findParameter (juce::AudioProcessor& processor, const juce::String& id);
+
 } // namespace juzi::test

@@ -43,7 +43,6 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::MidiKeyboardState keyboardState;
-    juce::AudioProcessorValueTreeState apvts;
     Parameters parameters;
     PresetManager presetManager;
 

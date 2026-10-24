@@ -200,21 +200,6 @@ TEST (KnownIssues, ModulationAmountChangesAreSmoothed)
     EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
 }
 
-TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)
-{
-    // Missing preset params: loading an older/incomplete state must restore omitted values to defaults.
-    SynthHarness harness;
-    harness.loadInit ();
-    harness.setParameter ("noiseLevel", 0.7f);
-    auto state = harness.getProcessor ().apvts.copyState ();
-    const auto noise = state.getChildWithProperty ("id", "noiseLevel");
-    if (noise.isValid ())
-        state.removeChild (noise, nullptr);
-    harness.getProcessor ().apvts.replaceState (state);
-    EXPECT_FLOAT_EQ (harness.getParameter ("noiseLevel"),
-                     harness.getProcessor ().apvts.getParameter ("noiseLevel")->getDefaultValue ());
-}
-
 TEST (KnownIssues, DISABLED_FilterRemainsStableAtLowSampleRates)
 {
     // Low-sample-rate filter: clamp cutoff to a stable range below Nyquist and remain finite.
