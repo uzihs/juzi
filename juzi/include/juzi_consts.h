@@ -27,6 +27,8 @@ static constexpr size_t numOscs = 2;
 static constexpr int numAdsrs = 2;
 static constexpr int numLfos = 2;
 inline constexpr float polyphonyHeadroomRampSeconds = 0.01f;
+inline constexpr double pitchBendRangeSemitones = 2.0;
+inline constexpr int modWheelController = 1;
 inline const juce::StringArray modSourceNames{"ADSR1", "ADSR2", "LFO1", "LFO2"};
 
 enum class ModSourceType

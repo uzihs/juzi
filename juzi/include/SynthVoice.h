@@ -37,6 +37,7 @@ public:
     void setActiveVoiceBuffers (int* countBuffer, float* gainBuffer, int startSample);
     void setPolyphonicAttackFloor (bool shouldApply);
     void setFrequency (double frequencyHz);
+    void setModWheel (int controllerValue);
     float getLastOutputMagnitude () const noexcept { return lastOutputMagnitude; }
     bool hasRenderedSinceStart () const noexcept { return renderedSinceStart; }
 
@@ -68,6 +69,12 @@ private:
     bool polyphonicAttackFloor = false;
 
     std::array<Lfo, numLfos> lfos;
+
+    double noteFrequencyHz = 440.0;
+    double pitchBendRatio = 1.0;
+    juce::SmoothedValue<float> modWheel{0.0f};
+
+    void updateOscillatorFrequencies ();
 };
 
 } // namespace juzi

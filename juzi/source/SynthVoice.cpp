@@ -7,27 +7,39 @@
 namespace juzi
 {
 
+namespace
+{
+double pitchWheelToFrequencyRatio (int pitchWheelPosition)
+{
+    constexpr auto centre = 8192.0;
+    const auto bend = juce::jlimit (-1.0, 1.0, (static_cast<double> (pitchWheelPosition) - centre) / (centre - 1.0));
+    return std::exp2 (bend * pitchBendRangeSemitones / 12.0);
+}
+} // namespace
+
 bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 {
     return sound != nullptr;
 }
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound* /*sound*/,
-                            int /*currentPitchWheelPosition*/)
+                            int currentPitchWheelPosition)
 {
     level = velocity;
     lastOutputMagnitude = 0.0f;
     renderedSinceStart = false;
 
-    auto frequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
+    noteFrequencyHz = juce::MidiMessage::getMidiNoteInHertz (midiNoteNumber);
+    pitchBendRatio = pitchWheelToFrequencyRatio (currentPitchWheelPosition);
 
     for (size_t o = 0; o < numOscs; ++o)
     {
         oscillators[o].reset ();
         oscillators[o].setSampleRate (getSampleRate ());
-        oscillators[o].setFrequency (frequencyHz);
         oscillators[o].setShape (oscShapes[o]);
     }
+    updateOscillatorFrequencies ();
+    modWheel.setCurrentAndTargetValue (modWheel.getTargetValue ());
 
     for (auto& adsr : adsrs)
     {
@@ -64,8 +76,17 @@ void SynthVoice::stopNote (float /*velocity*/, bool allowTailOff)
     }
 }
 
-void SynthVoice::pitchWheelMoved (int /*newPitchWheelValue*/) {}
-void SynthVoice::controllerMoved (int /*controllerNumber*/, int /*newControllerValue*/) {}
+void SynthVoice::pitchWheelMoved (int newPitchWheelValue)
+{
+    pitchBendRatio = pitchWheelToFrequencyRatio (newPitchWheelValue);
+    updateOscillatorFrequencies ();
+}
+
+void SynthVoice::controllerMoved (int controllerNumber, int newControllerValue)
+{
+    if (controllerNumber == modWheelController)
+        setModWheel (newControllerValue);
+}
 
 void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples)
 {
@@ -89,6 +110,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         // LFO→VCA:  same wet/dry approach.
         float vcaGain = 1.0f;
         float filterMod = 0.0f;
+        const auto lfoDepthBoost = modWheel.getNextValue ();
 
         for (size_t s = 0; s < modSources.size (); ++s)
         {
@@ -104,7 +126,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
                 break;
 
             case ModSourceType::LFO:
-                signal = lfos[static_cast<size_t> (src.typeIndex)].getNextSample ();
+                signal = lfos[static_cast<size_t> (src.typeIndex)].getNextSample (lfoDepthBoost);
                 break;
             }
 
@@ -239,6 +261,7 @@ void SynthVoice::prepareFilter (double sampleRate, int samplesPerBlock)
     for (auto& levelToSmooth : oscLevels)
         levelToSmooth.reset (sampleRate, smoothingTimeSeconds);
     noiseLevel.reset (sampleRate, smoothingTimeSeconds);
+    modWheel.reset (sampleRate, smoothingTimeSeconds);
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -268,8 +291,23 @@ Lfo& SynthVoice::getLfo (size_t index)
 
 void SynthVoice::setFrequency (double frequencyHz)
 {
+    noteFrequencyHz = frequencyHz;
+    updateOscillatorFrequencies ();
+}
+
+void SynthVoice::setModWheel (int controllerValue)
+{
+    const auto position = static_cast<float> (juce::jlimit (0, 127, controllerValue)) / 127.0f;
+    if (isVoiceActive () && renderedSinceStart)
+        modWheel.setTargetValue (position);
+    else
+        modWheel.setCurrentAndTargetValue (position);
+}
+
+void SynthVoice::updateOscillatorFrequencies ()
+{
     for (auto& osc : oscillators)
-        osc.setFrequency (frequencyHz);
+        osc.setFrequency (noteFrequencyHz * pitchBendRatio);
 }
 
 } // namespace juzi

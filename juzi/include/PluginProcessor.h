@@ -5,6 +5,7 @@
 #include "PresetManager.h"
 #include "VisualisationBuffer.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <array>
 #include <atomic>
 #include <vector>
 
@@ -61,6 +62,9 @@ private:
     public:
         explicit HeadroomSynthesiser (PluginProcessor& owner);
 
+        void noteOn (int midiChannel, int midiNoteNumber, float velocity) override;
+        void handleController (int midiChannel, int controllerNumber, int controllerValue) override;
+
     protected:
         using juce::Synthesiser::renderVoices;
         void renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
@@ -69,6 +73,9 @@ private:
 
     private:
         PluginProcessor& owner;
+        // The base class only forwards controllers to sounding voices, so new notes take the
+        // channel's mod wheel position from here.
+        std::array<int, 16> modWheelPositions{};
     };
 
     friend struct PluginProcessorTestAccess;

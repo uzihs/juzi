@@ -71,6 +71,22 @@ double noteHz (int note)
 {
     return juce::MidiMessage::getMidiNoteInHertz (note);
 }
+
+double semitonesAbove (double frequencyHz, double semitones)
+{
+    return frequencyHz * std::exp2 (semitones / 12.0);
+}
+
+// The gate patch with a 4 Hz LFO 1 at half depth as the only VCA source: the level sweeps
+// between 0 and the LFO depth, so the peak over a cycle shows the depth the mod wheel set.
+void loadModWheelPatch (SynthHarness& harness)
+{
+    loadGatePatch (harness);
+    harness.setParameter ("modADSR1ToVCA", 0.0f);
+    harness.setParameter ("lfoRate1", 4.0f);
+    harness.setParameter ("lfoDepth1", 0.5f);
+    harness.setParameter ("modLFO1ToVCA", 1.0f);
+}
 } // namespace
 
 TEST (MidiHandling, NoteOnAndNoteOffAreSampleAccurate)
@@ -308,8 +324,7 @@ TEST (MidiHandling, SystemAndUnassignedMessagesDoNotChangeTheSound)
 
 TEST (MidiHandling, PerformanceControllersAreHarmless)
 {
-    // Pitch bend and the mod wheel are not implemented yet (see KnownIssues); whatever they do
-    // later, they must not break the note.
+    // Pitch bend and the mod wheel change the sound, but must not break the note.
     SynthHarness reference;
     reference.loadInit ();
     const auto expected = reference.render (1.0, {noteOn (0.0, 60, 0.8f), noteOff (0.6, 60)});
@@ -392,4 +407,92 @@ TEST (MidiHandling, ExtremeNotesPlayCleanly)
             EXPECT_EQ (peak (view (output, sampleRate, 0.62, 0.7)), 0.0f);
         }
     }
+}
+
+TEST (MidiHandling, PitchWheelBendsHeldNotesByTwoSemitones)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (1.0, {noteOn (0.0, 69), pitchWheel (0.3, 16383), pitchWheel (0.6, 0)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.1, 0.3), sampleRate), 440.0, 1.0);
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.4, 0.6), sampleRate), semitonesAbove (440.0, 2.0),
+                 1.0);
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.7, 0.9), sampleRate), semitonesAbove (440.0, -2.0),
+                 1.0);
+}
+
+TEST (MidiHandling, CentredPitchWheelRestoresThePitch)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (0.8, {noteOn (0.0, 69), pitchWheel (0.2, 12000), pitchWheel (0.4, 8192)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.5, 0.75), sampleRate), 440.0, 1.0);
+}
+
+TEST (MidiHandling, PitchWheelMovedBeforeANoteAppliesToIt)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (0.5, {pitchWheel (0.0, 16383), noteOn (0.1, 69)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.2, 0.45), sampleRate), semitonesAbove (440.0, 2.0),
+                 1.0);
+}
+
+TEST (MidiHandling, PitchWheelOnlyBendsItsOwnChannel)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (0.5, {noteOn (0.0, 69, 1.0f, 1), pitchWheel (0.1, 16383, 2)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.2, 0.45), sampleRate), 440.0, 1.0);
+}
+
+TEST (MidiHandling, ModWheelRaisesTheLfoDepth)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (1.5, {noteOn (0.0, 60), controller (0.5, 1, 64), controller (1.0, 1, 127)});
+
+    EXPECT_NEAR (peak (view (output, sampleRate, 0.2, 0.5)), 0.5f, 0.01f) << "wheel down keeps the set depth";
+    EXPECT_NEAR (peak (view (output, sampleRate, 0.7, 1.0)), 0.5f + 0.5f * 64.0f / 127.0f, 0.01f);
+    EXPECT_NEAR (peak (view (output, sampleRate, 1.2, 1.5)), 1.0f, 0.01f) << "wheel up reaches full depth";
+}
+
+TEST (MidiHandling, ModWheelMovedBeforeANoteAppliesToIt)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (0.5, {controller (0.0, 1, 127), noteOn (0.1, 60)});
+
+    EXPECT_NEAR (peak (view (output, sampleRate, 0.15, 0.45)), 1.0f, 0.01f);
+}
+
+TEST (MidiHandling, ModWheelOnlyAffectsItsOwnChannel)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (0.5, {noteOn (0.0, 60, 1.0f, 1), controller (0.1, 1, 127, 2)});
+
+    EXPECT_NEAR (peak (view (output, sampleRate, 0.2, 0.5)), 0.5f, 0.01f);
+}
+
+TEST (MidiHandling, ModWheelChangesAreSmoothed)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    harness.setParameter ("lfoRate1", 0.1f);
+    harness.setChoice ("lfoShape1", static_cast<int> (juzi::WaveShape::Sine));
+    const auto output = harness.render (0.6, {noteOn (0.0, 60), controller (0.3, 1, 127)});
+
+    // A slow LFO is nearly constant here, so the jump is the wheel's alone; spread over the
+    // 10 ms ramp it moves the level by well under 1 % per sample.
+    const auto wheelSample = harness.secondsToSamples (0.3);
+    auto largestStep = 0.0f;
+    for (int i = wheelSample; i < wheelSample + harness.secondsToSamples (0.05); ++i)
+        largestStep = std::max (largestStep,
+                                std::abs (std::abs (output.getSample (0, i + 1)) - std::abs (output.getSample (0, i))));
+    EXPECT_LT (largestStep, 0.01f);
 }

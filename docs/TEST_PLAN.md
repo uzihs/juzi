@@ -135,6 +135,8 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - On-screen keyboard notes are injected.
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
+- Pitch wheel bends held and new notes by ±2 semitones, per channel; centring restores the pitch.
+- Mod wheel (CC1) raises LFO depth towards full, per channel, applies to new notes and is smoothed.
 
 **`RealtimeSafety` ✅**
 - No heap allocation in `processBlock` after warm-up: with notes, CCs and parameter changes, with the editor attached, and with varying block sizes ≤ the prepared size.
@@ -240,7 +242,6 @@ The remaining disabled acceptance tests describe open bugs and are expected to f
 |---|---|
 | Retriggering the same note doesn't build up | #17 |
 | No stuck on-screen-keyboard note after re-prepare | #63 |
-| Pitch bend and mod wheel respond | #64 |
 | No audible aliasing on high saw notes | #7 |
 | Default parameter state has an envelope (no click) | default state vs Init |
 | Presets with missing parameters reset them to defaults | — |
@@ -253,6 +254,7 @@ Fixed bugs keep their test here, enabled, as a regression guard:
 | Volume and mixer changes are smoothed (no zipper noise) | #14 |
 | Filter cutoff changes are smoothed | #14 |
 | Modulation amount changes are smoothed | #14 |
+| Pitch bend and mod wheel respond | #64 |
 
 ## CI recommendations
 

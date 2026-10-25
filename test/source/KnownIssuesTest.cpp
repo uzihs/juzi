@@ -120,15 +120,6 @@ TEST (KnownIssues, DISABLED_ReprepareDoesNotLeaveKeyboardNotesStuck)
     EXPECT_FALSE (processor.keyboardState.isNoteOn (1, 60));
 }
 
-TEST (KnownIssues, DISABLED_PitchBendAndModWheelRespond)
-{
-    // Issue #64: pitch wheel changes oscillator pitch and mod wheel changes the modulation signal.
-    SynthHarness harness;
-    loadInit (harness);
-    const auto audio = harness.render (0.5, {noteOn (0.0, 69), pitchWheel (0.2, 16383)});
-    EXPECT_GT (zeroCrossingFrequency (view (audio, 48000.0, 0.3, 0.45), 48000.0), 440.0);
-}
-
 TEST (KnownIssues, DISABLED_HighSawNotesHaveNoAudibleAliasing)
 {
     // Issue #7: band-limited oscillator output must suppress folded harmonics at high pitches.
@@ -200,6 +191,23 @@ TEST (KnownIssues, ModulationAmountChangesAreSmoothed)
     EXPECT_LE (secondDifferenceAcrossBoundary (before, after), steadyStateSecondDifference (before) * 2.0f + 0.02f);
 }
 
+TEST (KnownIssues, PitchBendAndModWheelRespond)
+{
+    // Issue #64: pitch wheel changes oscillator pitch and mod wheel changes the modulation signal.
+    SynthHarness bend;
+    loadInit (bend);
+    const auto bent = bend.render (0.5, {noteOn (0.0, 69), pitchWheel (0.2, 16383)});
+    EXPECT_GT (zeroCrossingFrequency (view (bent, 48000.0, 0.3, 0.45), 48000.0), 440.0);
+
+    SynthHarness wheel;
+    loadInit (wheel);
+    wheel.setParameter ("modADSR1ToVCA", 0.0f);
+    wheel.setParameter ("modLFO1ToVCA", 1.0f);
+    wheel.setParameter ("lfoRate1", 4.0f);
+    wheel.setParameter ("lfoDepth1", 0.5f);
+    const auto modulated = wheel.render (1.0, {noteOn (0.0, 69), controller (0.5, 1, 127)});
+    EXPECT_GT (peak (view (modulated, 48000.0, 0.7, 1.0)), 1.5f * peak (view (modulated, 48000.0, 0.2, 0.5)));
+}
 TEST (KnownIssues, DISABLED_MissingPresetParametersResetToDefaults)
 {
     // Missing preset params: loading an older/incomplete state must restore omitted values to defaults.

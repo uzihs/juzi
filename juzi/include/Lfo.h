@@ -18,11 +18,12 @@ public:
     void setDepth (float newDepth) { depth = newDepth; }
     void setShape (WaveShape shape) { osc.setShape (shape); }
 
-    /** Returns a unipolar (0..depth) sample and advances the phase. */
-    inline float getNextSample ()
+    /** Returns a unipolar (0..depth) sample and advances the phase. A depth boost in [0, 1]
+        (the mod wheel) raises the depth towards full scale. */
+    inline float getNextSample (float depthBoost = 0.0f)
     {
         auto raw = osc.getNextSample ();
-        return (raw * 0.5f + 0.5f) * depth;
+        return (raw * 0.5f + 0.5f) * (depth + depthBoost * (1.0f - depth));
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Lfo)

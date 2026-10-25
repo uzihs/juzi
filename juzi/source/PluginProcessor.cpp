@@ -12,6 +12,32 @@ namespace juzi
 
 PluginProcessor::HeadroomSynthesiser::HeadroomSynthesiser (PluginProcessor& processor) : owner (processor) {}
 
+void PluginProcessor::HeadroomSynthesiser::noteOn (int midiChannel, int midiNoteNumber, float velocity)
+{
+    juce::Synthesiser::noteOn (midiChannel, midiNoteNumber, velocity);
+
+    if (midiChannel < 1 || midiChannel > static_cast<int> (modWheelPositions.size ()))
+        return;
+
+    juce::SynthesiserVoice* started = nullptr;
+    for (auto* voice : voices)
+        if (voice->getCurrentlyPlayingNote () == midiNoteNumber && voice->isPlayingChannel (midiChannel) &&
+            (started == nullptr || started->wasStartedBefore (*voice)))
+            started = voice;
+
+    if (started != nullptr)
+        static_cast<SynthVoice*> (started)->setModWheel (modWheelPositions[static_cast<size_t> (midiChannel - 1)]);
+}
+
+void PluginProcessor::HeadroomSynthesiser::handleController (int midiChannel, int controllerNumber, int controllerValue)
+{
+    if (controllerNumber == modWheelController && midiChannel >= 1 &&
+        midiChannel <= static_cast<int> (modWheelPositions.size ()))
+        modWheelPositions[static_cast<size_t> (midiChannel - 1)] = controllerValue;
+
+    juce::Synthesiser::handleController (midiChannel, controllerNumber, controllerValue);
+}
+
 void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample,
                                                          int numSamples)
 {
