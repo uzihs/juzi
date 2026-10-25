@@ -491,7 +491,7 @@ TEST (MidiHandling, ModWheelChangesAreSmoothed)
     // 10 ms ramp it moves the level by well under 1 % per sample.
     const auto wheelSample = harness.secondsToSamples (0.3);
     auto largestStep = 0.0f;
-    for (int i = wheelSample; i < wheelSample + harness.secondsToSamples (0.05); ++i)
+    for (int i = wheelSample - 1; i < wheelSample + harness.secondsToSamples (0.05); ++i)
         largestStep = std::max (largestStep,
                                 std::abs (std::abs (output.getSample (0, i + 1)) - std::abs (output.getSample (0, i))));
     EXPECT_LT (largestStep, 0.01f);
