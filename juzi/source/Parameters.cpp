@@ -210,7 +210,10 @@ juce::ValueTree Parameters::copyState () const
 {
     juce::ValueTree state (stateType);
     StateWriter writer (state);
-    holder.accept (writer);
+    {
+        const juce::ScopedLock lock (stateLock);
+        holder.accept (writer);
+    }
     markOutputVolumeStateCurrent (state);
     return state;
 }
@@ -223,6 +226,7 @@ bool Parameters::replaceState (const juce::ValueTree& state)
     auto migrated = state.createCopy ();
     migrateLegacyOutputVolumeState (migrated);
     StateReader reader (migrated);
+    const juce::ScopedLock lock (stateLock);
     holder.accept (reader);
     return true;
 }

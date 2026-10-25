@@ -43,12 +43,14 @@ struct Parameters
     // Creates every parameter and hands ownership to the processor, in the order the host sees them.
     explicit Parameters (juce::AudioProcessor& processor);
 
-    // Snapshot of all parameter values, safe to call from any thread.
+    // Snapshot of all parameter values, safe to call from any thread. Never call it from processBlock: it
+    // waits for a concurrent replaceState() to finish so the snapshot never mixes old and new values.
     juce::ValueTree copyState () const;
 
     // Applies a snapshot created by copyState() (or an older version of it). Parameters missing from the
     // snapshot are reset to their defaults. Returns false, leaving the parameters untouched, if the
-    // snapshot has the wrong type.
+    // snapshot has the wrong type. Safe to call from any thread except the audio thread; concurrent calls
+    // to copyState() and replaceState() are applied one at a time.
     bool replaceState (const juce::ValueTree& state);
 
     // Parameter members are declared in host parameter order because their initialisers create them.
@@ -112,6 +114,10 @@ private:
     static std::array<std::array<juce::AudioParameterFloat*, numModDests>, numModSources> addModMatrix (Builder&);
 
     JuceParameterHolder holder;
+
+    // Serialises whole-state snapshots and replacements. Recursive, so a parameter listener that saves the
+    // state while replaceState() notifies it cannot deadlock. The audio thread never takes it.
+    mutable juce::CriticalSection stateLock;
 };
 
 } // namespace juzi

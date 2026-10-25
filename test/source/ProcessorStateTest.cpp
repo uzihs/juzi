@@ -6,6 +6,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <thread>
 #include <utility>
 
 // Session recall through getStateInformation/setStateInformation: what a host stores in a project
@@ -310,4 +311,52 @@ TEST (ProcessorState, StateOfAnotherTypeIsRejected)
 
     EXPECT_FALSE (parameters.replaceState (foreign));
     EXPECT_NEAR (parameters.noiseLevel.get (), 0.7f, 1.0e-6f);
+}
+
+// A host may save the session on a worker thread while the editor loads a preset. Every snapshot must be
+// entirely the old state or entirely the new one, never a mix of both.
+TEST (ProcessorState, SnapshotsTakenDuringReplacementAreNeverMixed)
+{
+    SynthHarness harness;
+    auto& processor = harness.getProcessor ();
+    auto& parameters = processor.parameters;
+    const auto& hostParameters = processor.getParameters ();
+    auto* first = dynamic_cast<juce::RangedAudioParameter*> (hostParameters.getFirst ());
+    auto* last = dynamic_cast<juce::RangedAudioParameter*> (hostParameters.getLast ());
+    ASSERT_NE (first, nullptr);
+    ASSERT_NE (last, nullptr);
+
+    const auto stateA = parameters.copyState ();
+    setDistinctiveValues (processor);
+    const auto stateB = parameters.copyState ();
+
+    const auto valueIn = [] (const juce::ValueTree& state, const juce::RangedAudioParameter& parameter)
+    { return static_cast<float> (state.getChildWithProperty ("id", parameter.paramID).getProperty ("value")); };
+
+    const auto isFromStateA = [&] (const juce::ValueTree& snapshot, const juce::RangedAudioParameter& parameter)
+    {
+        const auto value = valueIn (snapshot, parameter);
+        return std::abs (value - valueIn (stateA, parameter)) < std::abs (value - valueIn (stateB, parameter));
+    };
+    ASSERT_TRUE (isFromStateA (stateA, *first) && isFromStateA (stateA, *last));
+    ASSERT_FALSE (isFromStateA (stateB, *first) || isFromStateA (stateB, *last));
+
+    constexpr int iterations = 300;
+    std::thread loader (
+        [&]
+        {
+            for (int i = 0; i < iterations; ++i)
+                parameters.replaceState (i % 2 == 0 ? stateA : stateB);
+        });
+
+    int mixedSnapshots = 0;
+    for (int i = 0; i < iterations; ++i)
+    {
+        const auto snapshot = parameters.copyState ();
+        if (isFromStateA (snapshot, *first) != isFromStateA (snapshot, *last))
+            ++mixedSnapshots;
+    }
+
+    loader.join ();
+    EXPECT_EQ (mixedSnapshots, 0);
 }
