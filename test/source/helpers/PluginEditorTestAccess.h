@@ -29,9 +29,14 @@ struct PluginEditorTestAccess
     static auto& nextButton (PluginEditor& editor) { return editor.nextPresetButton; }
     static auto& oscilloscope (PluginEditor& editor) { return editor.oscVisualiser; }
     static void updateVisualisers (PluginEditor& editor) { editor.timerCallback (); }
+    static auto& logo (PluginEditor& editor) { return editor.logoLabel; }
     static auto& version (PluginEditor& editor) { return editor.versionLabel; }
-    static auto& filterLabel (PluginEditor& editor) { return editor.filterTypeLabel; }
-    static auto& modulationLabel (PluginEditor& editor) { return editor.modMatrixLabel; }
+    static auto& filterLabel (PluginEditor& editor) { return editor.filterSection.getTitleLabel (); }
+    static auto& modulationLabel (PluginEditor& editor) { return editor.modSection.getTitleLabel (); }
+    static auto& filterResponse (PluginEditor& editor) { return editor.filterResponse; }
+    static auto& octaveDownButton (PluginEditor& editor) { return editor.octaveDownButton; }
+    static auto& octaveUpButton (PluginEditor& editor) { return editor.octaveUpButton; }
+    static auto& octaveRangeLabel (PluginEditor& editor) { return editor.octaveRangeLabel; }
 };
 
 } // namespace juzi

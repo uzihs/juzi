@@ -16,8 +16,12 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      - name: Set the default branch for new repositories
+        # Silences git's initial-branch hint when actions/checkout runs git init.
+        run: sudo git config --system init.defaultBranch main
+
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Build and package installer
         shell: bash

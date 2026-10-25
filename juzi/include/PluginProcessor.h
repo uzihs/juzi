@@ -5,6 +5,7 @@
 #include "PresetManager.h"
 #include "VisualisationBuffer.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <atomic>
 #include <vector>
 
 namespace juzi
@@ -49,6 +50,9 @@ public:
     // Processor-owned queues remain valid when the editor is closed during playback.
     VisualisationBuffer oscDisplaySamples;
     std::array<VisualisationBuffer, numLfos> lfoDisplaySamples;
+    // Normalised phase of each LFO display oscillator at the end of the last block.
+    std::array<std::atomic<float>, numLfos> lfoDisplayPhase{};
+    static_assert (std::atomic<float>::is_always_lock_free);
 
 private:
     class HeadroomSynthesiser final : public juce::Synthesiser
@@ -57,6 +61,7 @@ private:
         explicit HeadroomSynthesiser (PluginProcessor& owner);
 
     protected:
+        using juce::Synthesiser::renderVoices;
         void renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
         juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay, int midiChannel,
                                                   int midiNoteNumber) const override;
