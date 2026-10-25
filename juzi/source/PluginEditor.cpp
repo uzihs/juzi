@@ -7,6 +7,25 @@ namespace juzi
 {
 namespace
 {
+constexpr int outerMargin = 16;
+constexpr int sectionGap = 12;
+constexpr int headerHeight = 52;
+constexpr int sourcesRowHeight = 160;
+constexpr int modulatorsRowHeight = 206;
+constexpr int routingRowHeight = 190;
+constexpr int rowGap = 8;
+constexpr int segmentHeight = 30;
+constexpr int knobLabelHeight = 14;
+constexpr int knobHeight = 62; // dial plus value text box
+constexpr int knobColumnHeight = knobLabelHeight + knobHeight;
+constexpr int knobColumnWidth = 64;
+constexpr int modRowHeight = 30;
+constexpr int modLabelWidth = 114; // lines up with the header space after the "MODULATION" title
+constexpr int modColumnGap = 24;
+constexpr int whiteKeysVisible = 29; // four octaves plus the top C
+constexpr int lowestKeyMin = 24;     // C1
+constexpr int lowestKeyMax = 60;     // C4, so the window still ends at C8
+
 void setDoubleClickDefault (juce::Slider& slider, juce::AudioProcessorValueTreeState& state,
                             const juce::String& parameterId)
 {
@@ -16,112 +35,131 @@ void setDoubleClickDefault (juce::Slider& slider, juce::AudioProcessorValueTreeS
     if (parameter != nullptr)
         slider.setDoubleClickReturnValue (true, parameter->convertFrom0to1 (parameter->getDefaultValue ()));
 }
+
+// ── Value text ─────────────────────────────────────────────
+double parseNumber (const juce::String& text)
+{
+    return text.removeCharacters ("+%").trim ().getDoubleValue ();
+}
+
+juce::String formatPercent (double value)
+{
+    return juce::String (juce::roundToInt (value * 100.0)) + "%";
+}
+
+juce::String formatSignedPercent (double value)
+{
+    const auto percent = juce::roundToInt (value * 100.0);
+    return (percent > 0 ? "+" : "") + juce::String (percent) + "%";
+}
+
+double parsePercent (const juce::String& text)
+{
+    return parseNumber (text) / 100.0;
+}
+
+juce::String formatTime (double seconds)
+{
+    return seconds < 1.0 ? juce::String (juce::roundToInt (seconds * 1000.0)) + " ms"
+                         : juce::String (seconds, 2) + " s";
+}
+
+double parseTime (const juce::String& text)
+{
+    return text.containsIgnoreCase ("ms") ? parseNumber (text) / 1000.0 : parseNumber (text);
+}
+
+juce::String formatFrequency (double hz)
+{
+    return hz < 1000.0 ? juce::String (juce::roundToInt (hz)) + " Hz" : juce::String (hz / 1000.0, 2) + " kHz";
+}
+
+double parseFrequency (const juce::String& text)
+{
+    return text.containsIgnoreCase ("k") ? parseNumber (text) * 1000.0 : parseNumber (text);
+}
+
+juce::String formatRate (double hz)
+{
+    return juce::String (hz, 2) + " Hz";
+}
+
+juce::String formatDecibels (double db)
+{
+    return juce::String (db, 1) + " dB";
+}
+
+void setValueFormat (juce::Slider& slider, juce::String (*toText) (double), double (*fromText) (const juce::String&))
+{
+    // Set after the attachment, which installs the parameter's own text functions.
+    slider.textFromValueFunction = toText;
+    slider.valueFromTextFunction = fromText;
+    slider.updateText ();
+}
+
+// ── Layout ─────────────────────────────────────────────────
+template <size_t N>
+std::array<juce::Rectangle<int>, N> splitColumns (juce::Rectangle<int> row, const std::array<float, N>& weights,
+                                                  int gap)
+{
+    auto totalWeight = 0.0f;
+    for (auto weight : weights)
+        totalWeight += weight;
+
+    const auto available = static_cast<float> (row.getWidth () - gap * static_cast<int> (N - 1));
+    std::array<juce::Rectangle<int>, N> columns;
+    for (size_t i = 0; i < N; ++i)
+    {
+        if (i + 1 == N)
+        {
+            columns[i] = row;
+            break;
+        }
+
+        columns[i] = row.removeFromLeft (juce::roundToInt (available * weights[i] / totalWeight));
+        row.removeFromLeft (gap);
+    }
+    return columns;
+}
+
+void layoutKnob (juce::Label& label, juce::Slider& slider, juce::Rectangle<int> column)
+{
+    column = column.withSizeKeepingCentre (column.getWidth (), knobColumnHeight);
+    label.setBounds (column.removeFromTop (knobLabelHeight));
+    slider.setBounds (column);
+}
+
+template <size_t N> void layoutSegments (std::array<SegmentButton, N>& buttons, juce::Rectangle<int> row)
+{
+    const auto width = row.getWidth () / static_cast<int> (N);
+    for (size_t i = 0; i < N; ++i)
+        buttons[i].setBounds (i + 1 < N ? row.removeFromLeft (width) : row);
+}
+
+void styleCaption (juce::Label& label, const juce::String& text, float size = 11.0f)
+{
+    label.setText (text, juce::dontSendNotification);
+    label.setFont (juce::FontOptions (size));
+    label.setColour (juce::Label::textColourId, JuziLookAndFeel::textDim);
+    label.setJustificationType (juce::Justification::centred);
+}
+
+juce::String modSourceDisplayName (int source)
+{
+    const auto& info = modSources[static_cast<size_t> (source)];
+    return (info.type == ModSourceType::ADSR ? "ENV " : "LFO ") + juce::String (info.typeIndex + 1);
+}
+
+juce::Colour modSourceColour (int source)
+{
+    return modSources[static_cast<size_t> (source)].type == ModSourceType::ADSR ? JuziLookAndFeel::envColour
+                                                                                : JuziLookAndFeel::lfoColour;
+}
 } // namespace
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor ()
 {
     return std::make_unique<PluginEditor> (*this).release ();
-}
-
-class ControlsPanel final : public juce::Component
-{
-public:
-    explicit ControlsPanel (PluginEditor& editorIn) : editor (editorIn) { setName ("Synth Controls"); }
-
-    void addControls ();
-    void paint (juce::Graphics& g) override;
-    void resized () override;
-
-private:
-    PluginEditor& editor;
-    int outputVolumeDividerY = 0;
-};
-
-class ModMatrixPanel final : public juce::Component
-{
-public:
-    explicit ModMatrixPanel (PluginEditor& editorIn) : editor (editorIn) { setName ("Mod Matrix"); }
-
-    void addControls ();
-    void paint (juce::Graphics& g) override;
-    void resized () override;
-
-private:
-    PluginEditor& editor;
-};
-
-void ControlsPanel::addControls ()
-{
-    addAndMakeVisible (editor.versionLabel);
-    addAndMakeVisible (editor.presetCombo);
-    addAndMakeVisible (editor.prevPresetButton);
-    addAndMakeVisible (editor.nextPresetButton);
-    addAndMakeVisible (editor.savePresetButton);
-    addAndMakeVisible (editor.keyboardComponent);
-    addAndMakeVisible (editor.oscVisualiser);
-
-    for (auto& osc : editor.oscControls)
-    {
-        for (auto& button : osc.shapeButtons)
-            addAndMakeVisible (button);
-        addAndMakeVisible (osc.shapeLabel);
-        addAndMakeVisible (osc.levelSlider);
-        addAndMakeVisible (osc.levelLabel);
-    }
-
-    addAndMakeVisible (editor.noiseLabel);
-    addAndMakeVisible (editor.noiseLevelSlider);
-    addAndMakeVisible (editor.noiseLevelLabel);
-    addAndMakeVisible (editor.outputVolumeKnob);
-    addAndMakeVisible (editor.outputVolumeLabel);
-    for (auto& button : editor.filterTypeButtons)
-        addAndMakeVisible (button);
-    addAndMakeVisible (editor.filterTypeLabel);
-    addAndMakeVisible (editor.cutoffSlider);
-    addAndMakeVisible (editor.cutoffLabel);
-
-    for (auto& adsr : editor.adsrControls)
-    {
-        addAndMakeVisible (adsr.titleLabel);
-        addAndMakeVisible (adsr.attackSlider);
-        addAndMakeVisible (adsr.decaySlider);
-        addAndMakeVisible (adsr.sustainSlider);
-        addAndMakeVisible (adsr.releaseSlider);
-        addAndMakeVisible (adsr.attackLabel);
-        addAndMakeVisible (adsr.decayLabel);
-        addAndMakeVisible (adsr.sustainLabel);
-        addAndMakeVisible (adsr.releaseLabel);
-        addAndMakeVisible (adsr.display);
-    }
-
-    for (auto& lfo : editor.lfoControls)
-    {
-        addAndMakeVisible (lfo.titleLabel);
-        addAndMakeVisible (lfo.rateSlider);
-        addAndMakeVisible (lfo.depthSlider);
-        addAndMakeVisible (lfo.rateLabel);
-        addAndMakeVisible (lfo.depthLabel);
-        addAndMakeVisible (lfo.shapeLabel);
-        for (auto& button : lfo.shapeButtons)
-            addAndMakeVisible (button);
-        addAndMakeVisible (lfo.visualiser);
-    }
-}
-
-void ModMatrixPanel::addControls ()
-{
-    addAndMakeVisible (editor.modMatrixLabel);
-    for (auto& header : editor.modDestHeaders)
-        addAndMakeVisible (header);
-    for (auto& label : editor.modSourceRowLabels)
-        addAndMakeVisible (label);
-    for (auto& row : editor.modSliders)
-        for (auto& slider : row)
-            addAndMakeVisible (slider);
-    for (auto& helper : editor.manualTestHelpers)
-        addAndMakeVisible (helper.button);
-    addAndMakeVisible (editor.manualTestRateLabel);
-    addAndMakeVisible (editor.manualTestRateSlider);
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p)
@@ -130,18 +168,92 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 {
     setLookAndFeel (&lookAndFeel);
 
-    controlsPanel = std::make_unique<ControlsPanel> (*this);
-    modMatrixPanel = std::make_unique<ModMatrixPanel> (*this);
-    addAndMakeVisible (*controlsPanel);
-    controlsPanel->addAndMakeVisible (*modMatrixPanel);
+    setupHeader ();
+    setupSources ();
+    setupModulators ();
+    setupModMatrix ();
+    setupKeyboardRow ();
+    // Controls built their text boxes before joining the editor; rebuild them with this look and feel.
+    sendLookAndFeelChange ();
 
-    versionLabel.setText (juce::String ("juzi ") + versionString + " (" + juce::String (buildNumber) + ")",
+    setSize (editorWidth, editorHeight);
+    startTimerHz (30);
+}
+
+PluginEditor::~PluginEditor ()
+{
+    stopTimer ();
+    for (auto& helper : manualTestHelpers)
+        stopManualTestHelper (helper);
+    processorRef.presetManager.removeChangeListener (this);
+
+    setLookAndFeel (nullptr);
+}
+
+void PluginEditor::setupKnob (juce::Component& parent, juce::Slider& slider, juce::Label& label,
+                              const juce::String& text, juce::Colour colour, const juce::String& paramId,
+                              std::unique_ptr<SliderAttachment>& attachment)
+{
+    slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
+    slider.setColour (juce::Slider::rotarySliderFillColourId, colour);
+    slider.setTitle (text);
+    parent.addAndMakeVisible (slider);
+
+    styleCaption (label, text);
+    parent.addAndMakeVisible (label);
+
+    attachment = std::make_unique<SliderAttachment> (processorRef.apvts, paramId, slider);
+    setDoubleClickDefault (slider, processorRef.apvts, paramId);
+}
+
+void PluginEditor::setupChoice (juce::Component& parent, SegmentButtons& buttons, juce::Colour colour,
+                                const juce::String& paramId, std::unique_ptr<juce::ParameterAttachment>& attachment,
+                                std::function<void (int)> onChoiceChanged)
+{
+    for (size_t i = 0; i < buttons.size (); ++i)
+    {
+        auto& button = buttons[i];
+        button.setAccent (colour);
+        button.setRadioGroupId (1);
+        button.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0) |
+                                  (i + 1 < buttons.size () ? juce::Button::ConnectedOnRight : 0));
+        button.onClick = [&button, &attachment, i]
+        {
+            button.setToggleState (true, juce::dontSendNotification);
+            attachment->setValueAsCompleteGesture (static_cast<float> (i));
+        };
+        parent.addAndMakeVisible (button);
+    }
+
+    attachment = std::make_unique<juce::ParameterAttachment> (
+        *processorRef.apvts.getParameter (paramId),
+        [&buttons, notifyChoice = std::move (onChoiceChanged)] (float newValue)
+        {
+            const auto index = juce::roundToInt (newValue);
+            for (size_t i = 0; i < buttons.size (); ++i)
+                buttons[i].setToggleState (static_cast<int> (i) == index, juce::dontSendNotification);
+            if (notifyChoice)
+                notifyChoice (index);
+        },
+        nullptr);
+    attachment->sendInitialUpdate ();
+}
+
+void PluginEditor::setupHeader ()
+{
+    logoLabel.setText ("juzi", juce::dontSendNotification);
+    logoLabel.setFont (juce::FontOptions (26.0f, juce::Font::bold));
+    logoLabel.setColour (juce::Label::textColourId, JuziLookAndFeel::oscColour);
+    addAndMakeVisible (logoLabel);
+
+    versionLabel.setText (juce::String (versionString) + " (" + juce::String (buildNumber) + ")",
                           juce::dontSendNotification);
-    versionLabel.setFont (juce::FontOptions (14.0f));
+    versionLabel.setFont (juce::FontOptions (12.0f));
+    versionLabel.setColour (juce::Label::textColourId, JuziLookAndFeel::textDim);
     versionLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (versionLabel);
 
-    // Preset bar
     presetCombo.setTextWhenNothingSelected ("(no preset)");
     presetCombo.onChange = [this]
     {
@@ -154,9 +266,15 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
     addAndMakeVisible (presetCombo);
 
+    prevPresetButton.setButtonText ("<");
+    prevPresetButton.setTooltip ("Previous preset");
+    nextPresetButton.setButtonText (">");
+    nextPresetButton.setTooltip ("Next preset");
     prevPresetButton.onClick = [this] { processorRef.presetManager.loadPrevious (); };
     nextPresetButton.onClick = [this] { processorRef.presetManager.loadNext (); };
     savePresetButton.onClick = [this] { promptSavePreset (); };
+    savePresetButton.setColour (juce::TextButton::buttonColourId, JuziLookAndFeel::oscColour);
+    savePresetButton.setColour (juce::TextButton::textColourOffId, JuziLookAndFeel::bgDark);
     addAndMakeVisible (prevPresetButton);
     addAndMakeVisible (nextPresetButton);
     addAndMakeVisible (savePresetButton);
@@ -164,245 +282,282 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     processorRef.presetManager.addChangeListener (this);
     refreshPresetCombo ();
 
-    // Oscillator shape buttons and level sliders
+    setupKnob (*this, outputVolumeKnob, outputVolumeLabel, "VOLUME", JuziLookAndFeel::oscColour,
+               Parameters::outputVolumeId, outputVolumeAttachment);
+    outputVolumeKnob.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 16);
+    outputVolumeLabel.setFont (juce::FontOptions (10.0f));
+    outputVolumeLabel.setJustificationType (juce::Justification::centredRight);
+    setValueFormat (outputVolumeKnob, formatDecibels, parseNumber);
+}
+
+void PluginEditor::setupSources ()
+{
     for (size_t o = 0; o < numOscs; ++o)
     {
         auto& osc = oscControls[o];
-        const auto name = "OSC " + juce::String (o + 1);
-        const auto shapeId = Parameters::oscShapeId (static_cast<int> (o));
-        const auto levelId = Parameters::oscLevelId (static_cast<int> (o));
-        const auto groupId = oscShapeRadioGroupBase + static_cast<int> (o);
+        const auto index = static_cast<int> (o);
+        osc.section.setTitle ("OSC " + juce::String (index + 1), JuziLookAndFeel::oscColour);
+        addAndMakeVisible (osc.section);
 
         for (size_t i = 0; i < osc.shapeButtons.size (); ++i)
         {
             osc.shapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
-            osc.shapeButtons[i].setRadioGroupId (groupId);
-            osc.shapeButtons[i].onClick = [this, o, i]
-            {
-                oscControls[o].shapeButtons[i].setToggleState (true, juce::dontSendNotification);
-                oscControls[o].shapeAttachment->setValueAsCompleteGesture (static_cast<float> (i));
-            };
-            addAndMakeVisible (osc.shapeButtons[i]);
+            osc.shapeButtons[i].setTooltip (waveShapeNames[static_cast<int> (i)]);
+            osc.shapeButtons[i].setIcon (static_cast<WaveShape> (i));
         }
+        setupChoice (osc.section, osc.shapeButtons, JuziLookAndFeel::oscColour, Parameters::oscShapeId (index),
+                     osc.shapeAttachment,
+                     [&osc] (int shape) { osc.preview.setShape (static_cast<WaveShape> (shape)); });
 
-        osc.shapeLabel.setText (name, juce::dontSendNotification);
-        osc.shapeLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-        osc.shapeLabel.setJustificationType (juce::Justification::centredLeft);
-        addAndMakeVisible (osc.shapeLabel);
+        osc.preview.setColour (JuziLookAndFeel::oscColour);
+        osc.section.addAndMakeVisible (osc.preview);
 
-        osc.shapeAttachment = std::make_unique<juce::ParameterAttachment> (
-            *p.apvts.getParameter (shapeId),
-            [this, o] (float newValue)
-            {
-                auto index = static_cast<int> (std::round (newValue));
-                for (size_t i = 0; i < oscControls[o].shapeButtons.size (); ++i)
-                    oscControls[o].shapeButtons[i].setToggleState (static_cast<int> (i) == index,
-                                                                   juce::dontSendNotification);
-            },
-            nullptr);
-        osc.shapeAttachment->sendInitialUpdate ();
+        setupKnob (osc.section, osc.levelSlider, osc.levelLabel, "Level", JuziLookAndFeel::oscColour,
+                   Parameters::oscLevelId (index), osc.levelAttachment);
+        setValueFormat (osc.levelSlider, formatPercent, parsePercent);
+        osc.levelSlider.onValueChange = [&osc] { osc.preview.setDimmed (osc.levelSlider.getValue () <= 0.0); };
+        osc.levelSlider.onValueChange ();
 
-        osc.levelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-        osc.levelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
-        setDoubleClickDefault (osc.levelSlider, p.apvts, levelId);
-        addAndMakeVisible (osc.levelSlider);
-        osc.levelLabel.setText (name, juce::dontSendNotification);
-        osc.levelLabel.setJustificationType (juce::Justification::centredLeft);
-        addAndMakeVisible (osc.levelLabel);
-        osc.levelAttachment = std::make_unique<SliderAttachment> (p.apvts, levelId, osc.levelSlider);
+        osc.section.onLayout = [&osc] (juce::Rectangle<int>, juce::Rectangle<int> content)
+        {
+            layoutSegments (osc.shapeButtons, content.removeFromTop (segmentHeight));
+            content.removeFromTop (rowGap);
+            layoutKnob (osc.levelLabel, osc.levelSlider, content.removeFromRight (knobColumnWidth));
+            content.removeFromRight (rowGap);
+            osc.preview.setBounds (content.withSizeKeepingCentre (content.getWidth (), 56));
+        };
     }
 
-    // Noise
-    noiseLabel.setText ("MIXER", juce::dontSendNotification);
-    noiseLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    noiseLabel.setJustificationType (juce::Justification::centredLeft);
-    addAndMakeVisible (noiseLabel);
+    noiseSection.setTitle ("NOISE", JuziLookAndFeel::oscColour);
+    addAndMakeVisible (noiseSection);
+    setupKnob (noiseSection, noiseLevelSlider, noiseLevelLabel, "Level", JuziLookAndFeel::oscColour,
+               Parameters::noiseLevelId, noiseLevelAttachment);
+    setValueFormat (noiseLevelSlider, formatPercent, parsePercent);
+    noiseSection.onLayout = [this] (juce::Rectangle<int>, juce::Rectangle<int> content)
+    {
+        layoutKnob (noiseLevelLabel, noiseLevelSlider,
+                    content.withSizeKeepingCentre (knobColumnWidth, content.getHeight ()));
+    };
 
-    noiseLevelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    noiseLevelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 35, 14);
-    setDoubleClickDefault (noiseLevelSlider, p.apvts, Parameters::noiseLevelId);
-    addAndMakeVisible (noiseLevelSlider);
-    noiseLevelLabel.setText ("Noise", juce::dontSendNotification);
-    noiseLevelLabel.setJustificationType (juce::Justification::centredLeft);
-    addAndMakeVisible (noiseLevelLabel);
-    noiseLevelAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::noiseLevelId, noiseLevelSlider);
+    filterSection.setTitle ("FILTER", JuziLookAndFeel::filterColour);
+    addAndMakeVisible (filterSection);
 
-    outputVolumeKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    outputVolumeKnob.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
-    setDoubleClickDefault (outputVolumeKnob, p.apvts, Parameters::outputVolumeId);
-    addAndMakeVisible (outputVolumeKnob);
-    outputVolumeLabel.setText ("Volume", juce::dontSendNotification);
-    outputVolumeLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    outputVolumeLabel.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (outputVolumeLabel);
-    outputVolumeAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::outputVolumeId, outputVolumeKnob);
+    setupKnob (filterSection, cutoffSlider, cutoffLabel, "Cutoff", JuziLookAndFeel::filterColour, Parameters::cutoffId,
+               cutoffAttachment);
+    setValueFormat (cutoffSlider, formatFrequency, parseFrequency);
+    cutoffSlider.onValueChange = [this] { updateFilterResponse (); };
 
-    // Filter type radio buttons
+    static const juce::StringArray filterShortNames{"Off", "LP", "HP", "BP"};
     for (size_t i = 0; i < filterTypeButtons.size (); ++i)
     {
-        filterTypeButtons[i].setButtonText (filterTypeNames[static_cast<int> (i)]);
-        filterTypeButtons[i].setRadioGroupId (filterTypeRadioGroupId);
-        filterTypeButtons[i].onClick = [this, i]
-        {
-            filterTypeButtons[i].setToggleState (true, juce::dontSendNotification);
-            filterTypeParamAttachment->setValueAsCompleteGesture (static_cast<float> (i));
-        };
-        addAndMakeVisible (filterTypeButtons[i]);
+        filterTypeButtons[i].setButtonText (filterShortNames[static_cast<int> (i)]);
+        filterTypeButtons[i].setTooltip (filterTypeNames[static_cast<int> (i)]);
     }
+    setupChoice (filterSection, filterTypeButtons, JuziLookAndFeel::filterColour, Parameters::filterTypeId,
+                 filterTypeParamAttachment, [this] (int) { updateFilterResponse (); });
 
-    filterTypeLabel.setText ("FILTER", juce::dontSendNotification);
-    filterTypeLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    filterTypeLabel.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (filterTypeLabel);
+    filterSection.addAndMakeVisible (filterResponse);
+    updateFilterResponse ();
 
-    filterTypeParamAttachment = std::make_unique<juce::ParameterAttachment> (
-        *p.apvts.getParameter (Parameters::filterTypeId),
-        [this] (float newValue)
-        {
-            auto index = static_cast<int> (std::round (newValue));
-            for (size_t i = 0; i < filterTypeButtons.size (); ++i)
-                filterTypeButtons[i].setToggleState (static_cast<int> (i) == index, juce::dontSendNotification);
-        },
-        nullptr);
-    filterTypeParamAttachment->sendInitialUpdate ();
+    filterSection.onLayout = [this] (juce::Rectangle<int>, juce::Rectangle<int> content)
+    {
+        layoutSegments (filterTypeButtons, content.removeFromTop (segmentHeight));
+        content.removeFromTop (rowGap);
+        layoutKnob (cutoffLabel, cutoffSlider, content.removeFromLeft (knobColumnWidth));
+        content.removeFromLeft (rowGap);
+        filterResponse.setBounds (content.withSizeKeepingCentre (content.getWidth (), 72));
+    };
+}
 
-    // Cutoff knob
-    cutoffSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    cutoffSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 18);
-    cutoffSlider.setTextValueSuffix (" Hz");
-    setDoubleClickDefault (cutoffSlider, p.apvts, Parameters::cutoffId);
-    addAndMakeVisible (cutoffSlider);
-
-    cutoffLabel.setText ("Cutoff", juce::dontSendNotification);
-    cutoffLabel.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (cutoffLabel);
-
-    cutoffAttachment = std::make_unique<SliderAttachment> (p.apvts, Parameters::cutoffId, cutoffSlider);
-
-    // ADSR sliders
+void PluginEditor::setupModulators ()
+{
     for (size_t e = 0; e < numAdsrs; ++e)
     {
-        auto& ctrl = adsrControls[e];
-        ctrl.titleLabel.setText ("ADSR " + juce::String (e + 1), juce::dontSendNotification);
-        ctrl.titleLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-        ctrl.titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (ctrl.titleLabel);
+        auto& env = adsrControls[e];
+        const auto index = static_cast<int> (e);
+        env.section.setTitle ("ENV " + juce::String (index + 1), JuziLookAndFeel::envColour);
+        addAndMakeVisible (env.section);
+        env.section.addAndMakeVisible (env.display);
 
-        setupSlider (ctrl.attackSlider, ctrl.attackLabel, "Attack", p.apvts,
-                     Parameters::attackId (static_cast<int> (e)), ctrl.attackAttachment);
-        setupSlider (ctrl.decaySlider, ctrl.decayLabel, "Decay", p.apvts, Parameters::decayId (static_cast<int> (e)),
-                     ctrl.decayAttachment);
-        setupSlider (ctrl.sustainSlider, ctrl.sustainLabel, "Sustain", p.apvts,
-                     Parameters::sustainId (static_cast<int> (e)), ctrl.sustainAttachment);
-        setupSlider (ctrl.releaseSlider, ctrl.releaseLabel, "Release", p.apvts,
-                     Parameters::releaseId (static_cast<int> (e)), ctrl.releaseAttachment);
+        const auto colour = JuziLookAndFeel::envColour;
+        setupKnob (env.section, env.attackSlider, env.attackLabel, "Attack", colour, Parameters::attackId (index),
+                   env.attackAttachment);
+        setupKnob (env.section, env.decaySlider, env.decayLabel, "Decay", colour, Parameters::decayId (index),
+                   env.decayAttachment);
+        setupKnob (env.section, env.sustainSlider, env.sustainLabel, "Sustain", colour, Parameters::sustainId (index),
+                   env.sustainAttachment);
+        setupKnob (env.section, env.releaseSlider, env.releaseLabel, "Release", colour, Parameters::releaseId (index),
+                   env.releaseAttachment);
+        setValueFormat (env.attackSlider, formatTime, parseTime);
+        setValueFormat (env.decaySlider, formatTime, parseTime);
+        setValueFormat (env.sustainSlider, formatPercent, parsePercent);
+        setValueFormat (env.releaseSlider, formatTime, parseTime);
 
-        ctrl.attackSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
-        ctrl.decaySlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
-        ctrl.sustainSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
-        ctrl.releaseSlider.onValueChange = [this, e] { updateAdsrDisplay (e); };
-        addAndMakeVisible (ctrl.display);
+        for (auto* slider : {&env.attackSlider, &env.decaySlider, &env.sustainSlider, &env.releaseSlider})
+            slider->onValueChange = [this, e] { updateAdsrDisplay (e); };
         updateAdsrDisplay (e);
+
+        env.section.onLayout = [&env] (juce::Rectangle<int>, juce::Rectangle<int> content)
+        {
+            auto knobs = content.removeFromBottom (knobColumnHeight);
+            content.removeFromBottom (rowGap);
+            env.display.setBounds (content);
+
+            const auto columns = splitColumns<4> (knobs, {1.0f, 1.0f, 1.0f, 1.0f}, 0);
+            layoutKnob (env.attackLabel, env.attackSlider, columns[0]);
+            layoutKnob (env.decayLabel, env.decaySlider, columns[1]);
+            layoutKnob (env.sustainLabel, env.sustainSlider, columns[2]);
+            layoutKnob (env.releaseLabel, env.releaseSlider, columns[3]);
+        };
     }
 
-    // LFO sliders
     for (size_t l = 0; l < numLfos; ++l)
     {
-        auto& ctrl = lfoControls[l];
-        ctrl.titleLabel.setText ("LFO " + juce::String (l + 1), juce::dontSendNotification);
-        ctrl.titleLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-        ctrl.titleLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (ctrl.titleLabel);
+        auto& lfo = lfoControls[l];
+        const auto index = static_cast<int> (l);
+        lfo.section.setTitle ("LFO " + juce::String (index + 1), JuziLookAndFeel::lfoColour);
+        addAndMakeVisible (lfo.section);
 
-        setupSlider (ctrl.rateSlider, ctrl.rateLabel, "Rate", p.apvts, Parameters::lfoRateId (static_cast<int> (l)),
-                     ctrl.rateAttachment);
-        ctrl.rateSlider.setTextValueSuffix (" Hz");
-        setupSlider (ctrl.depthSlider, ctrl.depthLabel, "Depth", p.apvts, Parameters::lfoDepthId (static_cast<int> (l)),
-                     ctrl.depthAttachment);
-
-        ctrl.shapeLabel.setText ("Shape", juce::dontSendNotification);
-        ctrl.shapeLabel.setFont (juce::FontOptions (12.0f));
-        ctrl.shapeLabel.setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (ctrl.shapeLabel);
-
-        for (size_t i = 0; i < ctrl.shapeButtons.size (); ++i)
+        for (size_t i = 0; i < lfo.shapeButtons.size (); ++i)
         {
-            ctrl.shapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
-            ctrl.shapeButtons[i].setRadioGroupId (lfoShapeRadioGroupId + static_cast<int> (l));
-            ctrl.shapeButtons[i].onClick = [this, l, i]
-            {
-                lfoControls[l].shapeButtons[i].setToggleState (true, juce::dontSendNotification);
-                lfoControls[l].shapeParamAttachment->setValueAsCompleteGesture (static_cast<float> (i));
-            };
-            addAndMakeVisible (ctrl.shapeButtons[i]);
+            lfo.shapeButtons[i].setButtonText (waveShapeNames[static_cast<int> (i)]);
+            lfo.shapeButtons[i].setTooltip (waveShapeNames[static_cast<int> (i)]);
+            lfo.shapeButtons[i].setIcon (static_cast<WaveShape> (i));
         }
+        setupChoice (lfo.section, lfo.shapeButtons, JuziLookAndFeel::lfoColour, Parameters::lfoShapeId (index),
+                     lfo.shapeParamAttachment,
+                     [&lfo] (int shape) { lfo.display.setShape (static_cast<WaveShape> (shape)); });
 
-        ctrl.shapeParamAttachment = std::make_unique<juce::ParameterAttachment> (
-            *p.apvts.getParameter (Parameters::lfoShapeId (static_cast<int> (l))),
-            [this, l] (float newValue)
-            {
-                auto index = static_cast<int> (std::round (newValue));
-                for (size_t i = 0; i < lfoControls[l].shapeButtons.size (); ++i)
-                    lfoControls[l].shapeButtons[i].setToggleState (static_cast<int> (i) == index,
-                                                                   juce::dontSendNotification);
-            },
-            nullptr);
-        ctrl.shapeParamAttachment->sendInitialUpdate ();
+        lfo.display.setColour (JuziLookAndFeel::lfoColour);
+        lfo.display.setPhase (0.0f);
+        lfo.section.addAndMakeVisible (lfo.display);
+
+        setupKnob (lfo.section, lfo.rateSlider, lfo.rateLabel, "Rate", JuziLookAndFeel::lfoColour,
+                   Parameters::lfoRateId (index), lfo.rateAttachment);
+        setupKnob (lfo.section, lfo.depthSlider, lfo.depthLabel, "Depth", JuziLookAndFeel::lfoColour,
+                   Parameters::lfoDepthId (index), lfo.depthAttachment);
+        setValueFormat (lfo.rateSlider, formatRate, parseNumber);
+        setValueFormat (lfo.depthSlider, formatPercent, parsePercent);
+
+        lfo.section.onLayout = [&lfo] (juce::Rectangle<int>, juce::Rectangle<int> content)
+        {
+            layoutSegments (lfo.shapeButtons, content.removeFromTop (segmentHeight - 2));
+            content.removeFromTop (rowGap);
+            auto knobs = content.removeFromBottom (knobColumnHeight);
+            content.removeFromBottom (rowGap);
+            lfo.display.setBounds (content);
+
+            const auto columns = splitColumns<2> (knobs, {1.0f, 1.0f}, 0);
+            layoutKnob (lfo.rateLabel, lfo.rateSlider, columns[0]);
+            layoutKnob (lfo.depthLabel, lfo.depthSlider, columns[1]);
+        };
     }
+}
 
-    // Mod matrix strip
-    modMatrixLabel.setText ("MOD MATRIX", juce::dontSendNotification);
-    modMatrixLabel.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    modMatrixLabel.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (modMatrixLabel);
+void PluginEditor::setupModMatrix ()
+{
+    modSection.setTitle ("MODULATION", juce::Colours::transparentBlack);
+    modSection.setTitleWidth (modLabelWidth - 14);
+    addAndMakeVisible (modSection);
 
     for (size_t d = 0; d < numModDests; ++d)
     {
-        modDestHeaders[d].setText (modDestNames[static_cast<int> (d)], juce::dontSendNotification);
-        modDestHeaders[d].setFont (juce::FontOptions (12.0f, juce::Font::bold));
-        modDestHeaders[d].setJustificationType (juce::Justification::centred);
-        addAndMakeVisible (modDestHeaders[d]);
+        auto& header = modDestHeaders[d];
+        header.setText (juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x92 ")) +
+                            modDestNames[static_cast<int> (d)].toUpperCase (),
+                        juce::dontSendNotification);
+        header.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        header.setColour (juce::Label::textColourId, JuziLookAndFeel::textDim);
+        header.setJustificationType (juce::Justification::centredLeft);
+        modSection.addAndMakeVisible (header);
     }
 
-    for (size_t e = 0; e < numModSources; ++e)
+    for (size_t s = 0; s < numModSources; ++s)
     {
-        modSourceRowLabels[e].setText (modSourceNames[static_cast<int> (e)], juce::dontSendNotification);
-        modSourceRowLabels[e].setFont (juce::FontOptions (12.0f));
-        modSourceRowLabels[e].setJustificationType (juce::Justification::centredRight);
-        addAndMakeVisible (modSourceRowLabels[e]);
+        const auto source = static_cast<int> (s);
+        const auto colour = modSourceColour (source);
+        auto& rowLabel = modSourceRowLabels[s];
+        rowLabel.setText (modSourceDisplayName (source), juce::dontSendNotification);
+        rowLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+        rowLabel.setColour (juce::Label::textColourId, colour);
+        rowLabel.setJustificationType (juce::Justification::centredLeft);
+        modSection.addAndMakeVisible (rowLabel);
 
         for (size_t d = 0; d < numModDests; ++d)
         {
-            modSliders[e][d].setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-            modSliders[e][d].setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 14);
-            setDoubleClickDefault (modSliders[e][d], p.apvts,
-                                   Parameters::modId (static_cast<int> (e), static_cast<int> (d)));
-            modSliders[e][d].textFromValueFunction = [] (double v)
-            { return juce::String (std::fpclassify (v) == FP_ZERO ? 0.0 : v, 2); };
-            addAndMakeVisible (modSliders[e][d]);
+            const auto paramId = Parameters::modId (source, static_cast<int> (d));
+            auto& slider = modSliders[s][d];
+            slider.setSliderStyle (juce::Slider::LinearHorizontal);
+            slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 52, 16);
+            slider.getProperties ().set (JuziLookAndFeel::bipolarProperty, true);
+            slider.setColour (juce::Slider::trackColourId, colour);
+            slider.setTitle (rowLabel.getText () + " to " + modDestNames[static_cast<int> (d)]);
+            modSection.addAndMakeVisible (slider);
 
-            modAttachments[e][d] = std::make_unique<SliderAttachment> (
-                p.apvts, Parameters::modId (static_cast<int> (e), static_cast<int> (d)), modSliders[e][d]);
+            modAttachments[s][d] = std::make_unique<SliderAttachment> (processorRef.apvts, paramId, slider);
+            setDoubleClickDefault (slider, processorRef.apvts, paramId);
+            setValueFormat (slider, formatSignedPercent, parsePercent);
         }
     }
 
-    manualTestRateSlider.setName ("Helper Rate");
-    manualTestRateSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    manualTestRateSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 100, 14);
-    manualTestRateSlider.setRange (0.5, 10.0);
-    manualTestRateSlider.setNumDecimalPlacesToDisplay (2);
-    manualTestRateSlider.setTextValueSuffix (" steps/s");
-    manualTestRateSlider.setValue (1000.0 / 350.0, juce::dontSendNotification);
-    manualTestRateSlider.setDoubleClickReturnValue (true, 1000.0 / 350.0);
-    manualTestRateLabel.setText ("Helper Rate", juce::dontSendNotification);
-    manualTestRateLabel.setJustificationType (juce::Justification::centred);
+    modSection.onLayout = [this] (juce::Rectangle<int> headerSpace, juce::Rectangle<int> content)
+    {
+        const auto headers = splitColumns<numModDests> (headerSpace, {1.0f, 1.0f}, modColumnGap);
+        for (size_t d = 0; d < numModDests; ++d)
+            modDestHeaders[d].setBounds (headers[d]);
 
+        const auto rowGapHeight = (content.getHeight () - numModSources * modRowHeight) / (numModSources - 1);
+        for (size_t s = 0; s < numModSources; ++s)
+        {
+            auto row = content.removeFromTop (modRowHeight);
+            content.removeFromTop (rowGapHeight);
+            modSourceRowLabels[s].setBounds (row.removeFromLeft (modLabelWidth));
+            const auto columns = splitColumns<numModDests> (row, {1.0f, 1.0f}, modColumnGap);
+            for (size_t d = 0; d < numModDests; ++d)
+                modSliders[s][d].setBounds (columns[d]);
+        }
+    };
+
+    scopeSection.setTitle ("SCOPE", JuziLookAndFeel::oscColour);
+    addAndMakeVisible (scopeSection);
+    oscVisualiser.setName ("Oscilloscope");
+    scopeSection.addAndMakeVisible (oscVisualiser);
+    scopeSection.onLayout = [this] (juce::Rectangle<int>, juce::Rectangle<int> content)
+    { oscVisualiser.setBounds (content); };
+}
+
+void PluginEditor::setupKeyboardRow ()
+{
+    styleCaption (octaveLabel, "OCTAVE", 10.0f);
+    addAndMakeVisible (octaveLabel);
+    octaveDownButton.setButtonText ("-");
+    octaveDownButton.setTooltip ("Octave down");
+    octaveDownButton.onClick = [this] { shiftOctave (-1); };
+    octaveUpButton.setButtonText ("+");
+    octaveUpButton.setTooltip ("Octave up");
+    octaveUpButton.onClick = [this] { shiftOctave (1); };
+    addAndMakeVisible (octaveDownButton);
+    addAndMakeVisible (octaveUpButton);
+    styleCaption (octaveRangeLabel, {});
+    octaveRangeLabel.setColour (juce::Label::textColourId, JuziLookAndFeel::textColour);
+    addAndMakeVisible (octaveRangeLabel);
+
+    keyboardComponent.setOctaveForMiddleC (4);
+    keyboardComponent.setScrollButtonsVisible (false);
+    addAndMakeVisible (keyboardComponent);
+    shiftOctave (0);
+
+    styleCaption (manualTestHelpersLabel, "TEST HELPERS", 10.0f);
+    manualTestHelpersLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (manualTestHelpersLabel);
+
+    static const std::array<const char*, 2> helperNames{"Helper 1 \xc2\xb7 Melody", "Helper 2 \xc2\xb7 Chords"};
     for (size_t i = 0; i < manualTestHelpers.size (); ++i)
     {
         auto& helper = manualTestHelpers[i];
-        helper.button.setButtonText ("Manual Tests Helper " + juce::String (i + 1));
+        helper.button.setButtonText (juce::String (juce::CharPointer_UTF8 (helperNames[i])));
         helper.button.setClickingTogglesState (true);
-        helper.button.setColour (juce::TextButton::buttonOnColourId, JuziLookAndFeel::accent);
+        helper.button.setColour (juce::TextButton::buttonOnColourId, JuziLookAndFeel::oscColour);
         helper.button.setColour (juce::TextButton::textColourOnId, JuziLookAndFeel::bgDark);
         helper.button.onClick = [this, i]
         {
@@ -419,52 +574,52 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                     otherHelper.step = 0;
                     otherHelper.nextStepTimeMs = 0.0;
                 }
-                activeHelper.step = 0;
-                activeHelper.nextStepTimeMs = 0.0;
             }
             else
             {
                 stopManualTestHelper (activeHelper);
-                activeHelper.step = 0;
-                activeHelper.nextStepTimeMs = 0.0;
             }
+            activeHelper.step = 0;
+            activeHelper.nextStepTimeMs = 0.0;
         };
+        addAndMakeVisible (helper.button);
     }
 
-    // --- Oscilloscope (triggered live display) ---
-    addAndMakeVisible (oscVisualiser);
-
-    // --- LFO visualisers ---
-    for (size_t l = 0; l < numLfos; ++l)
-    {
-        auto& vis = lfoControls[l].visualiser;
-        vis.setColours (JuziLookAndFeel::bgPanel, JuziLookAndFeel::highlight);
-        vis.setBufferSize (512);
-        addAndMakeVisible (vis);
-    }
-
-    keyboardComponent.setAvailableRange (21, 108);
-    addAndMakeVisible (keyboardComponent);
-    controlsPanel->addControls ();
-    modMatrixPanel->addControls ();
-    oscVisualiser.setName ("Oscilloscope");
-    setSize (900, 760);
-    startTimerHz (30);
+    manualTestRateSlider.setName ("Helper Rate");
+    manualTestRateSlider.setTitle ("Helper Rate");
+    manualTestRateSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    manualTestRateSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 92, 16);
+    manualTestRateSlider.setColour (juce::Slider::rotarySliderFillColourId, JuziLookAndFeel::oscColour);
+    manualTestRateSlider.setRange (0.5, 10.0);
+    manualTestRateSlider.setNumDecimalPlacesToDisplay (2);
+    manualTestRateSlider.setTextValueSuffix (" steps/s");
+    manualTestRateSlider.setValue (1000.0 / 350.0, juce::dontSendNotification);
+    manualTestRateSlider.setDoubleClickReturnValue (true, 1000.0 / 350.0);
+    addAndMakeVisible (manualTestRateSlider);
+    styleCaption (manualTestRateLabel, "Helper Rate");
+    addAndMakeVisible (manualTestRateLabel);
 }
 
-PluginEditor::~PluginEditor ()
+void PluginEditor::shiftOctave (int octaves)
 {
-    stopTimer ();
-    for (auto& helper : manualTestHelpers)
-        stopManualTestHelper (helper);
-    processorRef.presetManager.removeChangeListener (this);
-
-    setLookAndFeel (nullptr);
+    // Without scroll buttons the keyboard always starts at its range start, so the range is the visible window.
+    lowestVisibleKey = juce::jlimit (lowestKeyMin, lowestKeyMax, lowestVisibleKey + 12 * octaves);
+    const auto highestVisibleKey = lowestVisibleKey + 48;
+    keyboardComponent.setAvailableRange (lowestVisibleKey, highestVisibleKey);
+    octaveRangeLabel.setText (juce::MidiMessage::getMidiNoteName (lowestVisibleKey, true, true, 4) +
+                                  juce::String (juce::CharPointer_UTF8 (" \xe2\x80\x93 ")) +
+                                  juce::MidiMessage::getMidiNoteName (highestVisibleKey, true, true, 4),
+                              juce::dontSendNotification);
+    octaveDownButton.setEnabled (lowestVisibleKey > lowestKeyMin);
+    octaveUpButton.setEnabled (lowestVisibleKey < lowestKeyMax);
 }
 
 void PluginEditor::timerCallback ()
 {
     updateManualTestHelpers (juce::Time::getMillisecondCounterHiRes ());
+
+    if (!juce::exactlyEqual (filterResponse.getSampleRate (), processorRef.getSampleRate ()))
+        updateFilterResponse ();
 
     std::array<float, VisualisationBuffer::capacity> samples;
     const auto count = processorRef.oscDisplaySamples.popSamples (samples.data (), static_cast<int> (samples.size ()));
@@ -473,13 +628,9 @@ void PluginEditor::timerCallback ()
 
     for (size_t l = 0; l < numLfos; ++l)
     {
-        const auto lfoCount =
-            processorRef.lfoDisplaySamples[l].popSamples (samples.data (), static_cast<int> (samples.size ()));
-        if (lfoCount > 0)
-        {
-            const float* channels[] = {samples.data ()};
-            lfoControls[l].visualiser.pushBuffer (channels, 1, lfoCount);
-        }
+        // The LFO previews draw the shape and only need the phase; drain the sample queue so it keeps accepting.
+        processorRef.lfoDisplaySamples[l].popSamples (samples.data (), static_cast<int> (samples.size ()));
+        lfoControls[l].display.setPhase (processorRef.lfoDisplayPhase[l].load (std::memory_order_relaxed));
     }
 }
 
@@ -575,362 +726,86 @@ void PluginEditor::promptSavePreset ()
 void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (JuziLookAndFeel::bgDark);
+
+    const auto keyboardBounds = keyboardComponent.getBounds ();
+    g.setColour (JuziLookAndFeel::divider);
+    g.drawVerticalLine (helpersDividerX, static_cast<float> (keyboardBounds.getY () + 10),
+                        static_cast<float> (keyboardBounds.getBottom () - 10));
 }
 
 void PluginEditor::resized ()
 {
-    controlsPanel->setBounds (getLocalBounds ());
-}
+    auto area = getLocalBounds ().reduced (outerMargin);
 
-void ControlsPanel::paint (juce::Graphics& g)
-{
-    auto bounds = getLocalBounds ().reduced (4);
-    bounds.removeFromTop (26);
-    bounds.removeFromBottom (82); // keyboard
-
-    // Split: left panel and right mod matrix
-    bounds.removeFromRight (170);
-    auto leftPanel = bounds;
-
-    // Left panel border
-    g.setColour (JuziLookAndFeel::divider);
-    g.drawRoundedRectangle (leftPanel.toFloat (), 6.0f, 1.5f);
-
-    // Vertical dividers inside left panel
-    auto inner = leftPanel.reduced (2);
-    auto colSrcW = 160;
-    auto col2W = 120;
-    auto remainW = inner.getWidth () - colSrcW - col2W;
-    auto col3W = remainW * 11 / 20;
-    auto colSrcX = inner.getX () + colSrcW;
-    auto col2X = colSrcX + col2W;
-    auto col3X = col2X + col3W;
-
-    g.setColour (JuziLookAndFeel::divider);
-    // Inner divider between OSC1 and OSC2 (half-width, top portion only)
-    auto oscAreaH = 18 + 2 + 4 * 20 + 4; // approximate height of OSC buttons area
-    g.drawVerticalLine (inner.getX () + colSrcW / 2, static_cast<float> (inner.getY ()),
-                        static_cast<float> (inner.getY () + oscAreaH));
-    // Main column dividers
-    g.drawVerticalLine (colSrcX, static_cast<float> (inner.getY ()), static_cast<float> (inner.getBottom ()));
-    g.drawVerticalLine (col2X, static_cast<float> (inner.getY ()), static_cast<float> (inner.getBottom ()));
-    g.drawVerticalLine (col3X, static_cast<float> (inner.getY ()), static_cast<float> (inner.getBottom ()));
-
-    // Horizontal divider between OSC section and Mixer within the source column
-    g.drawHorizontalLine (inner.getY () + oscAreaH + 40, static_cast<float> (inner.getX () + 4),
-                          static_cast<float> (colSrcX - 4));
-
-    // Horizontal divider above output volume label
-    if (outputVolumeDividerY > 0)
-        g.drawHorizontalLine (outputVolumeDividerY, static_cast<float> (inner.getX () + 4),
-                              static_cast<float> (colSrcX - 4));
-
-    // Horizontal dividers between ADSRs
-    // Actual ADSR1 content: titleLabel(28) + gap(4) + display(50) + gap(3) + labels(14) + knobs(knobColW+14)
-    auto adsrArea = inner.withLeft (col2X).withRight (col3X).reduced (4);
-    auto knobColW = adsrArea.getWidth () / 4;
-    auto adsrGap = 12;
-    auto adsr1H = 28 + 4 + 50 + 3 + 14 + (knobColW + 14); // full first section height
-
-    for (size_t d = 1; d < numAdsrs; ++d)
+    auto header = area.removeFromTop (headerHeight);
     {
-        auto divY =
-            adsrArea.getY () + static_cast<int> (d) * adsr1H + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
-        g.drawHorizontalLine (divY, static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
+        auto logo = header.removeFromLeft (150);
+        logoLabel.setBounds (logo.removeFromLeft (60));
+        versionLabel.setBounds (logo);
+
+        auto volume = header.removeFromRight (180);
+        outputVolumeLabel.setBounds (volume.removeFromLeft (64));
+        volume.removeFromLeft (4);
+        outputVolumeKnob.setBounds (volume.withSizeKeepingCentre (volume.getWidth (), 44));
+
+        auto presetBar = header.removeFromLeft (juce::jmin (header.getWidth (), 460))
+                             .withSizeKeepingCentre (juce::jmin (header.getWidth (), 460), 34);
+        prevPresetButton.setBounds (presetBar.removeFromLeft (34));
+        presetBar.removeFromLeft (6);
+        savePresetButton.setBounds (presetBar.removeFromRight (64));
+        presetBar.removeFromRight (6);
+        nextPresetButton.setBounds (presetBar.removeFromRight (34));
+        presetBar.removeFromRight (6);
+        presetCombo.setBounds (presetBar);
     }
+    area.removeFromTop (sectionGap);
 
-    // Horizontal dividers between LFOs
-    // Actual LFO1 content: titleLabel(28) + gap(4) + visualiser(45) + gap(4) + labels(14) + controls
-    auto lfoArea = inner.withLeft (col3X).reduced (4);
-    auto lfoShapeH = static_cast<int> (waveShapeNames.size ()) * 20;
-    auto lfoCtrlH = juce::jmax (knobColW + 14, lfoShapeH);
-    auto lfo1H = 28 + 4 + 45 + 4 + 14 + lfoCtrlH;
+    const auto sources = splitColumns<4> (area.removeFromTop (sourcesRowHeight), {1.0f, 1.0f, 0.6f, 1.7f}, sectionGap);
+    oscControls[0].section.setBounds (sources[0]);
+    oscControls[1].section.setBounds (sources[1]);
+    noiseSection.setBounds (sources[2]);
+    filterSection.setBounds (sources[3]);
+    area.removeFromTop (sectionGap);
 
-    for (size_t d = 1; d < numLfos; ++d)
+    const auto modulators =
+        splitColumns<4> (area.removeFromTop (modulatorsRowHeight), {1.25f, 1.25f, 1.0f, 1.0f}, sectionGap);
+    adsrControls[0].section.setBounds (modulators[0]);
+    adsrControls[1].section.setBounds (modulators[1]);
+    lfoControls[0].section.setBounds (modulators[2]);
+    lfoControls[1].section.setBounds (modulators[3]);
+    area.removeFromTop (sectionGap);
+
+    const auto routing = splitColumns<2> (area.removeFromTop (routingRowHeight), {1.4f, 1.0f}, sectionGap);
+    modSection.setBounds (routing[0]);
+    scopeSection.setBounds (routing[1]);
+    area.removeFromTop (sectionGap);
+
+    // Keyboard row: octave controls | keyboard | test helpers
+    auto octave = area.removeFromLeft (92).withSizeKeepingCentre (92, 72);
+    octaveLabel.setBounds (octave.removeFromTop (14));
+    octave.removeFromTop (6);
+    auto octaveButtons = octave.removeFromTop (30);
+    octaveDownButton.setBounds (octaveButtons.removeFromLeft (44));
+    octaveUpButton.setBounds (octaveButtons.removeFromRight (44));
+    octave.removeFromTop (6);
+    octaveRangeLabel.setBounds (octave);
+    area.removeFromLeft (sectionGap);
+
+    layoutKnob (manualTestRateLabel, manualTestRateSlider, area.removeFromRight (92));
+    area.removeFromRight (rowGap);
+    auto helpers = area.removeFromRight (158).withSizeKeepingCentre (158, 14 + 6 + 32 + 6 + 32);
+    manualTestHelpersLabel.setBounds (helpers.removeFromTop (14));
+    for (auto& helper : manualTestHelpers)
     {
-        auto divY = lfoArea.getY () + static_cast<int> (d) * lfo1H + (static_cast<int> (d) - 1) * adsrGap + adsrGap / 2;
-        g.drawHorizontalLine (divY, static_cast<float> (col3X + 4), static_cast<float> (inner.getRight () - 4));
+        helpers.removeFromTop (6);
+        helper.button.setBounds (helpers.removeFromTop (32));
     }
+    area.removeFromRight (sectionGap);
+    helpersDividerX = area.getRight ();
+    area.removeFromRight (sectionGap + 1);
 
-    // Section header underlines
-    auto headerY = static_cast<float> (inner.getY () + 28);
-    g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (colSrcX + 4), static_cast<float> (col2X - 4));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col2X + 4), static_cast<float> (col3X - 4));
-    g.drawHorizontalLine (static_cast<int> (headerY), static_cast<float> (col3X + 4),
-                          static_cast<float> (inner.getRight () - 4));
-}
-
-void ModMatrixPanel::paint (juce::Graphics& g)
-{
-    auto bounds = getLocalBounds ().toFloat ();
-    g.setColour (JuziLookAndFeel::divider);
-    g.drawRoundedRectangle (bounds.withLeft (bounds.getX () + 4.0f), 6.0f, 1.5f);
-
-    auto inner = getLocalBounds ().reduced (6);
-    g.setColour (JuziLookAndFeel::accent.withAlpha (0.4f));
-    g.drawHorizontalLine (30, static_cast<float> (inner.getX () + 4), static_cast<float> (inner.getRight () - 4));
-}
-
-void ControlsPanel::resized ()
-{
-    auto& versionLabel = editor.versionLabel;
-    auto& prevPresetButton = editor.prevPresetButton;
-    auto& nextPresetButton = editor.nextPresetButton;
-    auto& savePresetButton = editor.savePresetButton;
-    auto& presetCombo = editor.presetCombo;
-    auto& keyboardComponent = editor.keyboardComponent;
-    auto& oscVisualiser = editor.oscVisualiser;
-    auto& oscControls = editor.oscControls;
-    auto& noiseLabel = editor.noiseLabel;
-    auto& noiseLevelSlider = editor.noiseLevelSlider;
-    auto& noiseLevelLabel = editor.noiseLevelLabel;
-    auto& outputVolumeKnob = editor.outputVolumeKnob;
-    auto& outputVolumeLabel = editor.outputVolumeLabel;
-    auto& filterTypeButtons = editor.filterTypeButtons;
-    auto& filterTypeLabel = editor.filterTypeLabel;
-    auto& cutoffSlider = editor.cutoffSlider;
-    auto& cutoffLabel = editor.cutoffLabel;
-    auto& adsrControls = editor.adsrControls;
-    auto& lfoControls = editor.lfoControls;
-    auto& modMatrixPanel = editor.modMatrixPanel;
-
-    auto area = getLocalBounds ();
-
-    auto topBar = area.removeFromTop (28);
-    versionLabel.setBounds (topBar.removeFromLeft (140));
-
-    topBar.reduce (4, 2);
-    savePresetButton.setBounds (topBar.removeFromRight (60));
-    topBar.removeFromRight (6);
-    nextPresetButton.setBounds (topBar.removeFromRight (28));
-    topBar.removeFromRight (2);
-    prevPresetButton.setBounds (topBar.removeFromLeft (28));
-    topBar.removeFromLeft (2);
-    presetCombo.setBounds (topBar);
-
-    // Keyboard at bottom, centred
-    auto keyboardArea = area.removeFromBottom (80);
-    keyboardComponent.setBounds (
-        keyboardArea.withSizeKeepingCentre (keyboardArea.getWidth (), keyboardArea.getHeight ()));
-
-    // Keep the oscilloscope clear of the manual helper controls.
-    auto oscilloscopeArea = area.removeFromBottom (275).reduced (4, 2);
-    oscilloscopeArea.removeFromRight (170);
-    oscVisualiser.setBounds (oscilloscopeArea);
-
-    // Split remaining area: left for synth params, right fixed-width for mod matrix
-    auto panelArea = area.reduced (4, 2);
-    panelArea.removeFromRight (170);
-    auto leftPanel = panelArea.withRight (panelArea.getRight () - 4);
-
-    // Left panel columns: OSC1+OSC2+Mixer (combined 160px), Filter, ADSRs, LFOs
-    auto leftInner = leftPanel.reduced (4);
-    auto colSrcW = 160; // OSC1 | OSC2 side by side, Mixer below
-    auto col2W = 120;   // Filter
-    auto remainW = leftInner.getWidth () - colSrcW - col2W;
-    auto col3W = remainW * 11 / 20; // ADSRs get slightly more
-
-    // --- Combined OSC + Mixer column ---
-    auto srcArea = leftInner.removeFromLeft (colSrcW).reduced (4);
-    auto oscAreaH = 18 + 2 + 4 * 20; // header + gap + 4 buttons = 100px
-    auto oscRow = srcArea.removeFromTop (oscAreaH);
-
-    // OSC 1 (left half)
-    {
-        auto osc1Col = oscRow.removeFromLeft (oscRow.getWidth () / 2);
-        oscControls[0].shapeLabel.setBounds (osc1Col.removeFromTop (18));
-        osc1Col.removeFromTop (2);
-        for (auto& btn : oscControls[0].shapeButtons)
-            btn.setBounds (osc1Col.removeFromTop (20));
-    }
-
-    // OSC 2 (right half)
-    {
-        oscControls[1].shapeLabel.setBounds (oscRow.removeFromTop (18));
-        oscRow.removeFromTop (2);
-        for (auto& btn : oscControls[1].shapeButtons)
-            btn.setBounds (oscRow.removeFromTop (20));
-    }
-
-    // Mixer below, spanning full column width
-    srcArea.removeFromTop (48);
-    noiseLabel.setBounds (srcArea.removeFromTop (18));
-    srcArea.removeFromTop (4);
-    auto mixLabelW = 38;
-    for (auto [label, slider] :
-         {std::pair<juce::Label*, juce::Slider*>{&oscControls[0].levelLabel, &oscControls[0].levelSlider},
-          {&oscControls[1].levelLabel, &oscControls[1].levelSlider},
-          {&noiseLevelLabel, &noiseLevelSlider}})
-    {
-        auto row = srcArea.removeFromTop (20);
-        label->setBounds (row.removeFromLeft (mixLabelW));
-        slider->setBounds (row);
-        srcArea.removeFromTop (4);
-    }
-
-    // Output volume knob centred below mixer
-    srcArea.removeFromTop (8);
-    outputVolumeDividerY = srcArea.getY ();
-    srcArea.removeFromTop (10);
-    outputVolumeLabel.setBounds (srcArea.removeFromTop (16));
-    srcArea.removeFromTop (4);
-    auto outKnobSize = juce::jmin (90, srcArea.getHeight ());
-    auto knobArea = srcArea.removeFromTop (outKnobSize);
-    outputVolumeKnob.setBounds (knobArea.withSizeKeepingCentre (outKnobSize, outKnobSize));
-    auto filterCol = leftInner.removeFromLeft (col2W).reduced (4);
-    filterTypeLabel.setBounds (filterCol.removeFromTop (28));
-    filterCol.removeFromTop (4);
-    for (auto& button : filterTypeButtons)
-        button.setBounds (filterCol.removeFromTop (24));
-
-    filterCol.removeFromTop (8);
-    cutoffLabel.setBounds (filterCol.removeFromTop (14));
-    auto cutoffSize = filterCol.getWidth ();
-    cutoffSlider.setBounds (filterCol.removeFromTop (cutoffSize));
-
-    // --- Column 3: ADSRs stacked ---
-    auto adsrCol = leftInner.removeFromLeft (col3W).reduced (4);
-    adsrControls[0].titleLabel.setBounds (adsrCol.removeFromTop (28));
-    adsrCol.removeFromTop (4); // gap after header line
-    auto knobColWidth = adsrCol.getWidth () / 4;
-    auto titleH = 18;
-    auto labelH = 14;
-    auto sliderH = knobColWidth + 14; // rotary + text box below
-
-    for (size_t e = 0; e < numAdsrs; ++e)
-    {
-        if (e > 0)
-            adsrCol.removeFromTop (12);
-
-        auto& ctrl = adsrControls[e];
-        if (e > 0)
-        {
-            ctrl.titleLabel.setBounds (adsrCol.removeFromTop (titleH));
-        }
-
-        ctrl.display.setBounds (adsrCol.removeFromTop (50));
-        adsrCol.removeFromTop (3);
-
-        auto labelRow = adsrCol.removeFromTop (labelH);
-        auto adsrArea = adsrCol.removeFromTop (sliderH);
-        auto labelWidth = labelRow.getWidth () / 4;
-
-        ctrl.attackLabel.setBounds (labelRow.removeFromLeft (labelWidth));
-        ctrl.decayLabel.setBounds (labelRow.removeFromLeft (labelWidth));
-        ctrl.sustainLabel.setBounds (labelRow.removeFromLeft (labelWidth));
-        ctrl.releaseLabel.setBounds (labelRow.removeFromLeft (labelWidth));
-
-        ctrl.attackSlider.setBounds (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.decaySlider.setBounds (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.sustainSlider.setBounds (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.releaseSlider.setBounds (adsrArea.removeFromLeft (knobColWidth).reduced (2, 0));
-    }
-
-    // --- Column 4: LFOs stacked ---
-    auto lfoCol = leftInner.reduced (4);
-    lfoControls[0].titleLabel.setBounds (lfoCol.removeFromTop (28));
-    lfoCol.removeFromTop (4); // gap after header line
-
-    for (size_t l = 0; l < numLfos; ++l)
-    {
-        if (l > 0)
-            lfoCol.removeFromTop (12);
-
-        auto& ctrl = lfoControls[l];
-        if (l > 0)
-        {
-            ctrl.titleLabel.setBounds (lfoCol.removeFromTop (titleH));
-        }
-
-        ctrl.visualiser.setBounds (lfoCol.removeFromTop (45));
-        lfoCol.removeFromTop (4);
-
-        // Labels: Rate | Depth
-        auto labelRow = lfoCol.removeFromTop (labelH);
-        ctrl.rateLabel.setBounds (labelRow.removeFromLeft (knobColWidth));
-        ctrl.depthLabel.setBounds (labelRow.removeFromLeft (knobColWidth));
-        ctrl.shapeLabel.setBounds (labelRow);
-
-        // Controls: Rate knob | Depth knob | Shape label + buttons (vertical)
-        auto shapeButtonH = static_cast<int> (waveShapeNames.size ()) * 20;
-        auto controlH = juce::jmax (sliderH, shapeButtonH);
-        auto controlRow = lfoCol.removeFromTop (controlH);
-        ctrl.rateSlider.setBounds (controlRow.removeFromLeft (knobColWidth).reduced (2, 0));
-        ctrl.depthSlider.setBounds (controlRow.removeFromLeft (knobColWidth).reduced (2, 0));
-        auto shapeCol = controlRow;
-        for (auto& button : ctrl.shapeButtons)
-            button.setBounds (shapeCol.removeFromTop (20));
-    }
-
-    auto matrixBounds = getLocalBounds ().reduced (4);
-    matrixBounds.removeFromTop (26);
-    matrixBounds.removeFromBottom (82);
-    modMatrixPanel->setBounds (matrixBounds.removeFromRight (170));
-}
-
-void ModMatrixPanel::resized ()
-{
-    auto& modMatrixLabel = editor.modMatrixLabel;
-    auto& modDestHeaders = editor.modDestHeaders;
-    auto& modSourceRowLabels = editor.modSourceRowLabels;
-    auto& modSliders = editor.modSliders;
-
-    auto modInner = getLocalBounds ().reduced (6);
-    modMatrixLabel.setBounds (modInner.removeFromTop (28));
-
-    modInner.removeFromTop (8);
-
-    const auto rowLabelWidth = 40;
-    const auto knobSize = 50;
-
-    auto headerRow = modInner.removeFromTop (20);
-    headerRow.removeFromLeft (rowLabelWidth);
-    for (size_t d = 0; d < numModDests; ++d)
-        modDestHeaders[d].setBounds (headerRow.removeFromLeft (knobSize));
-
-    modInner.removeFromTop (4);
-
-    for (size_t e = 0; e < numModSources; ++e)
-    {
-        auto row = modInner.removeFromTop (knobSize);
-        modSourceRowLabels[e].setBounds (row.removeFromLeft (rowLabelWidth).withHeight (knobSize));
-        for (size_t d = 0; d < numModDests; ++d)
-            modSliders[e][d].setBounds (row.removeFromLeft (knobSize));
-        modInner.removeFromTop (4);
-    }
-
-    constexpr auto helperButtonHeight = 24;
-    constexpr auto helperSpacing = 4;
-    constexpr auto rateLabelHeight = 18;
-    constexpr auto rateSliderHeight = 64;
-    constexpr auto helperControlsHeight =
-        2 * (helperButtonHeight + helperSpacing) + helperSpacing + rateLabelHeight + rateSliderHeight;
-    auto helperArea = modInner.removeFromBottom (helperControlsHeight);
-    for (auto& helper : editor.manualTestHelpers)
-    {
-        helper.button.setBounds (helperArea.removeFromTop (helperButtonHeight));
-        helperArea.removeFromTop (helperSpacing);
-    }
-    helperArea.removeFromTop (helperSpacing);
-    editor.manualTestRateLabel.setBounds (helperArea.removeFromTop (rateLabelHeight));
-    editor.manualTestRateSlider.setBounds (helperArea.removeFromTop (rateSliderHeight));
-}
-
-void PluginEditor::setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
-                                juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
-                                std::unique_ptr<SliderAttachment>& attachment)
-{
-    slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 14);
-    setDoubleClickDefault (slider, apvts, paramId);
-    addAndMakeVisible (slider);
-
-    label.setText (text, juce::dontSendNotification);
-    label.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (label);
-
-    attachment = std::make_unique<SliderAttachment> (apvts, paramId, slider);
+    keyboardComponent.setBounds (area);
+    keyboardComponent.setKeyWidth (static_cast<float> (area.getWidth ()) / static_cast<float> (whiteKeysVisible));
 }
 
 void PluginEditor::updateAdsrDisplay (size_t index)
@@ -939,6 +814,12 @@ void PluginEditor::updateAdsrDisplay (size_t index)
     ctrl.display.setParameters (
         static_cast<float> (ctrl.attackSlider.getValue ()), static_cast<float> (ctrl.decaySlider.getValue ()),
         static_cast<float> (ctrl.sustainSlider.getValue ()), static_cast<float> (ctrl.releaseSlider.getValue ()));
+}
+
+void PluginEditor::updateFilterResponse ()
+{
+    filterResponse.setFilter (static_cast<FilterType> (processorRef.parameters.filterType.getIndex ()),
+                              static_cast<float> (cutoffSlider.getValue ()), processorRef.getSampleRate ());
 }
 
 } // namespace juzi

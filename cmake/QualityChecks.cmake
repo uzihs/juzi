@@ -10,10 +10,11 @@ if(JUZI_ENABLE_CLANG_TIDY)
   # The JUCE module amalgamates all production sources in juzi.cpp. Do not analyse
   # JUCE's own translation units, plugin wrappers, or generated binary resources.
   add_custom_target(juzi_clang_tidy
-    COMMAND "${JUZI_CLANG_TIDY}"
+    COMMAND "${PROJECT_SOURCE_DIR}/cmake/run-clang-tidy.sh" "${JUZI_CLANG_TIDY}"
       "${PROJECT_SOURCE_DIR}/juzi/juzi.cpp"
       "-p=${PROJECT_BINARY_DIR}"
       "--header-filter=^${PROJECT_SOURCE_DIR}/juzi/(include|source)/.*"
+      "--quiet"
     DEPENDS Juzi
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM

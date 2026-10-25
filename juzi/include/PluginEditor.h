@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "juzi_consts.h"
 #include "JuziLookAndFeel.h"
+#include "EditorComponents.h"
 #include "WaveformDisplay.h"
 #include "AdsrDisplay.h"
 #include <array>
@@ -11,13 +12,14 @@ namespace juzi
 {
 
 class PluginProcessor;
-class ControlsPanel;
-class ModMatrixPanel;
 struct PluginEditorTestAccess;
 
 class PluginEditor final : public juce::AudioProcessorEditor, private juce::ChangeListener, private juce::Timer
 {
 public:
+    static constexpr int editorWidth = 1100;
+    static constexpr int editorHeight = 820;
+
     explicit PluginEditor (PluginProcessor& processor);
     ~PluginEditor () override;
 
@@ -26,89 +28,96 @@ public:
 
 private:
     friend struct PluginEditorTestAccess;
-    friend class ControlsPanel;
-    friend class ModMatrixPanel;
+
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using SegmentButtons = std::array<SegmentButton, 4>;
 
     PluginProcessor& processorRef;
     JuziLookAndFeel lookAndFeel;
+    juce::TooltipWindow tooltipWindow{this, 700};
 
+    // Header
+    juce::Label logoLabel;
     juce::Label versionLabel;
-    juce::MidiKeyboardComponent keyboardComponent;
-
-    // Preset bar
-    juce::TextButton prevPresetButton{"<"};
-    juce::TextButton nextPresetButton{">"};
+    juce::TextButton prevPresetButton;
+    juce::TextButton nextPresetButton;
     juce::TextButton savePresetButton{"Save"};
     juce::ComboBox presetCombo;
+    juce::Label outputVolumeLabel;
+    juce::Slider outputVolumeKnob;
+    std::unique_ptr<SliderAttachment> outputVolumeAttachment;
 
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
     void refreshPresetCombo ();
     void promptSavePreset ();
 
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-
-    // Oscillator controls (shape radio buttons + level slider), one per oscillator
+    // Sources
     struct OscControls
     {
-        std::array<juce::ToggleButton, 4> shapeButtons;
-        juce::Label shapeLabel;
+        SectionPanel section;
+        SegmentButtons shapeButtons;
         std::unique_ptr<juce::ParameterAttachment> shapeAttachment;
+        WaveShapePreview preview{2.0};
         juce::Slider levelSlider;
         juce::Label levelLabel;
         std::unique_ptr<SliderAttachment> levelAttachment;
     };
-    static constexpr int oscShapeRadioGroupBase = 1001;
     std::array<OscControls, numOscs> oscControls;
 
-    // Noise column (level only)
-    juce::Label noiseLabel;
+    SectionPanel noiseSection;
     juce::Slider noiseLevelSlider;
     juce::Label noiseLevelLabel;
     std::unique_ptr<SliderAttachment> noiseLevelAttachment;
 
-    // Output volume knob
-    juce::Slider outputVolumeKnob;
-    juce::Label outputVolumeLabel;
-    std::unique_ptr<SliderAttachment> outputVolumeAttachment;
-
-    // Filter column
-    static constexpr int filterTypeRadioGroupId = 2001;
-    std::array<juce::ToggleButton, 4> filterTypeButtons;
-    juce::Label filterTypeLabel;
+    SectionPanel filterSection;
+    SegmentButtons filterTypeButtons;
     std::unique_ptr<juce::ParameterAttachment> filterTypeParamAttachment;
-
     juce::Slider cutoffSlider;
     juce::Label cutoffLabel;
-
     std::unique_ptr<SliderAttachment> cutoffAttachment;
+    FilterResponseDisplay filterResponse;
 
-    // ADSR columns
+    // Modulators
     struct AdsrControls
     {
-        juce::Label titleLabel;
+        SectionPanel section;
+        AdsrDisplay display;
         juce::Slider attackSlider, decaySlider, sustainSlider, releaseSlider;
         juce::Label attackLabel, decayLabel, sustainLabel, releaseLabel;
         std::unique_ptr<SliderAttachment> attackAttachment, decayAttachment, sustainAttachment, releaseAttachment;
-        AdsrDisplay display;
     };
     std::array<AdsrControls, numAdsrs> adsrControls;
 
-    // LFO controls
     struct LfoControls
     {
-        juce::Label titleLabel;
+        SectionPanel section;
+        SegmentButtons shapeButtons;
+        std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
+        WaveShapePreview display{1.5};
         juce::Slider rateSlider, depthSlider;
         juce::Label rateLabel, depthLabel;
         std::unique_ptr<SliderAttachment> rateAttachment, depthAttachment;
-
-        std::array<juce::ToggleButton, 4> shapeButtons;
-        juce::Label shapeLabel;
-        std::unique_ptr<juce::ParameterAttachment> shapeParamAttachment;
-
-        juce::AudioVisualiserComponent visualiser{1};
     };
-    static constexpr int lfoShapeRadioGroupId = 1100;
     std::array<LfoControls, numLfos> lfoControls;
+
+    // Routing and output
+    SectionPanel modSection;
+    std::array<juce::Label, numModDests> modDestHeaders;
+    std::array<juce::Label, numModSources> modSourceRowLabels;
+    std::array<std::array<juce::Slider, numModDests>, numModSources> modSliders;
+    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources> modAttachments;
+
+    SectionPanel scopeSection;
+    WaveformDisplay oscVisualiser;
+
+    // Keyboard row
+    juce::Label octaveLabel;
+    juce::TextButton octaveDownButton;
+    juce::TextButton octaveUpButton;
+    juce::Label octaveRangeLabel;
+    juce::MidiKeyboardComponent keyboardComponent;
+    int lowestVisibleKey = 36;
+    int helpersDividerX = 0;
 
     struct ManualTestHelper
     {
@@ -118,29 +127,27 @@ private:
         size_t step = 0;
         double nextStepTimeMs = 0.0;
     };
+    juce::Label manualTestHelpersLabel;
     std::array<ManualTestHelper, 2> manualTestHelpers;
     juce::Slider manualTestRateSlider;
     juce::Label manualTestRateLabel;
 
-    // Waveform displays
-    WaveformDisplay oscVisualiser;
+    void setupKnob (juce::Component& parent, juce::Slider& slider, juce::Label& label, const juce::String& text,
+                    juce::Colour colour, const juce::String& paramId, std::unique_ptr<SliderAttachment>& attachment);
+    void setupChoice (juce::Component& parent, SegmentButtons& buttons, juce::Colour colour,
+                      const juce::String& paramId, std::unique_ptr<juce::ParameterAttachment>& attachment,
+                      std::function<void (int)> onChoiceChanged);
+    void setupHeader ();
+    void setupSources ();
+    void setupModulators ();
+    void setupModMatrix ();
+    void setupKeyboardRow ();
 
-    // Mod matrix strip (sources = ADSRs + LFOs)
-    juce::Label modMatrixLabel;
-    std::array<juce::Label, numModDests> modDestHeaders;
-    std::array<juce::Label, numModSources> modSourceRowLabels;
-    std::array<std::array<juce::Slider, numModDests>, numModSources> modSliders;
-    std::array<std::array<std::unique_ptr<SliderAttachment>, numModDests>, numModSources> modAttachments;
-
-    std::unique_ptr<ControlsPanel> controlsPanel;
-    std::unique_ptr<ModMatrixPanel> modMatrixPanel;
-
-    void setupSlider (juce::Slider& slider, juce::Label& label, const juce::String& text,
-                      juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
-                      std::unique_ptr<SliderAttachment>& attachment);
+    void shiftOctave (int octaves);
     void updateManualTestHelpers (double nowMs);
     void stopManualTestHelper (ManualTestHelper& helper);
     void updateAdsrDisplay (size_t index);
+    void updateFilterResponse ();
     void timerCallback () override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)

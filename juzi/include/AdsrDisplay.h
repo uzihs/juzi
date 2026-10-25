@@ -22,16 +22,14 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        auto bounds = getLocalBounds ().toFloat ().reduced (2.0f);
+        auto bounds = getLocalBounds ().toFloat ();
 
-        g.setColour (JuziLookAndFeel::bgPanel);
-        g.fillRoundedRectangle (bounds, 3.0f);
-        g.setColour (JuziLookAndFeel::divider);
-        g.drawRoundedRectangle (bounds, 3.0f, 1.0f);
+        g.setColour (JuziLookAndFeel::bgInset);
+        g.fillRoundedRectangle (bounds, 6.0f);
 
         const float w = bounds.getWidth ();
         const float h = bounds.getHeight ();
-        const float pad = 4.0f;
+        const float pad = 6.0f;
         const float drawW = w - pad * 2.0f;
         const float drawH = h - pad * 2.0f;
         const float left = bounds.getX () + pad;
@@ -61,14 +59,14 @@ public:
         path.lineTo (cx (xS), sustainY);  // sustain hold
         path.lineTo (cx (xR), bot);       // release to silence
 
-        g.setColour (JuziLookAndFeel::highlight);
+        g.setColour (JuziLookAndFeel::envColour);
         g.strokePath (path, juce::PathStrokeType (2.0f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
 
         // Faint fill under the envelope
         juce::Path fill = path;
         fill.lineTo (left, bot);
         fill.closeSubPath ();
-        g.setColour (JuziLookAndFeel::highlight.withAlpha (0.12f));
+        g.setColour (JuziLookAndFeel::envColour.withAlpha (0.13f));
         g.fillPath (fill);
     }
 

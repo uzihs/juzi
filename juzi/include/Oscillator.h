@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 #include "juzi_consts.h"
+#include <cmath>
 
 namespace juzi
 {
@@ -18,6 +19,14 @@ public:
         angleDelta = frequencyHz * juce::MathConstants<double>::twoPi / sampleRate;
     }
     void setShape (WaveShape newShape) { shape = newShape; }
+
+    /** Position within the current cycle, in [0, 1). */
+    double getNormalisedPhase () const
+    {
+        const auto wrapped = std::fmod (phase, juce::MathConstants<double>::twoPi);
+        return (wrapped < 0.0 ? wrapped + juce::MathConstants<double>::twoPi : wrapped) /
+               juce::MathConstants<double>::twoPi;
+    }
 
     inline float getNextSample ()
     {
