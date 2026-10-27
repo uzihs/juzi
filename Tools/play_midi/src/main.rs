@@ -1,6 +1,6 @@
 //! `play_midi` - command line MIDI player for exercising the Juzi synth.
 
-mod notation;
+mod abc;
 mod player;
 mod poc;
 
@@ -17,12 +17,16 @@ struct Cli {
     #[arg(long, conflicts_with_all = ["file", "notes"])]
     poc: bool,
 
-    /// Text file with notes to play (see NOTATION.md), or `-` for stdin.
+    /// ABC file to play (see ABC.md), or `-` for stdin.
     file: Option<PathBuf>,
 
-    /// Notes to play, given inline, e.g. -n "tempo=90 C4/8 E G C5/2".
+    /// ABC notes to play, given inline, e.g. -n "[K:G][L:1/4] GABc | d2B2".
     #[arg(short, long, conflicts_with = "file")]
     notes: Option<String>,
+
+    /// Play the tune with this reference number (`X:`) instead of the first one.
+    #[arg(short, long)]
+    tune: Option<u32>,
 
     /// Repeat the sequence until Ctrl+C.
     #[arg(short, long = "loop")]
@@ -66,7 +70,7 @@ fn run(cli: &Cli) -> Result<(), Box<dyn Error>> {
         }
     };
 
-    let sequence = notation::parse(&text).map_err(|err| format!("{source}:{err}"))?;
+    let sequence = abc::parse(&text, cli.tune).map_err(|err| format!("{source}:{err}"))?;
     if cli.dry_run {
         player::print(&sequence);
         Ok(())

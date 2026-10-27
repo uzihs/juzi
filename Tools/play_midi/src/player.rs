@@ -1,6 +1,6 @@
 //! Plays a parsed note sequence on a virtual MIDI output port.
 
-use crate::notation::Sequence;
+use crate::abc::Sequence;
 use crate::poc::{
     note_name, open_virtual_port, wait_until, CHANNEL, CLIENT_NAME, NOTE_OFF, NOTE_ON,
 };
@@ -141,11 +141,11 @@ pub fn run(sequence: &Sequence, looping: bool) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::notation::parse;
+    use crate::abc::parse;
 
     #[test]
     fn repeated_pitch_releases_before_retriggering() {
-        let seq = parse("tempo=60 C4 C4").unwrap();
+        let seq = parse("L:1/4\nQ:1/4=60\nC C", None).unwrap();
         let e = events(&seq);
         let at_one_second: Vec<_> = e
             .iter()
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn events_are_in_time_order() {
-        let seq = parse("[C E G]/2 (D/8 r)x2").unwrap();
+        let seq = parse("[CEG]4 |: D z :|", None).unwrap();
         let e = events(&seq);
         assert!(e.windows(2).all(|w| w[0].at <= w[1].at));
     }
