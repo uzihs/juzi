@@ -1,6 +1,7 @@
 //! Proof of concept: a virtual MIDI output port that loops a single note.
 
 use std::error::Error;
+use std::io::{self, Write};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -67,6 +68,26 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     );
     println!("Connect the port to a synth (e.g. Juzi standalone). Press Ctrl+C to stop.\n");
 
+    let result = play_loop(&mut port, &stop_rx, step, &name);
+
+    // Release the note on every exit path, including a failed stdout write.
+    let released = port.send(&[NOTE_OFF | CHANNEL, NOTE, 0]);
+    port.close();
+    result?;
+    released?;
+
+    println!("\nStopped. All notes off.");
+    Ok(())
+}
+
+/// Loops note on / rest until a stop is requested, logging each event as it is sent.
+fn play_loop(
+    port: &mut midir::MidiOutputConnection,
+    stop: &mpsc::Receiver<()>,
+    step: Duration,
+    name: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut out = io::stdout().lock();
     let start = Instant::now();
     let mut next_event = start;
     let mut bar: u64 = 1;
@@ -75,33 +96,36 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // Deadlines are absolute so timing does not drift with print or send latency.
     loop {
         port.send(&[NOTE_ON | CHANNEL, NOTE, VELOCITY])?;
-        println!(
+        writeln!(
+            out,
             "[{:>8.3}s] #{bar:<5} NOTE ON  {name:<3} (note {NOTE}, velocity {VELOCITY})",
             start.elapsed().as_secs_f64()
-        );
+        )?;
 
-        next_event += step;
-        if wait_until(next_event, &stop_rx) {
-            port.send(&[NOTE_OFF | CHANNEL, NOTE, 0])?;
-            break;
+        next_event = next_deadline(next_event, step, Instant::now());
+        if wait_until(next_event, stop) {
+            return Ok(());
         }
 
         port.send(&[NOTE_OFF | CHANNEL, NOTE, 0])?;
-        println!(
+        writeln!(
+            out,
             "[{:>8.3}s] #{bar:<5} NOTE OFF {name:<3} -- rest",
             start.elapsed().as_secs_f64()
-        );
+        )?;
 
-        next_event += step;
-        if wait_until(next_event, &stop_rx) {
-            break;
+        next_event = next_deadline(next_event, step, Instant::now());
+        if wait_until(next_event, stop) {
+            return Ok(());
         }
         bar += 1;
     }
+}
 
-    println!("\nStopped. All notes off.");
-    port.close();
-    Ok(())
+/// Advances the schedule by one step, re-anchoring to `now` if playback fell more than
+/// a step behind (e.g. the process was suspended) so overdue events are not burst out.
+fn next_deadline(previous: Instant, step: Duration, now: Instant) -> Instant {
+    (previous + step).max(now)
 }
 
 /// Sleeps until `deadline`, returning `true` early if a stop was requested.
@@ -121,6 +145,24 @@ mod tests {
     fn quarter_note_at_90_bpm_is_two_thirds_of_a_second() {
         let ms = quarter_note(90.0).as_secs_f64() * 1000.0;
         assert!((ms - 666.667).abs() < 0.001);
+    }
+
+    #[test]
+    fn next_deadline_keeps_absolute_schedule_when_on_time() {
+        let t0 = Instant::now();
+        let step = Duration::from_millis(500);
+        assert_eq!(
+            next_deadline(t0, step, t0 + Duration::from_millis(10)),
+            t0 + step
+        );
+    }
+
+    #[test]
+    fn next_deadline_reanchors_when_more_than_a_step_behind() {
+        let t0 = Instant::now();
+        let step = Duration::from_millis(500);
+        let now = t0 + Duration::from_secs(5);
+        assert_eq!(next_deadline(t0, step, now), now);
     }
 
     #[test]
