@@ -1,0 +1,9 @@
+; Twinkle Twinkle Little Star, first phrase, then a chord ending.
+tempo=100 vel=90
+
+C4/4 C G G | A A G/2 | F/4 F E E | D D C/2 |
+
+; Arpeggio twice, softer, then a held C major chord.
+vel=70
+(C4/8 E G C5)x2
+[C4 E G C5]/2.@110 r/4
