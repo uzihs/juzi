@@ -30,3 +30,26 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn cli_definition_is_valid() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn poc_flag_is_off_by_default() {
+        assert!(!Cli::try_parse_from(["play_midi"]).unwrap().poc);
+        assert!(Cli::try_parse_from(["play_midi", "--poc"]).unwrap().poc);
+    }
+
+    #[test]
+    fn unknown_arguments_are_rejected() {
+        assert!(Cli::try_parse_from(["play_midi", "--bogus"]).is_err());
+        assert!(Cli::try_parse_from(["play_midi", "--poc=yes"]).is_err());
+    }
+}
