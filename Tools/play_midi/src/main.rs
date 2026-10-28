@@ -78,3 +78,48 @@ fn run(cli: &Cli) -> Result<(), Box<dyn Error>> {
         player::run(&sequence, cli.looping)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn cli_definition_is_valid() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn poc_flag_is_off_by_default() {
+        assert!(!Cli::try_parse_from(["play_midi"]).unwrap().poc);
+        assert!(Cli::try_parse_from(["play_midi", "--poc"]).unwrap().poc);
+    }
+
+    #[test]
+    fn unknown_arguments_are_rejected() {
+        assert!(Cli::try_parse_from(["play_midi", "--bogus"]).is_err());
+        assert!(Cli::try_parse_from(["play_midi", "--poc=yes"]).is_err());
+    }
+
+    #[test]
+    fn poc_cannot_be_combined_with_a_tune() {
+        assert!(Cli::try_parse_from(["play_midi", "--poc", "tune.abc"]).is_err());
+        assert!(Cli::try_parse_from(["play_midi", "--poc", "-n", "CDE"]).is_err());
+        assert!(Cli::try_parse_from(["play_midi", "tune.abc", "-n", "CDE"]).is_err());
+    }
+
+    #[test]
+    fn tune_options_parse() {
+        let cli = Cli::try_parse_from([
+            "play_midi",
+            "tunes.abc",
+            "--tune",
+            "3",
+            "--loop",
+            "--dry-run",
+        ])
+        .unwrap();
+        assert_eq!(cli.tune, Some(3));
+        assert!(cli.looping && cli.dry_run);
+    }
+}
