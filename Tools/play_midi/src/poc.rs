@@ -5,22 +5,22 @@ use std::io::{self, Write};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const CLIENT_NAME: &str = "play_midi";
+pub const CLIENT_NAME: &str = "play_midi";
 const PORT_NAME: &str = "play_midi POC";
 
 const BPM: f64 = 90.0;
-const CHANNEL: u8 = 0; // MIDI channel 1
+pub const CHANNEL: u8 = 0; // MIDI channel 1
 const NOTE: u8 = 48; // C3 (middle C = 60 = C4, matching the Juzi keyboard)
 const VELOCITY: u8 = 100;
 
-const NOTE_ON: u8 = 0x90;
-const NOTE_OFF: u8 = 0x80;
+pub const NOTE_ON: u8 = 0x90;
+pub const NOTE_OFF: u8 = 0x80;
 
 fn quarter_note(bpm: f64) -> Duration {
     Duration::from_secs_f64(60.0 / bpm)
 }
 
-fn note_name(note: u8) -> String {
+pub fn note_name(note: u8) -> String {
     const NAMES: [&str; 12] = [
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
     ];
@@ -29,7 +29,7 @@ fn note_name(note: u8) -> String {
 }
 
 #[cfg(unix)]
-fn open_virtual_port() -> Result<midir::MidiOutputConnection, Box<dyn Error>> {
+pub fn open_virtual_port(port_name: &str) -> Result<midir::MidiOutputConnection, Box<dyn Error>> {
     use midir::os::unix::VirtualOutput;
 
     let output = midir::MidiOutput::new(CLIENT_NAME).map_err(|err| {
@@ -41,11 +41,11 @@ fn open_virtual_port() -> Result<midir::MidiOutputConnection, Box<dyn Error>> {
             err.to_string()
         }
     })?;
-    Ok(output.create_virtual(PORT_NAME)?)
+    Ok(output.create_virtual(port_name)?)
 }
 
 #[cfg(not(unix))]
-fn open_virtual_port() -> Result<midir::MidiOutputConnection, Box<dyn Error>> {
+pub fn open_virtual_port(_port_name: &str) -> Result<midir::MidiOutputConnection, Box<dyn Error>> {
     Err("virtual MIDI ports are only supported on Linux (ALSA) and macOS (CoreMIDI)".into())
 }
 
@@ -58,7 +58,7 @@ fn note_off() -> [u8; 3] {
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
-    let mut port = open_virtual_port()?;
+    let mut port = open_virtual_port(PORT_NAME)?;
 
     let (stop_tx, stop_rx) = mpsc::channel();
     ctrlc::set_handler(move || {
@@ -151,7 +151,7 @@ fn next_deadline(previous: Instant, step: Duration, now: Instant) -> Instant {
 }
 
 /// Sleeps until `deadline`, returning `true` early if a stop was requested.
-fn wait_until(deadline: Instant, stop: &mpsc::Receiver<()>) -> bool {
+pub fn wait_until(deadline: Instant, stop: &mpsc::Receiver<()>) -> bool {
     let remaining = deadline.saturating_duration_since(Instant::now());
     !matches!(
         stop.recv_timeout(remaining),

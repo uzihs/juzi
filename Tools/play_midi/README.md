@@ -14,8 +14,30 @@ Windows has no native virtual MIDI ports and is not supported yet.
 
 ```bash
 cd Tools/play_midi
+cargo run -- examples/twinkle.abc                # play an ABC file once
+cargo run -- --loop -n "[L:1/4] C E G c"        # play inline ABC, looped
+cargo run -- tunes.abc --tune 3                  # play tune X:3 from a collection
+cargo run -- examples/twinkle.abc --dry-run      # print events, no MIDI port
 cargo run -- --poc
 ```
+
+### Playing ABC
+
+Tunes are written in standard [ABC notation](https://abcnotation.com/wiki/abc:standard:v2.1);
+[ABC.md](ABC.md) lists the supported subset.
+
+```abc
+X:1
+M:4/4
+L:1/4
+K:G
+G A B c | d2 B2 |
+```
+
+Pass a file (or `-` for stdin), or inline ABC with `-n/--notes`. The player creates a
+virtual MIDI port named `play_midi:play_midi`, sends each note on channel 1 and prints
+events as they are sent. `-l/--loop` repeats until Ctrl+C; `--dry-run` parses and prints
+the timed events without opening a port. Sounding notes are released on exit.
 
 ### `--poc`
 

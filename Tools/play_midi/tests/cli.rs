@@ -38,7 +38,8 @@ fn no_arguments_fails_with_a_hint() {
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("Use --poc"), "{stderr}");
+    assert!(stderr.contains("nothing to play"), "{stderr}");
+    assert!(stderr.contains("--poc"), "{stderr}");
 }
 
 #[test]
@@ -48,4 +49,29 @@ fn unknown_option_is_a_usage_error() {
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("--bogus"), "{stderr}");
+}
+
+#[test]
+fn dry_run_prints_the_example_tune() {
+    let output = play_midi(&["examples/twinkle.abc", "--dry-run"]);
+
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("NOTE ON  C4   (note 60, velocity 90)"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.trim_end().ends_with("59 notes, 38.400s long"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn abc_errors_name_the_source_line_and_column() {
+    let output = play_midi(&["--dry-run", "-n", "C D ? E"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--notes:1:5: unexpected '?'"), "{stderr}");
 }
