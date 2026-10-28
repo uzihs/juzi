@@ -293,12 +293,16 @@ realistic, human-readable phrases instead of hand-built `MidiBuffer`s. The tests
   signatures) is within ±1 cent of the pitch its ABC note names, with C = middle C = MIDI 60.
 - Timing: each note onset and release lands on the sample the MIDI file schedules, for several tempos,
   sample rates and irregular block sizes.
-- Rhythm features render as written: rests are silent; ties give one onset; repeated pitches retrigger
-  with a separate onset and no click; broken rhythm and tuplets keep the bar length.
+- Rhythm features render as written: a rest adds no onset, and the output is silent from the end of the
+  previous note's release tail to the end of the rest (a rest shorter than the release may have no silent
+  part); ties give one onset; repeated pitches retrigger with a separate onset and no click; broken rhythm
+  and tuplets keep the bar length.
 - Repeats and endings: the rendered note count and order match the expanded tune.
 - Dynamics: `!p!`..`!fff!` produce increasing levels that follow the linear velocity response.
-- Chords: up to 8 notes sum linearly; a 9-note chord steals a voice without a click (same detector as
-  `Artifact`).
+- Chords: with the limiter inactive, a chord of up to 8 notes matches the sum of its single-note renders
+  scaled by the polyphony headroom (1/N for N held notes, as in
+  `MidiHandling.EightVoicesMixLinearlyBelowTheLimiterCeiling`); a 9-note chord steals a voice without a
+  click (same detector as `Artifact`).
 - Every factory preset plays the reference tunes finite, unclipped (peak ≤ 0 dBFS), with negligible DC
   and identical channels, and is silent after the final release.
 - Realtime safety: no heap allocation in `processBlock` while a whole tune plays.
@@ -311,12 +315,15 @@ realistic, human-readable phrases instead of hand-built `MidiBuffer`s. The tests
 **`LiveMidi` ⏳ (live tier, script `scripts/live-midi-test.sh`, non-blocking)**
 - Port discovery: with `play_midi --poc` running, the standalone app lists and opens
   `play_midi:play_midi POC` as a MIDI input.
-- `--poc` smoke test: the captured audio alternates 666 ms of C3 (≈130.8 Hz) with 666 ms of silence after
-  the release, and the app stays responsive.
+- `--poc` smoke test with the Init preset (300 ms release): every ≈666.7 ms a C3 (≈130.8 Hz) note starts
+  and sounds for ≈666.7 ms; during each ≈666.7 ms MIDI rest the release tail decays, leaving a silent
+  interval of about 366 ms before the next note. The app stays responsive.
 - Clean stop: stopping `play_midi` with Ctrl+C mid-note leaves no stuck note; the capture decays to
   silence within the preset's release time.
-- Abrupt stop: killing `play_midi` with SIGKILL mid-note. Expected today: the note stays on until the
-  user presses a key or changes preset. Record the actual behaviour and track any fix as a known issue.
+- Abrupt stop: killing `play_midi` with SIGKILL mid-note. No note-off is sent, so the note is expected to
+  keep sounding; neither changing preset nor pressing another key releases it. Record the observed
+  behaviour when the port disappears, track any fix as a known issue, and reset the test by sending the
+  matching note-off (or restarting the app).
 - Port churn: starting and stopping `play_midi` repeatedly while the app runs neither crashes nor leaves
   notes sounding.
 - Timing jitter: onset intervals of a looped tune stay within ±5 ms of the schedule (report only; not an
