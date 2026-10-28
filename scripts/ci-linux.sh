@@ -15,7 +15,8 @@ Run Juzi's Linux CI checks locally.
 Usage: scripts/ci-linux.sh
 
 Requires x86_64 Linux, CMake 3.25+, a C/C++20 toolchain, clang 18,
-clang-tidy 18, clang-format 18, curl, unzip, git, xvfb-run, and xauth.
+clang-tidy 18, clang-format 18, curl, unzip, git, xvfb-run, xauth, and Rust
+(cargo with rustfmt and clippy) for Tools/play_midi.
 On Ubuntu 24.04, install the build dependencies with:
   sudo apt-get update
   sudo apt-get install --yes build-essential cmake clang-18 clang-tidy-18 \
@@ -24,7 +25,8 @@ On Ubuntu 24.04, install the build dependencies with:
     libwebkit2gtk-4.1-dev libx11-dev libxcomposite-dev libxcursor-dev \
     libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
 
-The script runs formatting, Debug VST3/standalone and test builds, CTest,
+The script runs formatting, the play_midi Rust checks and tests,
+Debug VST3/standalone and test builds, CTest,
 clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
 and pluginval validation. Tests and pluginval run under a virtual display.
 Build outputs and pluginval logs are kept under ignored build/ directories.
@@ -71,7 +73,7 @@ clang_format="$(find_tool clang-format-18)"
 clang_tidy="$(find_tool clang-tidy-18)"
 clang="$(find_tool clang-18)"
 clangxx="$(find_tool clang++-18)"
-for tool in cmake ctest curl unzip git xvfb-run xauth; do
+for tool in cmake ctest curl unzip git xvfb-run xauth cargo; do
     find_tool "$tool" >/dev/null
 done
 
@@ -96,6 +98,14 @@ cd "$repo_root"
 echo "== Formatting =="
 git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' \
     | xargs -0 -r "$clang_format" --dry-run --Werror
+
+echo "== play_midi (Rust) =="
+(
+    cd "$repo_root/Tools/play_midi"
+    cargo fmt --check
+    cargo clippy --locked --all-targets -- -D warnings
+    cargo test --locked
+)
 
 echo "== Linux Debug build and tests =="
 cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=OFF -DJUZI_ENABLE_SANITIZERS=OFF

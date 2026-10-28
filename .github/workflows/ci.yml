@@ -30,6 +30,42 @@ jobs:
           git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' \
             | xargs -0 -r clang-format-18 --dry-run --Werror
 
+  play-midi:
+    name: play_midi tool (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Tools/play_midi
+
+    steps:
+      - name: Set the default branch for new repositories
+        # Silences git's initial-branch hint when actions/checkout runs git init.
+        run: sudo git config --system init.defaultBranch main
+        working-directory: .
+
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install ALSA headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --locked
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
