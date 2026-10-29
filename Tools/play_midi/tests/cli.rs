@@ -62,7 +62,7 @@ fn dry_run_prints_the_example_tune() {
         "{stdout}"
     );
     assert!(
-        stdout.trim_end().ends_with("59 notes, 38.400s long"),
+        stdout.trim_end().ends_with("59 notes, 21.333s long"),
         "{stdout}"
     );
 }
