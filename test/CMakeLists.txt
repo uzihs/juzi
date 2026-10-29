@@ -30,6 +30,7 @@ add_executable(JuziTest
   source/ProcessorStateTest.cpp
   source/MidiHandlingTest.cpp
   source/LiveMidiTest.cpp
+  source/PlayMidiConnectionTest.cpp
   source/RealtimeSafetyTest.cpp
 
   # Sound quality, correctness and artifacts

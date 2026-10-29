@@ -6,6 +6,7 @@
 #include "EditorComponents.h"
 #include "WaveformDisplay.h"
 #include "AdsrDisplay.h"
+#include "PlayMidiConnection.h"
 #include <array>
 
 namespace juzi
@@ -33,6 +34,7 @@ private:
     using SegmentButtons = std::array<SegmentButton, 4>;
 
     PluginProcessor& processorRef;
+    std::unique_ptr<PlayMidiConnection> midiConnection;
     JuziLookAndFeel lookAndFeel;
     juce::TooltipWindow tooltipWindow{this, 700};
 

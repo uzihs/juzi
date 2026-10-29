@@ -44,7 +44,8 @@ the timed events without opening a port. Sounding notes are released on exit.
 `--port-name NAME` names the virtual port (default `play_midi`, or `play_midi POC` with
 `--poc`), so parallel runs don't collide. With `--wait`, play_midi creates the port, prints
 `ready` and waits for a line on stdin before it plays, so a listener can connect first and
-miss nothing. Juzi's `LiveMidi` tests use both; see `docs/TEST_PLAN.md`.
+miss nothing. Juzi's `LiveMidi` tests use both; see `docs/TEST_PLAN.md`. A custom name also
+keeps the Juzi editor from connecting to the port automatically, since it only picks up `play_midi`.
 
 ```bash
 echo | cargo run -- --wait --port-name juzi-test -n "C D E"
@@ -57,8 +58,17 @@ middle C = C4 = 60, as on the Juzi keyboard) on channel 1 at 90 BPM: a quarter n
 followed by a quarter rest. Each event is printed as it is sent. Press Ctrl+C to
 stop; the sounding note is released before exiting.
 
-Connect the port to a synth, for example the Juzi standalone app's MIDI input, or on
-Linux with `aconnect -l` / `aconnect "play_midi:0" <synth-port>`.
+While its editor is open, Juzi's standalone app checks every second for the
+`play_midi` MIDI input and enables it automatically if it is not already enabled.
+You can start either app first;
+Juzi will also reconnect after `play_midi` restarts. Other enabled MIDI inputs
+are left unchanged. This applies only to the standalone app: AU/VST3 plugins
+continue to receive MIDI through their host's routing.
+Closing the editor stops connection retries but leaves already-enabled inputs
+connected; reopening it resumes retries.
+
+For other synths, connect the port manually, or on Linux use
+`aconnect -l` / `aconnect "play_midi:0" <synth-port>`.
 
 ## Tests
 
