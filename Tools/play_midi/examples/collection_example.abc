@@ -1,0 +1,25 @@
+X:1
+T:Morning Steps
+M:4/4
+L:1/4
+Q:1/4=120
+K:C
+!mf! C E G c | B G E D | F A G E | D2 C2 |]
+
+X:2
+T:Evening Waltz
+M:3/4
+L:1/4
+Q:1/4=100
+K:Am
+!p! A, C E | A G E | F D B, | E3 |
+A, C E | A B c | B E G | A3 |]
+
+X:3
+T:Rolling Chords
+M:4/4
+L:1/4
+Q:1/4=90
+K:G
+!mf! "G"[G,B,DG]4 | "Em"[E,G,BE]4 |
+"C"[C,E,GC]4 | "D7"[D,F,AC]4 | "G"[G,B,DG]4 |]
