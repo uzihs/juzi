@@ -66,6 +66,37 @@ jobs:
       - name: Run tests
         run: cargo test --locked
 
+  live-midi-spike:
+    name: Live MIDI spike
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Load the ALSA sequencer
+        run: |
+          set -x
+          uname -r
+          ls -l /dev/snd || true
+          sudo apt-get update
+          sudo apt-get install --yes alsa-utils libasound2-dev "linux-modules-extra-$(uname -r)" || true
+          sudo modprobe snd-seq || true
+          sudo modprobe snd-seq-dummy || true
+          lsmod | grep snd || true
+          ls -l /dev/snd || true
+          sudo chmod a+rw /dev/snd/seq || true
+          aconnect -l || true
+
+      - name: Run play_midi with a virtual port
+        working-directory: Tools/play_midi
+        run: |
+          cargo build --locked
+          (timeout -s INT 4 ./target/debug/play_midi --poc || true) &
+          sleep 2
+          aconnect -l
+          wait
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
