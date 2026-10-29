@@ -67,23 +67,32 @@ jobs:
         run: cargo test --locked
 
   live-midi-spike:
-    name: Live MIDI spike
-    runs-on: ubuntu-24.04
+    name: Live MIDI spike (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      - name: Load the ALSA sequencer
+      - name: Look for the ALSA sequencer module
+        if: runner.os == 'Linux'
         run: |
           set -x
           uname -r
-          ls -l /dev/snd || true
+          find /lib/modules/$(uname -r) -name '*snd*' | head -20 || true
           sudo apt-get update
-          sudo apt-get install --yes alsa-utils libasound2-dev "linux-modules-extra-$(uname -r)" || true
+          sudo apt-get install --yes alsa-utils libasound2-dev
+          apt-cache search linux-modules | grep -i azure | sort | tail -20 || true
+          apt-cache policy "linux-modules-extra-$(uname -r)" || true
+          apt-cache search "$(uname -r)" | head -20 || true
+          sudo apt-get install --yes "linux-modules-extra-$(uname -r)" || sudo apt-get install --yes linux-modules-extra-azure || true
+          ls /lib/modules || true
           sudo modprobe snd-seq || true
           sudo modprobe snd-seq-dummy || true
-          lsmod | grep snd || true
           ls -l /dev/snd || true
           sudo chmod a+rw /dev/snd/seq || true
           aconnect -l || true
@@ -94,7 +103,7 @@ jobs:
           cargo build --locked
           (timeout -s INT 4 ./target/debug/play_midi --poc || true) &
           sleep 2
-          aconnect -l
+          if command -v aconnect; then aconnect -l; fi
           wait
 
   build:
