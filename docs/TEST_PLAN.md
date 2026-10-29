@@ -16,7 +16,6 @@ build/test/JuziTest                          # run everything
 build/test/JuziTest --gtest_filter='Preset*' # run one area
 ctest --preset default                       # same, through CTest (one process per test)
 scripts/coverage.sh                          # measure code coverage; report in build/coverage/html/index.html
-(cd Tools/play_midi && cargo test --locked)  # play_midi tool tests (no MIDI hardware needed)
 ```
 
 - Building only `JuziTest` doesn't bump `cmake/BuildNumber.txt`. A full build runs the build-number target, which does.
@@ -255,88 +254,13 @@ Fixed bugs keep their test here, enabled, as a regression guard:
 | Filter cutoff changes are smoothed | #14 |
 | Modulation amount changes are smoothed | #14 |
 
-### 7. MIDI playback with `play_midi` (`Tools/play_midi`)
-
-`play_midi` creates a virtual MIDI output port and plays a fixed pattern (`--poc`) or, once #126 lands,
-ABC notation tunes (`FILE.abc`, `--notes`, `--loop`, `--dry-run`). That lets tests drive Juzi with
-realistic, human-readable phrases instead of hand-built `MidiBuffer`s. The tests below are in two tiers:
-
-- **Offline tier (deterministic, blocking in CI):** `play_midi` turns ABC tunes into MIDI files.
-  `JuziTest` renders them through `SynthHarness` and measures the audio. No MIDI ports, audio devices
-  or wall-clock timing are used, so these tests follow the maintenance rules below.
-- **Live tier (end to end, real time):** `play_midi` sends to the Juzi standalone app through a real
-  virtual port, and the audio is captured from a loopback device. This tier uses wall-clock time and
-  OS devices, so it runs as a separate, non-blocking job (or locally) and never gates merges.
-
-**`play_midi` tool tests ✅ (`Tools/play_midi`, CI job "play_midi tool (Rust)")**
-- `--poc`: C3 note messages on channel 1; quarter note at 90 BPM; note/rest alternation and log lines;
-  each event waits a full step; schedule re-anchors instead of bursting when it falls behind.
-- The note is released on stop, on a MIDI send failure and on a stdout write failure.
-- CLI parsing; the built binary's `--help`, `--version`, no-argument and unknown-option behaviour.
-- ABC parser and scheduler (pitch, accidentals, keys, lengths, tempo, chords, ties, tuplets, repeats,
-  dynamics, error positions) and `--dry-run` output: ✅ in #126, not merged yet.
-
-**Prerequisites for the tiers below ⏳**
-- `play_midi --export FILE.mid`: write the scheduled events of a tune as a Standard MIDI File, with the
-  same ordering as live playback (note offs before note ons at the same tick).
-- Shared tune fixtures in `test/midi/` (ABC sources plus the generated `.mid` files). A Rust test
-  regenerates the `.mid` files and fails if they differ from the committed ones, so the C++ suite never
-  needs cargo and the two tools can't drift apart silently.
-- `SynthHarness::renderMidiFile` loads a `.mid` file with `juce::MidiFile` and renders it sample-accurately
-  at any sample rate and block-size pattern.
-- Live tier only: a way to pre-select the MIDI input in the standalone app (a seeded standalone settings
-  file, or a command-line option), and a Linux runner with the ALSA sequencer and a loopback sound card
-  (`snd-seq`, `snd-aloop`; to confirm on GitHub-hosted runners).
-
-**`MidiFilePlayback` ⏳ (offline tier, `MidiFilePlaybackTest.cpp`)**
-- Pitch tracking: every note of a monophonic tune (scale over the full keyboard range, accidentals, key
-  signatures) is within ±1 cent of the pitch its ABC note names, with C = middle C = MIDI 60.
-- Timing: each note onset and release lands on the sample the MIDI file schedules, for several tempos,
-  sample rates and irregular block sizes.
-- Rhythm features render as written: rests are silent; ties give one onset; repeated pitches retrigger
-  with a separate onset and no click; broken rhythm and tuplets keep the bar length.
-- Repeats and endings: the rendered note count and order match the expanded tune.
-- Dynamics: `!p!`..`!fff!` produce increasing levels that follow the linear velocity response.
-- Chords: up to 8 notes sum linearly; a 9-note chord steals a voice without a click (same detector as
-  `Artifact`).
-- Every factory preset plays the reference tunes finite, unclipped (peak ≤ 0 dBFS), with negligible DC
-  and identical channels, and is silent after the final release.
-- Realtime safety: no heap allocation in `processBlock` while a whole tune plays.
-
-**`TuneRenderRegression` ⏳ (offline tier)**
-- A fingerprint per reference tune × selected presets (onset count, per-note pitch, RMS envelope,
-  octave-band levels), stored next to the existing render fingerprints and updated with
-  `JUZI_UPDATE_REFERENCES=1`. `JUZI_RENDER_DIR=<dir>` exports WAV files for listening.
-
-**`LiveMidi` ⏳ (live tier, script `scripts/live-midi-test.sh`, non-blocking)**
-- Port discovery: with `play_midi --poc` running, the standalone app lists and opens
-  `play_midi:play_midi POC` as a MIDI input.
-- `--poc` smoke test: the captured audio alternates 666 ms of C3 (≈130.8 Hz) with 666 ms of silence after
-  the release, and the app stays responsive.
-- Clean stop: stopping `play_midi` with Ctrl+C mid-note leaves no stuck note; the capture decays to
-  silence within the preset's release time.
-- Abrupt stop: killing `play_midi` with SIGKILL mid-note. Expected today: the note stays on until the
-  user presses a key or changes preset. Record the actual behaviour and track any fix as a known issue.
-- Port churn: starting and stopping `play_midi` repeatedly while the app runs neither crashes nor leaves
-  notes sounding.
-- Timing jitter: onset intervals of a looped tune stay within ±5 ms of the schedule (report only; not an
-  assertion that gates CI).
-- Soak: `play_midi --loop` for 10 minutes with the app running shows no crash, xrun warnings or memory
-  growth.
-- Manual listening checklist: play each tune in `Tools/play_midi/examples` with the factory presets
-  before a release.
-
 ## CI recommendations
 
 - Linux job: install the JUCE dependencies, build `JuziTest`, run `xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 build/test/JuziTest --gtest_output=xml:test-results.xml`, and publish the XML report.
 - Build both Debug (JUCE assertions on) and Release (optimised DSP).
 - Add an ASan/UBSan build. Allocation counting switches itself off there. A TSan build is tracked in #26.
 - Validate the VST3 with pluginval as a separate step.
-- Run the `play_midi` tests (`cargo fmt --check`, `cargo clippy`, `cargo test`) on every PR; this job exists.
-- Run the offline `play_midi` tier inside `JuziTest`, so it blocks merges like every other suite.
-- Run the live `play_midi` tier in a separate, non-blocking job (or nightly) on a runner with `snd-seq`
-  and `snd-aloop`, and publish the captured WAV files and the timing report as artifacts.
-- Merge only when every blocking test passes.
+- Merge only when every test passes.
 
 ## Maintenance rules
 
