@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <regex>
 #include <unistd.h>
@@ -352,8 +353,19 @@ TEST_F (LiveMidi, LoopRepeatsTheTune)
         EXPECT_EQ (received[i].message.getNoteNumber (), pass[i % 4].second) << "event " << i;
     }
 
-    // Passes start one second apart.
-    EXPECT_NEAR (received[4].timeSeconds - received[0].timeSeconds, 1.0, 0.1);
+    // Each event arrives in step with play_midi's send time (the first delivery can be late on
+    // a busy machine), and play_midi starts its passes one second apart.
+    const auto sent = parsePlayedEvents (player.getOutput ());
+    ASSERT_GE (sent.size (), 12u) << player.getOutput ();
+    std::vector<double> delays;
+    for (size_t i = 0; i < 12; ++i)
+        delays.push_back (received[i].timeSeconds - sent[i].timeSeconds);
+    auto sorted = delays;
+    std::nth_element (sorted.begin (), sorted.begin () + 6, sorted.end ());
+    const double typicalDelay = sorted[6];
+    for (size_t i = 0; i < 12; ++i)
+        EXPECT_NEAR (delays[i], typicalDelay, 0.05) << "event " << i;
+    EXPECT_NEAR (sent[8].timeSeconds - sent[4].timeSeconds, 1.0, 0.05);
     EXPECT_NEAR (received[8].timeSeconds - received[4].timeSeconds, 1.0, 0.1);
     EXPECT_TRUE (host.getHeldKeys ().none ());
 }
