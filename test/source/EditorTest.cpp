@@ -45,7 +45,8 @@ TEST_F (EditorFixture, HasThePlannedSizeAndExpectedControlInventory)
     ASSERT_NE (editor, nullptr);
     EXPECT_EQ (editor->getWidth (), 1100);
     EXPECT_EQ (editor->getHeight (), 820);
-    EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 26u);
+    // Parameter controls, the manual test helper rate, and the pitch and mod wheels.
+    EXPECT_EQ (ui::findAll<juce::Slider> (*editor).size (), 30u);
     // Shape choices for two oscillators and two LFOs, plus the filter type.
     EXPECT_EQ (ui::findAll<juzi::SegmentButton> (*editor).size (), 20u);
     // Preset previous/next/save, octave down/up and the two manual test helpers.
@@ -121,7 +122,7 @@ TEST_F (EditorFixture, PaintsTheExpectedBackgroundAndSectionLabels)
     EXPECT_EQ (PluginEditorTestAccess::lfos (*editor)[0].section.getTitleLabel ().getText (), "LFO 1");
     EXPECT_EQ (PluginEditorTestAccess::lfos (*editor)[1].section.getTitleLabel ().getText (), "LFO 2");
 
-    const juce::StringArray rows{"ENV 1", "ENV 2", "LFO 1", "LFO 2"};
+    const juce::StringArray rows{"ENV 1", "ENV 2", "LFO 1", "LFO 2", "MOD WHEEL"};
     for (size_t i = 0; i < PluginEditorTestAccess::modulationRows (*editor).size (); ++i)
         EXPECT_EQ (PluginEditorTestAccess::modulationRows (*editor)[i].getText (), rows[static_cast<int> (i)]);
 }

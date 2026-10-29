@@ -3,6 +3,7 @@
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 #include <Version.h>
 #include <cmath>
+#include <utility>
 
 namespace juzi
 {
@@ -20,9 +21,10 @@ constexpr int knobLabelHeight = 14;
 constexpr int knobHeight = 62; // dial plus value text box
 constexpr int knobColumnHeight = knobLabelHeight + knobHeight;
 constexpr int knobColumnWidth = 64;
-constexpr int modRowHeight = 30;
+constexpr int modRowHeight = 24;
 constexpr int modLabelWidth = 114; // lines up with the header space after the "MODULATION" title
 constexpr int modColumnGap = 24;
+constexpr int wheelWidth = 30;
 constexpr int whiteKeysVisible = 29; // four octaves plus the top C
 constexpr int lowestKeyMin = 24;     // C1
 constexpr int lowestKeyMax = 60;     // C4, so the window still ends at C8
@@ -148,13 +150,44 @@ void styleCaption (juce::Label& label, const juce::String& text, float size = 11
 juce::String modSourceDisplayName (int source)
 {
     const auto& info = modSources[static_cast<size_t> (source)];
-    return (info.type == ModSourceType::ADSR ? "ENV " : "LFO ") + juce::String (info.typeIndex + 1);
+    switch (info.type)
+    {
+    case ModSourceType::ADSR:
+        return "ENV " + juce::String (info.typeIndex + 1);
+    case ModSourceType::LFO:
+        return "LFO " + juce::String (info.typeIndex + 1);
+    case ModSourceType::ModWheel:
+        return "MOD WHEEL";
+    }
+    return {};
 }
 
 juce::Colour modSourceColour (int source)
 {
-    return modSources[static_cast<size_t> (source)].type == ModSourceType::ADSR ? JuziLookAndFeel::envColour
-                                                                                : JuziLookAndFeel::lfoColour;
+    switch (modSources[static_cast<size_t> (source)].type)
+    {
+    case ModSourceType::ADSR:
+        return JuziLookAndFeel::envColour;
+    case ModSourceType::LFO:
+        return JuziLookAndFeel::lfoColour;
+    case ModSourceType::ModWheel:
+        return JuziLookAndFeel::wheelColour;
+    }
+    return JuziLookAndFeel::textDim;
+}
+
+void setupWheel (juce::Slider& wheel, juce::Label& label, const juce::String& name, const juce::String& caption,
+                 double maximum, double centre)
+{
+    wheel.setName (name);
+    wheel.setTitle (name);
+    wheel.setSliderStyle (juce::Slider::LinearVertical);
+    wheel.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    wheel.setRange (0.0, maximum, 1.0);
+    wheel.setValue (centre, juce::dontSendNotification);
+    wheel.setColour (juce::Slider::trackColourId, JuziLookAndFeel::wheelColour);
+    wheel.getProperties ().set (JuziLookAndFeel::wheelProperty, true);
+    styleCaption (label, caption, 10.0f);
 }
 } // namespace
 
@@ -533,6 +566,21 @@ void PluginEditor::setupModMatrix ()
 
 void PluginEditor::setupKeyboardRow ()
 {
+    setupWheel (pitchWheel, pitchWheelLabel, "Pitch Bend", "PITCH", 16383.0, 8192.0);
+    pitchWheel.getProperties ().set (JuziLookAndFeel::bipolarProperty, true);
+    pitchWheel.setTooltip ("Pitch bend, up to 2 semitones either way. Springs back to the centre.");
+    pitchWheel.onValueChange = [this]
+    { processorRef.setOnScreenPitchWheel (juce::roundToInt (pitchWheel.getValue ())); };
+    pitchWheel.onDragEnd = [this] { pitchWheel.setValue (8192.0, juce::sendNotificationSync); };
+    addAndMakeVisible (pitchWheel);
+    addAndMakeVisible (pitchWheelLabel);
+
+    setupWheel (modWheel, modWheelLabel, "Mod Wheel", "MOD", 127.0, 0.0);
+    modWheel.setTooltip ("Mod wheel. Route it in the modulation matrix.");
+    modWheel.onValueChange = [this] { processorRef.setOnScreenModWheel (juce::roundToInt (modWheel.getValue ())); };
+    addAndMakeVisible (modWheel);
+    addAndMakeVisible (modWheelLabel);
+
     styleCaption (octaveLabel, "OCTAVE", 10.0f);
     addAndMakeVisible (octaveLabel);
     octaveDownButton.setButtonText ("-");
@@ -619,9 +667,19 @@ void PluginEditor::shiftOctave (int octaves)
     octaveUpButton.setEnabled (lowestVisibleKey < lowestKeyMax);
 }
 
+void PluginEditor::updatePerformanceWheels ()
+{
+    // Follow wheels moved on a MIDI controller, unless the user is holding the on-screen one.
+    if (!pitchWheel.isMouseButtonDown ())
+        pitchWheel.setValue (processorRef.getPitchWheelPosition (), juce::dontSendNotification);
+    if (!modWheel.isMouseButtonDown ())
+        modWheel.setValue (processorRef.getModWheelPosition (), juce::dontSendNotification);
+}
+
 void PluginEditor::timerCallback ()
 {
     updateManualTestHelpers (juce::Time::getMillisecondCounterHiRes ());
+    updatePerformanceWheels ();
 
     if (!juce::exactlyEqual (filterResponse.getSampleRate (), processorRef.getSampleRate ()))
         updateFilterResponse ();
@@ -795,6 +853,16 @@ void PluginEditor::resized ()
     octave.removeFromTop (6);
     octaveRangeLabel.setBounds (octave);
     area.removeFromLeft (sectionGap);
+
+    // Pitch and mod wheels, left of the keyboard as on a hardware synth.
+    for (auto [wheel, label] : {std::pair{&pitchWheel, &pitchWheelLabel}, std::pair{&modWheel, &modWheelLabel}})
+    {
+        auto column = area.removeFromLeft (wheelWidth);
+        label->setBounds (column.removeFromTop (knobLabelHeight));
+        wheel->setBounds (column.reduced (0, 4));
+        area.removeFromLeft (rowGap);
+    }
+    area.removeFromLeft (sectionGap - rowGap);
 
     layoutKnob (manualTestRateLabel, manualTestRateSlider, area.removeFromRight (92));
     area.removeFromRight (rowGap);

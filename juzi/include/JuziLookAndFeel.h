@@ -33,9 +33,12 @@ public:
     static inline const juce::Colour filterColour{0xffc792ff};
     static inline const juce::Colour envColour{0xff3ddc97};
     static inline const juce::Colour lfoColour{0xff4fb3ff};
+    static inline const juce::Colour wheelColour{0xffffd166};
 
     // Slider property: draw the value arc/bar from the centre instead of the minimum.
     static inline const juce::Identifier bipolarProperty{"bipolar"};
+    // Slider property: draw a vertical slider as a performance wheel.
+    static inline const juce::Identifier wheelProperty{"wheel"};
 
     JuziLookAndFeel ()
     {
@@ -121,6 +124,12 @@ public:
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float minSliderPos,
                            float maxSliderPos, juce::Slider::SliderStyle style, juce::Slider& slider) override
     {
+        if (style == juce::Slider::LinearVertical && isWheel (slider))
+        {
+            drawWheel (g, juce::Rectangle<int> (x, y, width, height).toFloat (), sliderPos, slider);
+            return;
+        }
+
         if (!isBipolar (slider) || style != juce::Slider::LinearHorizontal)
         {
             LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style,
@@ -188,6 +197,31 @@ private:
     static bool isBipolar (const juce::Slider& slider)
     {
         return static_cast<bool> (slider.getProperties ().getWithDefault (bipolarProperty, false));
+    }
+
+    static bool isWheel (const juce::Slider& slider)
+    {
+        return static_cast<bool> (slider.getProperties ().getWithDefault (wheelProperty, false));
+    }
+
+    // A recessed wheel: the fill runs from the rest position (centre or bottom) to the grip line.
+    static void drawWheel (juce::Graphics& g, juce::Rectangle<float> bounds, float sliderPos, juce::Slider& slider)
+    {
+        const auto body = bounds.reduced (2.0f, 0.0f);
+        g.setColour (bgInset);
+        g.fillRoundedRectangle (body, 5.0f);
+        g.setColour (controlOutline);
+        g.drawRoundedRectangle (body, 5.0f, 1.0f);
+
+        const auto restY = isBipolar (slider) ? body.getCentreY () : body.getBottom ();
+        const auto fill = juce::Rectangle<float>::leftTopRightBottom (
+            body.getX () + 3.0f, juce::jmin (restY, sliderPos), body.getRight () - 3.0f, juce::jmax (restY, sliderPos));
+        g.setColour (slider.findColour (juce::Slider::trackColourId).withAlpha (0.35f));
+        g.fillRoundedRectangle (fill, 3.0f);
+
+        g.setColour (slider.findColour (juce::Slider::trackColourId));
+        g.fillRoundedRectangle (
+            juce::Rectangle<float> (body.getWidth () - 4.0f, 4.0f).withCentre ({body.getCentreX (), sliderPos}), 2.0f);
     }
 };
 
