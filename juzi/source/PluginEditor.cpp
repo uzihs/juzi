@@ -1,5 +1,6 @@
 #include "../include/PluginEditor.h"
 #include "../include/PluginProcessor.h"
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 #include <Version.h>
 #include <cmath>
 
@@ -178,10 +179,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     setSize (editorWidth, editorHeight);
     startTimerHz (30);
+    if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+        if (auto* holder = juce::StandalonePluginHolder::getInstance ())
+            midiConnection = std::make_unique<PlayMidiConnection> (holder->deviceManager);
 }
 
 PluginEditor::~PluginEditor ()
 {
+    midiConnection.reset ();
     stopTimer ();
     for (auto& helper : manualTestHelpers)
         stopManualTestHelper (helper);

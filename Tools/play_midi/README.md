@@ -46,8 +46,17 @@ middle C = C4 = 60, as on the Juzi keyboard) on channel 1 at 90 BPM: a quarter n
 followed by a quarter rest. Each event is printed as it is sent. Press Ctrl+C to
 stop; the sounding note is released before exiting.
 
-Connect the port to a synth, for example the Juzi standalone app's MIDI input, or on
-Linux with `aconnect -l` / `aconnect "play_midi:0" <synth-port>`.
+While its editor is open, Juzi's standalone app checks every second for the
+`play_midi` MIDI input and enables it automatically if it is not already enabled.
+You can start either app first;
+Juzi will also reconnect after `play_midi` restarts. Other enabled MIDI inputs
+are left unchanged. This applies only to the standalone app: AU/VST3 plugins
+continue to receive MIDI through their host's routing.
+Closing the editor stops connection retries but leaves already-enabled inputs
+connected; reopening it resumes retries.
+
+For other synths, connect the port manually, or on Linux use
+`aconnect -l` / `aconnect "play_midi:0" <synth-port>`.
 
 ## Tests
 
