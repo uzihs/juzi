@@ -23,7 +23,8 @@ Only this local workflow uses clang-tidy 21; CI remains on version 18.
 
 The script runs formatting, the play_midi Rust checks and tests,
 universal Debug plugin/standalone and test builds,
-CTest, clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
+CTest, the live MIDI tests (play_midi playing into Juzi over CoreMIDI),
+clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
 and pluginval validation. Build outputs and pluginval logs are kept under
 ignored build/ directories. The tracked build number is restored on exit.
 
@@ -137,6 +138,11 @@ echo "== macOS Debug build and tests =="
 cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=OFF -DJUZI_ENABLE_SANITIZERS=OFF
 cmake --build build --target Juzi_All JuziTest --parallel "$jobs"
 ctest --preset default
+
+echo "== Live MIDI (play_midi to Juzi) =="
+(cd "$repo_root/Tools/play_midi" && cargo build --locked)
+env JUZI_PLAY_MIDI="$repo_root/Tools/play_midi/target/debug/play_midi" JUZI_TEST_REQUIRE_MIDI=1 \
+    "$repo_root/build/test/JuziTest" --gtest_filter='LiveMidi.*'
 
 echo "== clang-tidy =="
 cmake --preset default -B "$repo_root/build/clang-tidy" \

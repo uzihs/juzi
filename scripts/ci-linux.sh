@@ -26,7 +26,8 @@ On Ubuntu 24.04, install the build dependencies with:
     libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
 
 The script runs formatting, the play_midi Rust checks and tests,
-Debug VST3/standalone and test builds, CTest,
+Debug VST3/standalone and test builds, CTest, the live MIDI tests
+(play_midi playing into Juzi; skipped without the ALSA sequencer, /dev/snd/seq),
 clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
 and pluginval validation. Tests and pluginval run under a virtual display.
 Build outputs and pluginval logs are kept under ignored build/ directories.
@@ -111,6 +112,15 @@ echo "== Linux Debug build and tests =="
 cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=OFF -DJUZI_ENABLE_SANITIZERS=OFF
 cmake --build build --target Juzi_All JuziTest --parallel "$jobs"
 xvfb-run -a env JUZI_TEST_REQUIRE_DISPLAY=1 ctest --preset default
+
+echo "== Live MIDI (play_midi to Juzi) =="
+if [[ -e /dev/snd/seq ]]; then
+    (cd "$repo_root/Tools/play_midi" && cargo build --locked)
+    xvfb-run -a env JUZI_PLAY_MIDI="$repo_root/Tools/play_midi/target/debug/play_midi" \
+        JUZI_TEST_REQUIRE_MIDI=1 "$repo_root/build/test/JuziTest" --gtest_filter='LiveMidi.*'
+else
+    echo "Skipped: no ALSA sequencer (/dev/snd/seq). Try: sudo modprobe snd-seq"
+fi
 
 echo "== clang-tidy =="
 cmake --preset default -B "$repo_root/build/clang-tidy" \

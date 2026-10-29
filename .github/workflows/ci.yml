@@ -66,6 +66,48 @@ jobs:
       - name: Run tests
         run: cargo test --locked
 
+  live-midi:
+    name: Live MIDI (play_midi to Juzi)
+    # GitHub's Linux runners have no ALSA sequencer (/dev/snd/seq) and can't load one, so
+    # virtual MIDI ports only work on macOS (CoreMIDI).
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Build play_midi
+        working-directory: Tools/play_midi
+        run: cargo build --locked
+
+      - name: Configure
+        # One architecture is enough to run the tests; the universal build is not needed here.
+        run: cmake --preset default -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build tests
+        run: cmake --build build --target JuziTest --parallel 3
+
+      - name: Run live MIDI tests
+        env:
+          JUZI_PLAY_MIDI: ${{ github.workspace }}/Tools/play_midi/target/debug/play_midi
+          JUZI_TEST_REQUIRE_MIDI: '1'
+        run: build/test/JuziTest --gtest_filter='LiveMidi.*' --gtest_output=xml:live-midi-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-midi-results
+          path: live-midi-results.xml
+          if-no-files-found: warn
+          retention-days: 14
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
