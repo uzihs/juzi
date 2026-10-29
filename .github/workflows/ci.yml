@@ -101,10 +101,12 @@ jobs:
         working-directory: Tools/play_midi
         run: |
           cargo build --locked
-          (timeout -s INT 4 ./target/debug/play_midi --poc || true) &
-          sleep 2
+          ./target/debug/play_midi --poc &
+          pid=$!
+          sleep 3
           if command -v aconnect; then aconnect -l; fi
-          wait
+          kill -INT "$pid" || true
+          wait "$pid"
 
   build:
     name: ${{ matrix.name }}

@@ -33,8 +33,16 @@ struct Cli {
     looping: bool,
 
     /// Parse and print the events without opening a MIDI port.
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["port_name", "wait"])]
     dry_run: bool,
+
+    /// Name of the virtual MIDI port [default: "play_midi", or "play_midi POC" with --poc].
+    #[arg(long, value_name = "NAME")]
+    port_name: Option<String>,
+
+    /// Create the port, print `ready`, and wait for a line on stdin before playing.
+    #[arg(long)]
+    wait: bool,
 }
 
 fn main() -> ExitCode {
@@ -50,7 +58,8 @@ fn main() -> ExitCode {
 
 fn run(cli: &Cli) -> Result<(), Box<dyn Error>> {
     if cli.poc {
-        return poc::run();
+        let port_name = cli.port_name.as_deref().unwrap_or(poc::POC_PORT_NAME);
+        return poc::run(port_name, cli.wait);
     }
 
     let (source, text) = match (&cli.notes, &cli.file) {
@@ -75,7 +84,8 @@ fn run(cli: &Cli) -> Result<(), Box<dyn Error>> {
         player::print(&sequence);
         Ok(())
     } else {
-        player::run(&sequence, cli.looping)
+        let port_name = cli.port_name.as_deref().unwrap_or(player::PORT_NAME);
+        player::run(&sequence, cli.looping, port_name, cli.wait)
     }
 }
 
@@ -121,5 +131,32 @@ mod tests {
         .unwrap();
         assert_eq!(cli.tune, Some(3));
         assert!(cli.looping && cli.dry_run);
+    }
+
+    #[test]
+    fn port_options_parse() {
+        let cli = Cli::try_parse_from([
+            "play_midi",
+            "-n",
+            "CDE",
+            "--port-name",
+            "juzi-test-1",
+            "--wait",
+        ])
+        .unwrap();
+        assert_eq!(cli.port_name.as_deref(), Some("juzi-test-1"));
+        assert!(cli.wait);
+
+        let cli = Cli::try_parse_from(["play_midi", "--poc"]).unwrap();
+        assert_eq!(cli.port_name, None);
+        assert!(!cli.wait);
+    }
+
+    #[test]
+    fn port_options_need_a_port() {
+        assert!(Cli::try_parse_from(["play_midi", "-n", "C", "--dry-run", "--wait"]).is_err());
+        assert!(
+            Cli::try_parse_from(["play_midi", "-n", "C", "--dry-run", "--port-name", "x"]).is_err()
+        );
     }
 }

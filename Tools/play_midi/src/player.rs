@@ -2,13 +2,14 @@
 
 use crate::abc::Sequence;
 use crate::poc::{
-    note_name, open_virtual_port, wait_until, CHANNEL, CLIENT_NAME, NOTE_OFF, NOTE_ON,
+    note_name, open_virtual_port, wait_for_start, wait_until, CHANNEL, CLIENT_NAME, NOTE_OFF,
+    NOTE_ON,
 };
 use std::error::Error;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const PORT_NAME: &str = "play_midi";
+pub const PORT_NAME: &str = "play_midi";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Event {
@@ -80,20 +81,29 @@ fn print_event(at: Duration, event: &Event) {
     }
 }
 
-pub fn run(sequence: &Sequence, looping: bool) -> Result<(), Box<dyn Error>> {
+pub fn run(
+    sequence: &Sequence,
+    looping: bool,
+    port_name: &str,
+    wait: bool,
+) -> Result<(), Box<dyn Error>> {
     let events = events(sequence);
     let length = Duration::from_secs_f64(sequence.length_secs);
     if looping && length.is_zero() {
         return Err("cannot loop an empty sequence".into());
     }
 
-    let mut port = open_virtual_port(PORT_NAME)?;
+    let mut port = open_virtual_port(port_name)?;
     let (stop_tx, stop_rx) = mpsc::channel();
     ctrlc::set_handler(move || {
         let _ = stop_tx.send(());
     })?;
 
-    println!("Created virtual MIDI port: \"{CLIENT_NAME}:{PORT_NAME}\"");
+    println!("Created virtual MIDI port: \"{CLIENT_NAME}:{port_name}\"");
+    if wait && wait_for_start(&stop_rx)? {
+        port.close();
+        return Ok(());
+    }
     println!("Press Ctrl+C to stop.\n");
 
     let start = Instant::now();

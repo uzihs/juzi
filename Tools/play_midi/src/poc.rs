@@ -6,7 +6,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 pub const CLIENT_NAME: &str = "play_midi";
-const PORT_NAME: &str = "play_midi POC";
+pub const POC_PORT_NAME: &str = "play_midi POC";
 
 const BPM: f64 = 90.0;
 pub const CHANNEL: u8 = 0; // MIDI channel 1
@@ -57,8 +57,32 @@ fn note_off() -> [u8; 3] {
     [NOTE_OFF | CHANNEL, NOTE, 0]
 }
 
-pub fn run() -> Result<(), Box<dyn Error>> {
-    let mut port = open_virtual_port(PORT_NAME)?;
+/// Prints `ready`, then blocks until a line (or the end of input) arrives on stdin, so
+/// a caller can connect to the port before anything is played. Returns `true` if a
+/// stop was requested first.
+pub fn wait_for_start(stop: &mpsc::Receiver<()>) -> Result<bool, Box<dyn Error>> {
+    println!("ready");
+    io::stdout().flush()?;
+
+    let (go_tx, go_rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = io::stdin().read_line(&mut String::new());
+        let _ = go_tx.send(());
+    });
+
+    loop {
+        match go_rx.recv_timeout(Duration::from_millis(20)) {
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            _ => return Ok(false),
+        }
+        if stop.try_recv().is_ok() {
+            return Ok(true);
+        }
+    }
+}
+
+pub fn run(port_name: &str, wait: bool) -> Result<(), Box<dyn Error>> {
+    let mut port = open_virtual_port(port_name)?;
 
     let (stop_tx, stop_rx) = mpsc::channel();
     ctrlc::set_handler(move || {
@@ -67,7 +91,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let step = quarter_note(BPM);
 
-    println!("Created virtual MIDI port: \"{CLIENT_NAME}:{PORT_NAME}\"");
+    println!("Created virtual MIDI port: \"{CLIENT_NAME}:{port_name}\"");
+    if wait && wait_for_start(&stop_rx)? {
+        port.close();
+        return Ok(());
+    }
     println!(
         "Playing {} (note {NOTE}) on channel {} at {BPM} BPM: 1/4 note, then 1/4 rest ({} ms each).",
         note_name(NOTE),
