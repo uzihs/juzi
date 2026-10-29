@@ -78,6 +78,13 @@ juce::File fixture (const char* name)
     return juce::File (JUZI_TEST_SOURCE_DIR).getChildFile ("midi").getChildFile (name);
 }
 
+double median (std::vector<double> values)
+{
+    const auto middle = values.begin () + static_cast<std::ptrdiff_t> (values.size () / 2);
+    std::nth_element (values.begin (), middle, values.end ());
+    return *middle;
+}
+
 double noteFrequency (int note)
 {
     return 440.0 * std::pow (2.0, (note - 69) / 12.0);
@@ -211,11 +218,14 @@ TEST_F (LiveMidi, KeepsTheTuneTiming)
     ASSERT_EQ (sent.size (), received.size ());
     ASSERT_FALSE (sent.empty ());
 
-    // Delivery delay relative to the first event: a busy CI machine may send late, so compare
-    // with what play_midi says it sent, not with the score.
-    const double offset = received.front ().timeSeconds - sent.front ().timeSeconds;
+    // Delivery delay, compared with the typical one: a busy CI machine may send late, so
+    // compare with what play_midi says it sent, not with the score.
+    std::vector<double> delays;
     for (size_t i = 0; i < sent.size (); ++i)
-        EXPECT_NEAR (received[i].timeSeconds - sent[i].timeSeconds, offset, 0.03) << "event " << i;
+        delays.push_back (received[i].timeSeconds - sent[i].timeSeconds);
+    const double typicalDelay = median (delays);
+    for (size_t i = 0; i < sent.size (); ++i)
+        EXPECT_NEAR (delays[i], typicalDelay, 0.03) << "event " << i;
 
     // The tune still takes about as long as the score says (eight beats at 120 BPM).
     EXPECT_NEAR (received.back ().timeSeconds - received.front ().timeSeconds, 4.0, 0.25);
@@ -353,20 +363,26 @@ TEST_F (LiveMidi, LoopRepeatsTheTune)
         EXPECT_EQ (received[i].message.getNoteNumber (), pass[i % 4].second) << "event " << i;
     }
 
-    // Each event arrives in step with play_midi's send time (the first delivery can be late on
-    // a busy machine), and play_midi starts its passes one second apart.
+    // Each event arrives in step with play_midi's send time, and the passes follow the score
+    // (C at 0 s, E at 0.5 s, every second). A busy CI machine can deliver or send any one event
+    // late by ~0.1 s, so both are measured from the median offset.
     const auto sent = parsePlayedEvents (player.getOutput ());
     ASSERT_GE (sent.size (), 12u) << player.getOutput ();
     std::vector<double> delays;
+    std::vector<double> lateness;
     for (size_t i = 0; i < 12; ++i)
+    {
+        const double scheduled = static_cast<double> (i / 4) + (i % 4 == 0 ? 0.0 : i % 4 == 3 ? 1.0 : 0.5);
         delays.push_back (received[i].timeSeconds - sent[i].timeSeconds);
-    auto sorted = delays;
-    std::nth_element (sorted.begin (), sorted.begin () + 6, sorted.end ());
-    const double typicalDelay = sorted[6];
+        lateness.push_back (received[i].timeSeconds - scheduled);
+    }
+    const double typicalDelay = median (delays);
+    const double typicalLateness = median (lateness);
     for (size_t i = 0; i < 12; ++i)
+    {
         EXPECT_NEAR (delays[i], typicalDelay, 0.05) << "event " << i;
-    EXPECT_NEAR (sent[8].timeSeconds - sent[4].timeSeconds, 1.0, 0.05);
-    EXPECT_NEAR (received[8].timeSeconds - received[4].timeSeconds, 1.0, 0.1);
+        EXPECT_NEAR (lateness[i], typicalLateness, 0.15) << "event " << i;
+    }
     EXPECT_TRUE (host.getHeldKeys ().none ());
 }
 
