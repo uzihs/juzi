@@ -66,47 +66,47 @@ jobs:
       - name: Run tests
         run: cargo test --locked
 
-  live-midi-spike:
-    name: Live MIDI spike (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-latest]
+  live-midi:
+    name: Live MIDI (play_midi to Juzi)
+    # GitHub's Linux runners have no ALSA sequencer (/dev/snd/seq) and can't load one, so
+    # virtual MIDI ports only work on macOS (CoreMIDI).
+    runs-on: macos-latest
+    timeout-minutes: 45
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      - name: Look for the ALSA sequencer module
-        if: runner.os == 'Linux'
+      - name: Install Rust toolchain
         run: |
-          set -x
-          uname -r
-          find /lib/modules/$(uname -r) -name '*snd*' | head -20 || true
-          sudo apt-get update
-          sudo apt-get install --yes alsa-utils libasound2-dev
-          apt-cache search linux-modules | grep -i azure | sort | tail -20 || true
-          apt-cache policy "linux-modules-extra-$(uname -r)" || true
-          apt-cache search "$(uname -r)" | head -20 || true
-          sudo apt-get install --yes "linux-modules-extra-$(uname -r)" || sudo apt-get install --yes linux-modules-extra-azure || true
-          ls /lib/modules || true
-          sudo modprobe snd-seq || true
-          sudo modprobe snd-seq-dummy || true
-          ls -l /dev/snd || true
-          sudo chmod a+rw /dev/snd/seq || true
-          aconnect -l || true
+          rustup toolchain install stable --profile minimal
+          rustup default stable
 
-      - name: Run play_midi with a virtual port
+      - name: Build play_midi
         working-directory: Tools/play_midi
-        run: |
-          cargo build --locked
-          ./target/debug/play_midi --poc &
-          pid=$!
-          sleep 3
-          if command -v aconnect; then aconnect -l; fi
-          kill -INT "$pid" || true
-          wait "$pid"
+        run: cargo build --locked
+
+      - name: Configure
+        # One architecture is enough to run the tests; the universal build is not needed here.
+        run: cmake --preset default -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build tests
+        run: cmake --build build --target JuziTest --parallel 3
+
+      - name: Run live MIDI tests
+        env:
+          JUZI_PLAY_MIDI: ${{ github.workspace }}/Tools/play_midi/target/debug/play_midi
+          JUZI_TEST_REQUIRE_MIDI: '1'
+        run: build/test/JuziTest --gtest_filter='LiveMidi.*' --gtest_output=xml:live-midi-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-midi-results
+          path: live-midi-results.xml
+          if-no-files-found: warn
+          retention-days: 14
 
   build:
     name: ${{ matrix.name }}

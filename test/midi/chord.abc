@@ -1,0 +1,8 @@
+X:1
+T:C major chord, then a rest
+% Used by test/source/LiveMidiTest.cpp: a one-second triad and a half-second rest.
+M:4/4
+L:1/4
+Q:1/4=120
+K:C
+[CEG]2 z

@@ -39,6 +39,17 @@ virtual MIDI port named `play_midi:play_midi`, sends each note on channel 1 and 
 events as they are sent. `-l/--loop` repeats until Ctrl+C; `--dry-run` parses and prints
 the timed events without opening a port. Sounding notes are released on exit.
 
+### Driving it from a test
+
+`--port-name NAME` names the virtual port (default `play_midi`, or `play_midi POC` with
+`--poc`), so parallel runs don't collide. With `--wait`, play_midi creates the port, prints
+`ready` and waits for a line on stdin before it plays, so a listener can connect first and
+miss nothing. Juzi's `LiveMidi` tests use both; see `docs/TEST_PLAN.md`.
+
+```bash
+echo | cargo run -- --wait --port-name juzi-test -n "C D E"
+```
+
 ### `--poc`
 
 Creates a virtual MIDI output port, prints its name, and loops C3 (MIDI note 48;

@@ -16,12 +16,17 @@ build/test/JuziTest                          # run everything
 build/test/JuziTest --gtest_filter='Preset*' # run one area
 ctest --preset default                       # same, through CTest (one process per test)
 scripts/coverage.sh                          # measure code coverage; report in build/coverage/html/index.html
+
+# live MIDI tests: build play_midi, then point the tests at it (macOS, or Linux with /dev/snd/seq)
+(cd Tools/play_midi && cargo build)
+JUZI_PLAY_MIDI=$PWD/Tools/play_midi/target/debug/play_midi build/test/JuziTest --gtest_filter='LiveMidi.*'
 ```
 
 - Building only `JuziTest` doesn't bump `cmake/BuildNumber.txt`. A full build runs the build-number target, which does.
 - Tests use fixed seeds and temporary preset folders. Render-regression renders several seconds of audio for each factory preset, so suite runtime depends on the build and machine.
 - Tests never touch the developer's real presets. Each processor under test points its preset folder at a temporary directory through `PresetManager::setPresetsDirectory`.
 - UI tests (planned) run headless. Tests that need real desktop windows (pop-up menus) will skip when no display is present. To force them on Linux CI, set `JUZI_TEST_REQUIRE_DISPLAY=1` and run under `xvfb-run`.
+- `LiveMidi` tests need virtual MIDI ports (CoreMIDI on macOS, the ALSA sequencer `/dev/snd/seq` on Linux) and the `play_midi` binary in `JUZI_PLAY_MIDI`. Without them they skip; `JUZI_TEST_REQUIRE_MIDI=1` turns a skip into a failure, as in the `Live MIDI` CI job.
 - Acceptance tests for open bugs will be written as `DISABLED_` tests, so they don't block merges. Run them with `--gtest_also_run_disabled_tests`. When a bug is fixed, enable its test.
 - `scripts/coverage.sh` builds a separate instrumented `JuziTest` in `build/coverage` and reports which code under `juzi/` the suite executes (Clang source-based coverage; see the README for what the numbers include). The `coverage` CI job publishes the same report as an artifact.
 
@@ -33,6 +38,8 @@ scripts/coverage.sh                          # measure code coverage; report in 
 | `helpers/SynthHarness.*` | Wraps `PluginProcessor` the way a host does: prepare, set parameters (plain values), load factory presets, render offline with sample-accurate MIDI and any block-size pattern. Uses a private temporary preset folder. | ✅ |
 | `helpers/AudioAnalysis.*` | Signal measurements: finite/denormal/silence checks, peak, RMS, DC, step and second difference (click detector), envelopes, zero-crossing pitch, windowed spectrum (tone level, harmonics, THD, inharmonic power, band power, centroid). | ✅ |
 | `helpers/AllocationCounter.*` | Counts heap allocations per thread (operator new and, on glibc, the malloc family) to prove the audio callback is real-time safe. Disabled in sanitizer builds. | ✅ |
+| `helpers/LiveMidiHost.*` | Hosts the processor the way the standalone app does: a `juce::MidiInput` feeds a `juce::AudioProcessorPlayer`, driven block by block at real-time pace by a stand-in audio device. Records every MIDI message with its arrival time and audio sample, the rendered audio, and the on-screen keyboard's held keys per block. | ✅ |
+| `helpers/PlayMidiProcess.*` | Runs `Tools/play_midi` as a child process (POSIX): waits for its `ready` line, starts playback, sends Ctrl+C (SIGINT) or SIGKILL, and collects its output. | ✅ |
 | `helpers/UiDriver.*` | Headless UI driver: find components, click, double-click, drag and press with simulated mouse events (checks the target is really reachable), move sliders like a user, take snapshots and count pixels. | ✅ |
 
 ## Test catalogue
@@ -135,6 +142,20 @@ scripts/coverage.sh                          # measure code coverage; report in 
 - On-screen keyboard notes are injected.
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
+
+**`LiveMidi` ✅ (`LiveMidiTest.cpp`, tunes in `test/midi/*.abc`)**
+
+`play_midi --wait --port-name <unique>` plays an ABC tune into a virtual MIDI port that Juzi has opened through `LiveMidiHost`. Init preset with a 50 ms release.
+- The port is found and opened.
+- The tune arrives exactly: every note on and off in order, with play_midi's velocities (`!p!` = 60, `!f!` = 105), on channel 1, matching both `--dry-run` and what play_midi printed.
+- Timing holds: each event's delivery delay stays within 30 ms of the first one's (measured against play_midi's printed send times, so a slow CI machine doesn't fail it), and the tune keeps its length.
+- A held chord lights exactly its keys on the on-screen keyboard, and they go out after.
+- Every note of the scale sounds at its pitch (±5 cents), with finite output below full scale.
+- A repeated pitch alternates note off and on, and every strike sounds.
+- After the tune the output is silent and no key is held.
+- Ctrl+C releases the sounding note within 100 ms, and the output goes silent.
+- `--loop` repeats the tune, one pass per second.
+- Known issue (`DISABLED_`): a sender killed with SIGKILL leaves its note held.
 
 **`RealtimeSafety` ✅**
 - No heap allocation in `processBlock` after warm-up: with notes, CCs and parameter changes, with the editor attached, and with varying block sizes ≤ the prepared size.
@@ -245,6 +266,7 @@ The remaining disabled acceptance tests describe open bugs and are expected to f
 | Default parameter state has an envelope (no click) | default state vs Init |
 | Presets with missing parameters reset them to defaults | — |
 | Filter stays stable at low sample rates | to confirm |
+| A MIDI input that disappears without note offs releases its notes (`LiveMidi`) | — |
 
 Fixed bugs keep their test here, enabled, as a regression guard:
 
@@ -260,11 +282,12 @@ Fixed bugs keep their test here, enabled, as a regression guard:
 - Build both Debug (JUCE assertions on) and Release (optimised DSP).
 - Add an ASan/UBSan build. Allocation counting switches itself off there. A TSan build is tracked in #26.
 - Validate the VST3 with pluginval as a separate step.
+- Run the `LiveMidi` tests in their own job on macOS (`Live MIDI (play_midi to Juzi)`): GitHub's Linux runners have no ALSA sequencer and can't load one.
 - Merge only when every test passes.
 
 ## Maintenance rules
 
 - Every bug fix comes with a test that fails before the fix. Enable the matching `DISABLED_` known-issue test.
 - Every new parameter, preset or control extends the golden tables and UI checks in the same PR.
-- Keep tests deterministic: no wall-clock timing in assertions, a fixed random seed, temporary directories only.
+- Keep tests deterministic: no wall-clock timing in assertions, a fixed random seed, temporary directories only. The `LiveMidi` tests are the exception: they test real-time delivery, so their timing checks compare against play_midi's own send times and leave room for a busy machine.
 - Prefer measuring behaviour (pitch, level, spectrum, timing) over comparing raw samples, so harmless refactors don't break tests.
