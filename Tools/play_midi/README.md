@@ -70,3 +70,6 @@ MIDI hardware; integration tests in `tests/` run the built binary. CI runs
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
 on every pull request (the `play_midi tool (Rust)` job), and so do
 `scripts/ci-linux.sh` and `scripts/ci-macos.sh`.
+
+ABC files used by tests live in `tests/fixtures/`, independently of the editable
+files in `examples/`. Keep fixture changes and their expected test output in sync.

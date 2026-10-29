@@ -53,7 +53,10 @@ fn unknown_option_is_a_usage_error() {
 
 #[test]
 fn dry_run_prints_the_example_tune() {
-    let output = play_midi(&["examples/twinkle.abc", "--dry-run"]);
+    let output = play_midi(&[
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/twinkle.abc"),
+        "--dry-run",
+    ]);
 
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -62,7 +65,7 @@ fn dry_run_prints_the_example_tune() {
         "{stdout}"
     );
     assert!(
-        stdout.trim_end().ends_with("59 notes, 38.400s long"),
+        stdout.trim_end().ends_with("59 notes, 21.333s long"),
         "{stdout}"
     );
 }
