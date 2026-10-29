@@ -148,11 +148,15 @@ TEST_F (Parameters, ChoicesDefaultsAndNamesAreUnchanged)
     }
 }
 
-TEST_F (Parameters, AllParametersUseVersionHintTwo)
+TEST_F (Parameters, EachParameterKeepsTheVersionHintOfItsRelease)
 {
     // Raise the hint for parameters added in a new release; never change existing ones.
+    const std::set<juce::String> addedInVersionHintThree{"modModWheelToVCA", "modModWheelToFilter"};
     for (auto* parameter : harness.getProcessor ().getParameters ())
-        EXPECT_EQ (parameter->getVersionHint (), 2) << parameter->getName (100);
+    {
+        const auto& id = dynamic_cast<juce::AudioProcessorParameterWithID&> (*parameter).paramID;
+        EXPECT_EQ (parameter->getVersionHint (), addedInVersionHintThree.contains (id) ? 3 : 2) << id;
+    }
 }
 
 TEST_F (Parameters, IdsAndNamesAreUnique)
