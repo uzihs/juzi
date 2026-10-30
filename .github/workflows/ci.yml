@@ -30,6 +30,84 @@ jobs:
           git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' \
             | xargs -0 -r clang-format-18 --dry-run --Werror
 
+  play-midi:
+    name: play_midi tool (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Tools/play_midi
+
+    steps:
+      - name: Set the default branch for new repositories
+        # Silences git's initial-branch hint when actions/checkout runs git init.
+        run: sudo git config --system init.defaultBranch main
+        working-directory: .
+
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install ALSA headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --locked
+
+  live-midi:
+    name: Live MIDI (play_midi to Juzi)
+    # GitHub's Linux runners have no ALSA sequencer (/dev/snd/seq) and can't load one, so
+    # virtual MIDI ports only work on macOS (CoreMIDI).
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Build play_midi
+        working-directory: Tools/play_midi
+        run: cargo build --locked
+
+      - name: Configure
+        # One architecture is enough to run the tests; the universal build is not needed here.
+        run: cmake --preset default -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build tests
+        run: cmake --build build --target JuziTest --parallel 3
+
+      - name: Run live MIDI tests
+        env:
+          JUZI_PLAY_MIDI: ${{ github.workspace }}/Tools/play_midi/target/debug/play_midi
+          JUZI_TEST_REQUIRE_MIDI: '1'
+        run: build/test/JuziTest --gtest_filter='LiveMidi.*' --gtest_output=xml:live-midi-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-midi-results
+          path: live-midi-results.xml
+          if-no-files-found: warn
+          retention-days: 14
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}

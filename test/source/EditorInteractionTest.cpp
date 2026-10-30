@@ -267,8 +267,11 @@ TEST_F (EditorTestFixture, ModulationAmountsAreBipolarBarsColouredBySource)
         {
             EXPECT_EQ (slider.getSliderStyle (), juce::Slider::LinearHorizontal);
             EXPECT_TRUE (static_cast<bool> (slider.getProperties ()[juzi::JuziLookAndFeel::bipolarProperty]));
+            const auto type = juzi::modSources[source].type;
             EXPECT_EQ (slider.findColour (juce::Slider::trackColourId),
-                       source < 2 ? juzi::JuziLookAndFeel::envColour : juzi::JuziLookAndFeel::lfoColour);
+                       type == juzi::ModSourceType::ADSR  ? juzi::JuziLookAndFeel::envColour
+                       : type == juzi::ModSourceType::LFO ? juzi::JuziLookAndFeel::lfoColour
+                                                          : juzi::JuziLookAndFeel::wheelColour);
         }
 
     // At zero nothing is filled: no track colour except the centre mark.
@@ -283,4 +286,58 @@ TEST_F (EditorTestFixture, ModulationAmountsAreBipolarBarsColouredBySource)
     const auto rightHalf = bar.withTrimmedLeft (bar.getWidth () / 2 + 2);
     EXPECT_GT (ui::countPixelsNear (image, juzi::JuziLookAndFeel::lfoColour, 10, leftHalf), 100);
     EXPECT_EQ (ui::countPixelsNear (image, juzi::JuziLookAndFeel::lfoColour, 10, rightHalf), 0);
+}
+
+TEST_F (EditorTestFixture, PitchAndModWheelsSitLeftOfTheKeyboard)
+{
+    auto& pitch = PluginEditorTestAccess::pitchWheel (*editor);
+    auto& mod = PluginEditorTestAccess::modWheel (*editor);
+    const auto keyboard = PluginEditorTestAccess::keyboard (*editor).getBounds ();
+
+    EXPECT_EQ (pitch.getSliderStyle (), juce::Slider::LinearVertical);
+    EXPECT_EQ (mod.getSliderStyle (), juce::Slider::LinearVertical);
+    EXPECT_LT (pitch.getRight (), mod.getX ());
+    EXPECT_LE (mod.getRight (), keyboard.getX ());
+    EXPECT_GE (pitch.getY (), keyboard.getY ());
+    EXPECT_LE (pitch.getBottom (), keyboard.getBottom ());
+
+    EXPECT_EQ (pitch.getMaximum (), 16383.0);
+    EXPECT_EQ (pitch.getValue (), 8192.0);
+    EXPECT_EQ (mod.getMaximum (), 127.0);
+    EXPECT_EQ (mod.getValue (), 0.0);
+}
+
+TEST_F (EditorTestFixture, PitchWheelBendsWhileMovedAndSpringsBackWhenReleased)
+{
+    auto& pitch = PluginEditorTestAccess::pitchWheel (*editor);
+    pitch.setValue (16383.0, juce::sendNotificationSync);
+    EXPECT_EQ (processor->getPitchWheelPosition (), 16383);
+
+    ui::Mouse mouse (*editor);
+    const auto centre = pitch.getLocalBounds ().toFloat ().getCentre ();
+    ASSERT_TRUE (mouse.drag (pitch, centre, centre.withY (2.0f)));
+    EXPECT_EQ (pitch.getValue (), 8192.0);
+    EXPECT_EQ (processor->getPitchWheelPosition (), 8192);
+}
+
+TEST_F (EditorTestFixture, ModWheelStaysWhereItIsLeft)
+{
+    auto& mod = PluginEditorTestAccess::modWheel (*editor);
+    ui::Mouse mouse (*editor);
+    ASSERT_TRUE (ui::moveSliderTo (mouse, mod, 100.0));
+    EXPECT_NEAR (mod.getValue (), 100.0, 3.0);
+    EXPECT_EQ (processor->getModWheelPosition (), juce::roundToInt (mod.getValue ()));
+}
+
+TEST_F (EditorTestFixture, WheelsFollowMidiControllers)
+{
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::pitchWheel (1, 12000), 10);
+    midi.addEvent (juce::MidiMessage::controllerEvent (1, 1, 64), 20);
+    processor->processBlock (buffer, midi);
+    PluginEditorTestAccess::updateVisualisers (*editor);
+
+    EXPECT_EQ (PluginEditorTestAccess::pitchWheel (*editor).getValue (), 12000.0);
+    EXPECT_EQ (PluginEditorTestAccess::modWheel (*editor).getValue (), 64.0);
 }

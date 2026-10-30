@@ -27,12 +27,15 @@ static constexpr size_t numOscs = 2;
 static constexpr int numAdsrs = 2;
 static constexpr int numLfos = 2;
 inline constexpr float polyphonyHeadroomRampSeconds = 0.01f;
-inline const juce::StringArray modSourceNames{"ADSR1", "ADSR2", "LFO1", "LFO2"};
+inline constexpr double pitchBendRangeSemitones = 2.0;
+inline constexpr int modWheelController = 1;
+inline const juce::StringArray modSourceNames{"ADSR1", "ADSR2", "LFO1", "LFO2", "ModWheel"};
 
 enum class ModSourceType
 {
     ADSR,
-    LFO
+    LFO,
+    ModWheel
 };
 
 struct ModSourceInfo
@@ -42,7 +45,8 @@ struct ModSourceInfo
 };
 
 inline constexpr std::array modSources{ModSourceInfo{ModSourceType::ADSR, 0}, ModSourceInfo{ModSourceType::ADSR, 1},
-                                       ModSourceInfo{ModSourceType::LFO, 0}, ModSourceInfo{ModSourceType::LFO, 1}};
+                                       ModSourceInfo{ModSourceType::LFO, 0}, ModSourceInfo{ModSourceType::LFO, 1},
+                                       ModSourceInfo{ModSourceType::ModWheel, 0}};
 
 static constexpr auto numModSources = static_cast<int> (modSources.size ());
 

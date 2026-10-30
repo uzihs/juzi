@@ -6,6 +6,7 @@
 #include "EditorComponents.h"
 #include "WaveformDisplay.h"
 #include "AdsrDisplay.h"
+#include "PlayMidiConnection.h"
 #include <array>
 
 namespace juzi
@@ -33,6 +34,7 @@ private:
     using SegmentButtons = std::array<SegmentButton, 4>;
 
     PluginProcessor& processorRef;
+    std::unique_ptr<PlayMidiConnection> midiConnection;
     JuziLookAndFeel lookAndFeel;
     juce::TooltipWindow tooltipWindow{this, 700};
 
@@ -111,6 +113,8 @@ private:
     WaveformDisplay oscVisualiser;
 
     // Keyboard row
+    juce::Slider pitchWheel, modWheel;
+    juce::Label pitchWheelLabel, modWheelLabel;
     juce::Label octaveLabel;
     juce::TextButton octaveDownButton;
     juce::TextButton octaveUpButton;
@@ -145,6 +149,7 @@ private:
     void setupKeyboardRow ();
 
     void shiftOctave (int octaves);
+    void updatePerformanceWheels ();
     void updateManualTestHelpers (double nowMs);
     void stopManualTestHelper (ManualTestHelper& helper);
     void updateAdsrDisplay (size_t index);

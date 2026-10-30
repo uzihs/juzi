@@ -152,15 +152,15 @@ TEST (Modulation, ClampedModulationSumsStayFinite)
         const auto sourceName = juzi::modSourceNames[source];
         harness.setParameter ("mod" + sourceName + "ToVCA", source % 2 == 0 ? 1.0f : -1.0f);
         harness.setParameter ("mod" + sourceName + "ToFilter", source % 2 == 0 ? 1.0f : -1.0f);
-        if (source >= 2)
+        const auto& info = juzi::modSources[static_cast<size_t> (source)];
+        if (info.type == juzi::ModSourceType::LFO)
         {
-            const auto index = source - 2;
-            harness.setParameter (juzi::Parameters::lfoRateId (index), 20.0f);
-            harness.setParameter (juzi::Parameters::lfoDepthId (index), 1.0f);
+            harness.setParameter (juzi::Parameters::lfoRateId (info.typeIndex), 20.0f);
+            harness.setParameter (juzi::Parameters::lfoDepthId (info.typeIndex), 1.0f);
         }
     }
 
-    const auto output = harness.render (2.0, {noteOn (0.0, 24), noteOn (0.1, 96)});
+    const auto output = harness.render (2.0, {noteOn (0.0, 24), noteOn (0.1, 96), controller (0.5, 1, 127)});
     EXPECT_TRUE (allFinite (output));
     EXPECT_LT (peak (output), 16.0f);
 }

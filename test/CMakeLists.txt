@@ -8,6 +8,8 @@ add_executable(JuziTest
   # Shared test infrastructure
   source/helpers/AllocationCounter.cpp
   source/helpers/AudioAnalysis.cpp
+  source/helpers/LiveMidiHost.cpp
+  source/helpers/PlayMidiProcess.cpp
   source/helpers/SynthHarness.cpp
   source/helpers/UiDriver.cpp
 
@@ -28,6 +30,8 @@ add_executable(JuziTest
   source/PluginProcessorTest.cpp
   source/ProcessorStateTest.cpp
   source/MidiHandlingTest.cpp
+  source/LiveMidiTest.cpp
+  source/PlayMidiConnectionTest.cpp
   source/RealtimeSafetyTest.cpp
 
   # Sound quality, correctness and artifacts

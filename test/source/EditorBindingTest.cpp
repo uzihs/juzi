@@ -82,7 +82,7 @@ void checkChoiceButtons (juzi::PluginProcessor& processor, juzi::PluginEditor& e
 TEST_F (EditorTestFixture, EverySliderIsBoundToItsParameterInBothDirections)
 {
     const auto bindings = getSliderBindings (*editor);
-    ASSERT_EQ (bindings.size (), 25u);
+    ASSERT_EQ (bindings.size (), 27u);
 
     for (const auto& binding : bindings)
     {

@@ -28,11 +28,14 @@ struct ExpectedChoice
 };
 
 const std::vector<juce::String> expectedOrder{
-    "oscShape1",     "oscLevel1",        "oscShape2",    "oscLevel2",       "noiseLevel",    "outputVolume",
-    "attack1",       "decay1",           "sustain1",     "release1",        "attack2",       "decay2",
-    "sustain2",      "release2",         "filterType",   "cutoff",          "lfoRate1",      "lfoDepth1",
-    "lfoShape1",     "lfoRate2",         "lfoDepth2",    "lfoShape2",       "modADSR1ToVCA", "modADSR1ToFilter",
-    "modADSR2ToVCA", "modADSR2ToFilter", "modLFO1ToVCA", "modLFO1ToFilter", "modLFO2ToVCA",  "modLFO2ToFilter",
+    "oscShape1",     "oscLevel1",        "oscShape2",        "oscLevel2",
+    "noiseLevel",    "outputVolume",     "attack1",          "decay1",
+    "sustain1",      "release1",         "attack2",          "decay2",
+    "sustain2",      "release2",         "filterType",       "cutoff",
+    "lfoRate1",      "lfoDepth1",        "lfoShape1",        "lfoRate2",
+    "lfoDepth2",     "lfoShape2",        "modADSR1ToVCA",    "modADSR1ToFilter",
+    "modADSR2ToVCA", "modADSR2ToFilter", "modLFO1ToVCA",     "modLFO1ToFilter",
+    "modLFO2ToVCA",  "modLFO2ToFilter",  "modModWheelToVCA", "modModWheelToFilter",
 };
 
 const std::vector<ExpectedFloat> expectedFloats{
@@ -61,6 +64,8 @@ const std::vector<ExpectedFloat> expectedFloats{
     {"modLFO1ToFilter", "LFO1 > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
     {"modLFO2ToVCA", "LFO2 > VCA", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
     {"modLFO2ToFilter", "LFO2 > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modModWheelToVCA", "ModWheel > VCA", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
+    {"modModWheelToFilter", "ModWheel > Filter", -1.0f, 1.0f, 0.0f, 0.01f, 1.0f},
 };
 
 const std::vector<juce::String> shapes{"Sine", "Saw", "Square", "Triangle"};
@@ -143,11 +148,15 @@ TEST_F (Parameters, ChoicesDefaultsAndNamesAreUnchanged)
     }
 }
 
-TEST_F (Parameters, AllParametersUseVersionHintTwo)
+TEST_F (Parameters, EachParameterKeepsTheVersionHintOfItsRelease)
 {
     // Raise the hint for parameters added in a new release; never change existing ones.
+    const std::set<juce::String> addedInVersionHintThree{"modModWheelToVCA", "modModWheelToFilter"};
     for (auto* parameter : harness.getProcessor ().getParameters ())
-        EXPECT_EQ (parameter->getVersionHint (), 2) << parameter->getName (100);
+    {
+        const auto& id = dynamic_cast<juce::AudioProcessorParameterWithID&> (*parameter).paramID;
+        EXPECT_EQ (parameter->getVersionHint (), addedInVersionHintThree.contains (id) ? 3 : 2) << id;
+    }
 }
 
 TEST_F (Parameters, IdsAndNamesAreUnique)

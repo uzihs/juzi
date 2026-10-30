@@ -5,6 +5,7 @@
 #include "PresetManager.h"
 #include "VisualisationBuffer.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <array>
 #include <atomic>
 #include <vector>
 
@@ -43,6 +44,14 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    // On-screen wheels (message thread). The move is played on MIDI channel 1 at the start of the next block.
+    void setOnScreenPitchWheel (int position) noexcept;
+    void setOnScreenModWheel (int value) noexcept;
+
+    // The latest pitch wheel (0..16383) and mod wheel (0..127) positions the synth received, from any source.
+    int getPitchWheelPosition () const noexcept { return pitchWheelPosition.load (std::memory_order_relaxed); }
+    int getModWheelPosition () const noexcept { return modWheelPosition.load (std::memory_order_relaxed); }
+
     juce::MidiKeyboardState keyboardState;
     Parameters parameters;
     PresetManager presetManager;
@@ -60,6 +69,11 @@ private:
     public:
         explicit HeadroomSynthesiser (PluginProcessor& owner);
 
+        void noteOn (int midiChannel, int midiNoteNumber, float velocity) override;
+        void handlePitchWheel (int midiChannel, int wheelValue) override;
+        void handleController (int midiChannel, int controllerNumber, int controllerValue) override;
+        void handleOnScreenMessage (const juce::MidiMessage& message);
+
     protected:
         using juce::Synthesiser::renderVoices;
         void renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
@@ -68,6 +82,9 @@ private:
 
     private:
         PluginProcessor& owner;
+        // The base class only forwards controllers to sounding voices, so new notes take the
+        // channel's mod wheel position from here.
+        std::array<int, 16> modWheelPositions{};
     };
 
     friend struct PluginProcessorTestAccess;
@@ -93,6 +110,12 @@ private:
 
     float outputLimiterGain = 1.0f;
     float outputLimiterReleaseCoefficient = 0.0f;
+
+    static constexpr int noPendingWheelMove = -1;
+    std::atomic<int> pendingPitchWheel{noPendingWheelMove};
+    std::atomic<int> pendingModWheel{noPendingWheelMove};
+    std::atomic<int> pitchWheelPosition{8192};
+    std::atomic<int> modWheelPosition{0};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

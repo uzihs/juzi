@@ -20,7 +20,7 @@ using namespace juzi::test;
 
 // Must list every factory preset; FactoryPresets.EveryEmbeddedPresetDefinesEveryParameterInRange
 // fails when a preset is added without updating this list.
-const std::vector<juce::String> factoryPresetNames{"Init",  "Dual Lead", "Noise Sweep",
+const std::vector<juce::String> factoryPresetNames{"Init",  "Dual Lead", "Mod Wheel Lead", "Noise Sweep",
                                                    "Pluck", "Saw Pad",   "Wobble Bass"};
 
 constexpr double sampleRate = 48000.0;
@@ -195,6 +195,19 @@ TEST_P (FactoryPresets, AStateRoundTripReproducesThePreset)
 
     for (const auto& [id, value] : getValues (harness))
         EXPECT_NEAR (value, presetValues.at (id), 1.0e-5f * std::max (1.0f, std::abs (value))) << id;
+}
+
+TEST (FactoryPresets, ModWheelLeadOpensItsFilterWithTheModWheel)
+{
+    SynthHarness harness (sampleRate);
+    ASSERT_TRUE (harness.loadFactoryPreset ("Mod Wheel Lead"));
+    const auto output = harness.render (2.0, {noteOn (0.0, 48, 1.0f), controller (1.0, 1, 127)});
+
+    ASSERT_TRUE (allFinite (output));
+    EXPECT_LE (peak (output), 1.0f) << "clips with the wheel up";
+    const Spectrum wheelDown (view (output, sampleRate, 0.5, 1.0), sampleRate);
+    const Spectrum wheelUp (view (output, sampleRate, 1.5, 2.0), sampleRate);
+    EXPECT_GT (wheelUp.bandPowerDb (2000.0, 10000.0), wheelDown.bandPowerDb (2000.0, 10000.0) + 20.0);
 }
 
 INSTANTIATE_TEST_SUITE_P (Each, FactoryPresets, ::testing::ValuesIn (factoryPresetNames), presetTestName);

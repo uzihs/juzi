@@ -1,0 +1,10 @@
+X:1
+T:Chord Progression in C Major
+M:4/4
+L:1/4
+Q:1/4=100
+% C - G - Am - F, one chord per bar, repeated twice.
+% Finish with Dm - G7 - C to resolve back to the tonic.
+K:C
+!mf! |: "C"[C,E,G,C]4 | "G"[G,B,DG]4 | "Am"[A,CEA]4 | "F"[F,ACF]4 :|
+"Dm"[D,F,AD]4 | "G7"[G,B,DF]4 | !p! "C"[C,E,G,C]4 |]

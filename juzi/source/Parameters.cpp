@@ -36,10 +36,11 @@ juce::AudioParameterFloat& addFloat (JuceParameterHolder::Builder& builder, cons
 }
 
 juce::AudioParameterFloat& addBipolarFloat (JuceParameterHolder::Builder& builder, const juce::String& id,
-                                            const juce::String& name, float min, float max, float defaultVal)
+                                            const juce::String& name, float min, float max, float defaultVal,
+                                            int versionHint)
 {
     return builder.add<juce::AudioParameterFloat> (
-        juce::ParameterID{id, 2}, name, makeRange (min, max, 0.01f, 1.0f), defaultVal,
+        juce::ParameterID{id, versionHint}, name, makeRange (min, max, 0.01f, 1.0f), defaultVal,
         juce::AudioParameterFloatAttributes{}.withStringFromValueFunction (
             [] (float v, int) { return juce::String (std::abs (v) < 0.005f ? 0.0f : v, 2); }));
 }
@@ -199,9 +200,14 @@ Parameters::addModMatrix (Builder& builder)
     std::array<std::array<juce::AudioParameterFloat*, numModDests>, numModSources> result{};
 
     for (auto s = 0; s < numModSources; ++s)
+    {
+        // Parameters added after the first release take a higher version hint, so hosts keep
+        // the existing parameters' indices (and their automation).
+        const auto versionHint = modSources[static_cast<size_t> (s)].type == ModSourceType::ModWheel ? 3 : 2;
         for (auto d = 0; d < numModDests; ++d)
             result[static_cast<size_t> (s)][static_cast<size_t> (d)] = &addBipolarFloat (
-                builder, modId (s, d), modSourceNames[s] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f);
+                builder, modId (s, d), modSourceNames[s] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f, versionHint);
+    }
 
     return result;
 }

@@ -19,7 +19,8 @@ constexpr double renderTime = 4.25;
 constexpr std::array<double, 10> octaveBandEdges{20.0,  40.0,   80.0,   160.0,  315.0,
                                                  630.0, 1250.0, 2500.0, 5000.0, 10000.0};
 
-const juce::StringArray deterministicFactoryPresets{"Init", "Dual Lead", "Pluck", "Saw Pad", "Wobble Bass"};
+const juce::StringArray deterministicFactoryPresets{"Init",  "Dual Lead", "Mod Wheel Lead",
+                                                    "Pluck", "Saw Pad",   "Wobble Bass"};
 
 struct Fingerprint
 {

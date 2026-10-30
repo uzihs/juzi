@@ -15,13 +15,16 @@ Run Juzi's macOS CI checks locally.
 Usage: scripts/ci-macos.sh
 
 Requires macOS, CMake 3.25+, Xcode Command Line Tools, clang-tidy 21,
-clang-format 18, curl, unzip, and JUCE's macOS build dependencies.
+clang-format 18, curl, unzip, Rust (cargo with rustfmt and clippy) for
+Tools/play_midi, and JUCE's macOS build dependencies.
 Install LLVM tools with Homebrew (brew install llvm@18 llvm@21); if Homebrew keeps
 them keg-only, the script will locate them in the formula's bin directory.
 Only this local workflow uses clang-tidy 21; CI remains on version 18.
 
-The script runs formatting, universal Debug plugin/standalone and test builds,
-CTest, clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
+The script runs formatting, the play_midi Rust checks and tests,
+universal Debug plugin/standalone and test builds,
+CTest, the live MIDI tests (play_midi playing into Juzi over CoreMIDI),
+clang-tidy, an ASan/UBSan build and CTest run, then a Release VST3 build
 and pluginval validation. Build outputs and pluginval logs are kept under
 ignored build/ directories. The tracked build number is restored on exit.
 
@@ -92,7 +95,7 @@ if [[ ! -x "$clang_tidy" ]]; then
     echo "Local macOS analysis requires clang-tidy 21. Install it with: brew install llvm@21" >&2
     exit 1
 fi
-for tool in cmake ctest curl unzip git; do
+for tool in cmake ctest curl unzip git cargo; do
     find_tool "$tool" >/dev/null
 done
 
@@ -123,10 +126,23 @@ echo "== Formatting =="
 git ls-files -z -- 'juzi/*.h' 'juzi/*.cpp' 'test/*.h' 'test/*.cpp' \
     | xargs -0 -r "$clang_format" --dry-run --Werror
 
+echo "== play_midi (Rust) =="
+(
+    cd "$repo_root/Tools/play_midi"
+    cargo fmt --check
+    cargo clippy --locked --all-targets -- -D warnings
+    cargo test --locked
+)
+
 echo "== macOS Debug build and tests =="
 cmake --preset default -DJUZI_ENABLE_CLANG_TIDY=OFF -DJUZI_ENABLE_SANITIZERS=OFF
 cmake --build build --target Juzi_All JuziTest --parallel "$jobs"
 ctest --preset default
+
+echo "== Live MIDI (play_midi to Juzi) =="
+(cd "$repo_root/Tools/play_midi" && cargo build --locked)
+env JUZI_PLAY_MIDI="$repo_root/Tools/play_midi/target/debug/play_midi" JUZI_TEST_REQUIRE_MIDI=1 \
+    "$repo_root/build/test/JuziTest" --gtest_filter='LiveMidi.*'
 
 echo "== clang-tidy =="
 cmake --preset default -B "$repo_root/build/clang-tidy" \
