@@ -20,13 +20,13 @@ TEST_F (EditorTestFixture, KnobAndLinearGesturesChangeTheirParameters)
 {
     ui::Mouse mouse (*editor);
     auto& cutoff = PluginEditorTestAccess::cutoffSlider (*editor);
-    auto* cutoffParameter = processor->apvts.getParameter ("cutoff");
+    auto* cutoffParameter = juzi::test::findParameter (*processor, "cutoff");
     const auto cutoffTarget = cutoffParameter->getNormalisableRange ().convertFrom0to1 (0.72f);
     ASSERT_TRUE (ui::moveSliderTo (mouse, cutoff, cutoffTarget));
     EXPECT_NEAR (getPlainParameter (*processor, "cutoff"), cutoff.getValue (), 1.0f);
 
     auto& noise = PluginEditorTestAccess::noiseSlider (*editor);
-    auto* noiseParameter = processor->apvts.getParameter ("noiseLevel");
+    auto* noiseParameter = juzi::test::findParameter (*processor, "noiseLevel");
     const auto noiseTarget = noiseParameter->getNormalisableRange ().convertFrom0to1 (0.6f);
     ASSERT_TRUE (ui::moveSliderTo (mouse, noise, noiseTarget));
     EXPECT_NEAR (getPlainParameter (*processor, "noiseLevel"), noise.getValue (), 0.01f);
@@ -40,7 +40,7 @@ TEST_F (EditorTestFixture, DoubleClickRestoresTheParameterDefault)
     ASSERT_NE (cutoff.getValue (), cutoff.getMinimum ());
 
     ASSERT_TRUE (mouse.doubleClick (cutoff, ui::getSliderGrabPoint (cutoff)));
-    auto* parameter = processor->apvts.getParameter ("cutoff");
+    auto* parameter = juzi::test::findParameter (*processor, "cutoff");
     EXPECT_NEAR (cutoff.getValue (), parameter->convertFrom0to1 (parameter->getDefaultValue ()), 1.0f);
 }
 
@@ -49,13 +49,15 @@ TEST_F (EditorTestFixture, RadioButtonsSelectOscillatorShapeAndFilterType)
     ui::Mouse mouse (*editor);
     auto& osc = PluginEditorTestAccess::oscillators (*editor)[0].shapeButtons;
     ASSERT_TRUE (mouse.click (osc[static_cast<size_t> (juzi::WaveShape::Triangle)]));
-    EXPECT_EQ (dynamic_cast<juce::AudioParameterChoice*> (processor->apvts.getParameter ("oscShape1"))->getIndex (),
-               static_cast<int> (juzi::WaveShape::Triangle));
+    EXPECT_EQ (
+        dynamic_cast<juce::AudioParameterChoice*> (juzi::test::findParameter (*processor, "oscShape1"))->getIndex (),
+        static_cast<int> (juzi::WaveShape::Triangle));
 
     auto& filter = PluginEditorTestAccess::filterButtons (*editor);
     ASSERT_TRUE (mouse.click (filter[static_cast<size_t> (juzi::FilterType::BandPass)]));
-    EXPECT_EQ (dynamic_cast<juce::AudioParameterChoice*> (processor->apvts.getParameter ("filterType"))->getIndex (),
-               static_cast<int> (juzi::FilterType::BandPass));
+    EXPECT_EQ (
+        dynamic_cast<juce::AudioParameterChoice*> (juzi::test::findParameter (*processor, "filterType"))->getIndex (),
+        static_cast<int> (juzi::FilterType::BandPass));
 }
 
 TEST_F (EditorTestFixture, ManualMelodyHelperPlaysAndLoopsNotesOnTheKeyboard)

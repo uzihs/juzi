@@ -19,6 +19,7 @@ add_executable(JuziTest
   source/SynthVoiceTest.cpp
 
   # Parameters and presets
+  source/ParameterHolderTest.cpp
   source/ParametersTest.cpp
   source/PresetManagerTest.cpp
   source/FactoryPresetsTest.cpp

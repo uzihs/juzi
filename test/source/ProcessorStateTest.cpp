@@ -6,6 +6,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <thread>
 #include <utility>
 
 // Session recall through getStateInformation/setStateInformation: what a host stores in a project
@@ -146,7 +147,7 @@ TEST (ProcessorState, LegacyLinearOutputVolumeIsMigrated)
 {
     SynthHarness harness;
     auto& processor = harness.getProcessor ();
-    auto legacyState = processor.apvts.copyState ();
+    auto legacyState = processor.parameters.copyState ();
     legacyState.removeProperty (juzi::Parameters::outputVolumeStateVersionProperty, nullptr);
     auto volume = legacyState.getChildWithProperty ("id", juzi::Parameters::outputVolumeId);
     ASSERT_TRUE (volume.isValid ());
@@ -278,4 +279,84 @@ TEST (ProcessorState, TheStandaloneWrapperIgnoresStateRecall)
 
     expectValuesEqual (getValues (*standalone), before);
     EXPECT_EQ (standalone->presetManager.getCurrentIndex (), presetIndex);
+}
+
+TEST (ProcessorState, ParametersMissingFromStateResetToDefaults)
+{
+    SynthHarness harness;
+    auto& parameters = harness.getProcessor ().parameters;
+    harness.setParameter (juzi::Parameters::noiseLevelId, 0.7f);
+    harness.setParameter (juzi::Parameters::cutoffId, 500.0f);
+
+    auto state = parameters.copyState ();
+    state.removeChild (state.getChildWithProperty ("id", juzi::Parameters::noiseLevelId), nullptr);
+
+    ASSERT_TRUE (parameters.replaceState (state));
+    const juce::RangedAudioParameter& noise = parameters.noiseLevel;
+    EXPECT_FLOAT_EQ (noise.getValue (), noise.getDefaultValue ());
+    EXPECT_NEAR (parameters.cutoff.get (), 500.0f, 1.0f);
+}
+
+TEST (ProcessorState, StateOfAnotherTypeIsRejected)
+{
+    SynthHarness harness;
+    auto& parameters = harness.getProcessor ().parameters;
+    harness.setParameter (juzi::Parameters::noiseLevelId, 0.7f);
+
+    auto state = parameters.copyState ();
+    juce::ValueTree foreign ("SomethingElse");
+    for (const auto& child : state)
+        foreign.appendChild (child.createCopy (), nullptr);
+    foreign.getChildWithProperty ("id", juzi::Parameters::noiseLevelId).setProperty ("value", 0.1f, nullptr);
+
+    EXPECT_FALSE (parameters.replaceState (foreign));
+    EXPECT_NEAR (parameters.noiseLevel.get (), 0.7f, 1.0e-6f);
+}
+
+// A host may save the session on a worker thread while the editor loads a preset. Every snapshot must be
+// entirely the old state or entirely the new one, never a mix of both.
+TEST (ProcessorState, SnapshotsTakenDuringReplacementAreNeverMixed)
+{
+    SynthHarness harness;
+    auto& processor = harness.getProcessor ();
+    auto& parameters = processor.parameters;
+    const auto& hostParameters = processor.getParameters ();
+    auto* first = dynamic_cast<juce::RangedAudioParameter*> (hostParameters.getFirst ());
+    auto* last = dynamic_cast<juce::RangedAudioParameter*> (hostParameters.getLast ());
+    ASSERT_NE (first, nullptr);
+    ASSERT_NE (last, nullptr);
+
+    const auto stateA = parameters.copyState ();
+    setDistinctiveValues (processor);
+    const auto stateB = parameters.copyState ();
+
+    const auto valueIn = [] (const juce::ValueTree& state, const juce::RangedAudioParameter& parameter)
+    { return static_cast<float> (state.getChildWithProperty ("id", parameter.paramID).getProperty ("value")); };
+
+    const auto isFromStateA = [&] (const juce::ValueTree& snapshot, const juce::RangedAudioParameter& parameter)
+    {
+        const auto value = valueIn (snapshot, parameter);
+        return std::abs (value - valueIn (stateA, parameter)) < std::abs (value - valueIn (stateB, parameter));
+    };
+    ASSERT_TRUE (isFromStateA (stateA, *first) && isFromStateA (stateA, *last));
+    ASSERT_FALSE (isFromStateA (stateB, *first) || isFromStateA (stateB, *last));
+
+    constexpr int iterations = 300;
+    std::thread loader (
+        [&]
+        {
+            for (int i = 0; i < iterations; ++i)
+                parameters.replaceState (i % 2 == 0 ? stateA : stateB);
+        });
+
+    int mixedSnapshots = 0;
+    for (int i = 0; i < iterations; ++i)
+    {
+        const auto snapshot = parameters.copyState ();
+        if (isFromStateA (snapshot, *first) != isFromStateA (snapshot, *last))
+            ++mixedSnapshots;
+    }
+
+    loader.join ();
+    EXPECT_EQ (mixedSnapshots, 0);
 }

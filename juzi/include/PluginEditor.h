@@ -30,7 +30,7 @@ public:
 private:
     friend struct PluginEditorTestAccess;
 
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using SliderAttachment = juce::SliderParameterAttachment;
     using SegmentButtons = std::array<SegmentButton, 4>;
 
     PluginProcessor& processorRef;
@@ -137,9 +137,10 @@ private:
     juce::Label manualTestRateLabel;
 
     void setupKnob (juce::Component& parent, juce::Slider& slider, juce::Label& label, const juce::String& text,
-                    juce::Colour colour, const juce::String& paramId, std::unique_ptr<SliderAttachment>& attachment);
+                    juce::Colour colour, juce::RangedAudioParameter& parameter,
+                    std::unique_ptr<SliderAttachment>& attachment);
     void setupChoice (juce::Component& parent, SegmentButtons& buttons, juce::Colour colour,
-                      const juce::String& paramId, std::unique_ptr<juce::ParameterAttachment>& attachment,
+                      juce::RangedAudioParameter& parameter, std::unique_ptr<juce::ParameterAttachment>& attachment,
                       std::function<void (int)> onChoiceChanged);
     void setupHeader ();
     void setupSources ();

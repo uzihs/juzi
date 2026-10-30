@@ -53,7 +53,6 @@ public:
     int getModWheelPosition () const noexcept { return modWheelPosition.load (std::memory_order_relaxed); }
 
     juce::MidiKeyboardState keyboardState;
-    juce::AudioProcessorValueTreeState apvts;
     Parameters parameters;
     PresetManager presetManager;
 

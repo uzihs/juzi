@@ -59,7 +59,7 @@ void SynthHarness::prepare (double newSampleRate, int newBlockSize)
 
 juce::RangedAudioParameter& SynthHarness::getParameterObject (const juce::String& parameterId) const
 {
-    auto* parameter = processor->apvts.getParameter (parameterId);
+    auto* parameter = findParameter (*processor, parameterId);
     jassert (parameter != nullptr);
 
     if (parameter == nullptr)
@@ -179,6 +179,16 @@ juce::StringArray getAllParameterIds (juce::AudioProcessor& processor)
             ids.add (withId->paramID);
 
     return ids;
+}
+
+juce::RangedAudioParameter* findParameter (juce::AudioProcessor& processor, const juce::String& id)
+{
+    for (auto* parameter : processor.getParameters ())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (parameter);
+            ranged != nullptr && ranged->paramID == id)
+            return ranged;
+
+    return nullptr;
 }
 
 } // namespace juzi::test

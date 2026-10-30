@@ -168,8 +168,7 @@ juce::SynthesiserVoice* PluginProcessor::HeadroomSynthesiser::findVoiceToSteal (
 
 PluginProcessor::PluginProcessor ()
     : AudioProcessor (BusesProperties ().withOutput ("Output", juce::AudioChannelSet::stereo (), true)),
-      keyboardState (), apvts (*this, nullptr, "Parameters", Parameters::createParameterLayout ()), parameters (apvts),
-      presetManager (apvts), synthesiser (*this)
+      keyboardState (), parameters (*this), presetManager (parameters), synthesiser (*this)
 {
     constexpr auto numVoices = 8;
 
@@ -371,9 +370,7 @@ void PluginProcessor::changeProgramName (int /*index*/, const juce::String& /*ne
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState ();
-    Parameters::markOutputVolumeStateCurrent (state);
-    auto xml = state.createXml ();
+    auto xml = parameters.copyState ().createXml ();
     copyXmlToBinary (*xml, destData);
 }
 
@@ -386,16 +383,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return;
 
     auto xml = getXmlFromBinary (data, sizeInBytes);
-    if (xml != nullptr)
-    {
-        if (xml->hasTagName (apvts.state.getType ()))
-        {
-            auto state = juce::ValueTree::fromXml (*xml);
-            Parameters::migrateLegacyOutputVolumeState (state);
-            apvts.replaceState (state);
-            presetManager.clearCurrentSelection ();
-        }
-    }
+    if (xml != nullptr && parameters.replaceState (juce::ValueTree::fromXml (*xml)))
+        presetManager.clearCurrentSelection ();
 }
 
 void PluginProcessor::setOnScreenPitchWheel (int position) noexcept

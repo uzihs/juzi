@@ -29,14 +29,9 @@ constexpr int whiteKeysVisible = 29; // four octaves plus the top C
 constexpr int lowestKeyMin = 24;     // C1
 constexpr int lowestKeyMax = 60;     // C4, so the window still ends at C8
 
-void setDoubleClickDefault (juce::Slider& slider, juce::AudioProcessorValueTreeState& state,
-                            const juce::String& parameterId)
+void setDoubleClickDefault (juce::Slider& slider, const juce::RangedAudioParameter& parameter)
 {
-    auto* parameter = state.getParameter (parameterId);
-    jassert (parameter != nullptr);
-
-    if (parameter != nullptr)
-        slider.setDoubleClickReturnValue (true, parameter->convertFrom0to1 (parameter->getDefaultValue ()));
+    slider.setDoubleClickReturnValue (true, parameter.convertFrom0to1 (parameter.getDefaultValue ()));
 }
 
 // ── Value text ─────────────────────────────────────────────
@@ -229,7 +224,7 @@ PluginEditor::~PluginEditor ()
 }
 
 void PluginEditor::setupKnob (juce::Component& parent, juce::Slider& slider, juce::Label& label,
-                              const juce::String& text, juce::Colour colour, const juce::String& paramId,
+                              const juce::String& text, juce::Colour colour, juce::RangedAudioParameter& parameter,
                               std::unique_ptr<SliderAttachment>& attachment)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -241,12 +236,13 @@ void PluginEditor::setupKnob (juce::Component& parent, juce::Slider& slider, juc
     styleCaption (label, text);
     parent.addAndMakeVisible (label);
 
-    attachment = std::make_unique<SliderAttachment> (processorRef.apvts, paramId, slider);
-    setDoubleClickDefault (slider, processorRef.apvts, paramId);
+    attachment = std::make_unique<SliderAttachment> (parameter, slider);
+    setDoubleClickDefault (slider, parameter);
 }
 
 void PluginEditor::setupChoice (juce::Component& parent, SegmentButtons& buttons, juce::Colour colour,
-                                const juce::String& paramId, std::unique_ptr<juce::ParameterAttachment>& attachment,
+                                juce::RangedAudioParameter& parameter,
+                                std::unique_ptr<juce::ParameterAttachment>& attachment,
                                 std::function<void (int)> onChoiceChanged)
 {
     for (size_t i = 0; i < buttons.size (); ++i)
@@ -265,7 +261,7 @@ void PluginEditor::setupChoice (juce::Component& parent, SegmentButtons& buttons
     }
 
     attachment = std::make_unique<juce::ParameterAttachment> (
-        *processorRef.apvts.getParameter (paramId),
+        parameter,
         [&buttons, notifyChoice = std::move (onChoiceChanged)] (float newValue)
         {
             const auto index = juce::roundToInt (newValue);
@@ -280,6 +276,7 @@ void PluginEditor::setupChoice (juce::Component& parent, SegmentButtons& buttons
 
 void PluginEditor::setupHeader ()
 {
+    auto& params = processorRef.parameters;
     logoLabel.setText ("juzi", juce::dontSendNotification);
     logoLabel.setFont (juce::FontOptions (26.0f, juce::Font::bold));
     logoLabel.setColour (juce::Label::textColourId, JuziLookAndFeel::oscColour);
@@ -320,8 +317,8 @@ void PluginEditor::setupHeader ()
     processorRef.presetManager.addChangeListener (this);
     refreshPresetCombo ();
 
-    setupKnob (*this, outputVolumeKnob, outputVolumeLabel, "VOLUME", JuziLookAndFeel::oscColour,
-               Parameters::outputVolumeId, outputVolumeAttachment);
+    setupKnob (*this, outputVolumeKnob, outputVolumeLabel, "VOLUME", JuziLookAndFeel::oscColour, params.outputVolume,
+               outputVolumeAttachment);
     outputVolumeKnob.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 16);
     outputVolumeLabel.setFont (juce::FontOptions (10.0f));
     outputVolumeLabel.setJustificationType (juce::Justification::centredRight);
@@ -330,6 +327,7 @@ void PluginEditor::setupHeader ()
 
 void PluginEditor::setupSources ()
 {
+    auto& params = processorRef.parameters;
     for (size_t o = 0; o < numOscs; ++o)
     {
         auto& osc = oscControls[o];
@@ -343,7 +341,7 @@ void PluginEditor::setupSources ()
             osc.shapeButtons[i].setTooltip (waveShapeNames[static_cast<int> (i)]);
             osc.shapeButtons[i].setIcon (static_cast<WaveShape> (i));
         }
-        setupChoice (osc.section, osc.shapeButtons, JuziLookAndFeel::oscColour, Parameters::oscShapeId (index),
+        setupChoice (osc.section, osc.shapeButtons, JuziLookAndFeel::oscColour, *params.oscs[o].shape,
                      osc.shapeAttachment,
                      [&osc] (int shape) { osc.preview.setShape (static_cast<WaveShape> (shape)); });
 
@@ -351,7 +349,7 @@ void PluginEditor::setupSources ()
         osc.section.addAndMakeVisible (osc.preview);
 
         setupKnob (osc.section, osc.levelSlider, osc.levelLabel, "Level", JuziLookAndFeel::oscColour,
-                   Parameters::oscLevelId (index), osc.levelAttachment);
+                   *params.oscs[o].level, osc.levelAttachment);
         setValueFormat (osc.levelSlider, formatPercent, parsePercent);
         osc.levelSlider.onValueChange = [&osc] { osc.preview.setDimmed (osc.levelSlider.getValue () <= 0.0); };
         osc.levelSlider.onValueChange ();
@@ -368,8 +366,8 @@ void PluginEditor::setupSources ()
 
     noiseSection.setTitle ("NOISE", JuziLookAndFeel::oscColour);
     addAndMakeVisible (noiseSection);
-    setupKnob (noiseSection, noiseLevelSlider, noiseLevelLabel, "Level", JuziLookAndFeel::oscColour,
-               Parameters::noiseLevelId, noiseLevelAttachment);
+    setupKnob (noiseSection, noiseLevelSlider, noiseLevelLabel, "Level", JuziLookAndFeel::oscColour, params.noiseLevel,
+               noiseLevelAttachment);
     setValueFormat (noiseLevelSlider, formatPercent, parsePercent);
     noiseSection.onLayout = [this] (juce::Rectangle<int>, juce::Rectangle<int> content)
     {
@@ -380,7 +378,7 @@ void PluginEditor::setupSources ()
     filterSection.setTitle ("FILTER", JuziLookAndFeel::filterColour);
     addAndMakeVisible (filterSection);
 
-    setupKnob (filterSection, cutoffSlider, cutoffLabel, "Cutoff", JuziLookAndFeel::filterColour, Parameters::cutoffId,
+    setupKnob (filterSection, cutoffSlider, cutoffLabel, "Cutoff", JuziLookAndFeel::filterColour, params.cutoff,
                cutoffAttachment);
     setValueFormat (cutoffSlider, formatFrequency, parseFrequency);
     cutoffSlider.onValueChange = [this] { updateFilterResponse (); };
@@ -391,7 +389,7 @@ void PluginEditor::setupSources ()
         filterTypeButtons[i].setButtonText (filterShortNames[static_cast<int> (i)]);
         filterTypeButtons[i].setTooltip (filterTypeNames[static_cast<int> (i)]);
     }
-    setupChoice (filterSection, filterTypeButtons, JuziLookAndFeel::filterColour, Parameters::filterTypeId,
+    setupChoice (filterSection, filterTypeButtons, JuziLookAndFeel::filterColour, params.filterType,
                  filterTypeParamAttachment, [this] (int) { updateFilterResponse (); });
 
     filterSection.addAndMakeVisible (filterResponse);
@@ -409,6 +407,7 @@ void PluginEditor::setupSources ()
 
 void PluginEditor::setupModulators ()
 {
+    auto& params = processorRef.parameters;
     for (size_t e = 0; e < numAdsrs; ++e)
     {
         auto& env = adsrControls[e];
@@ -418,13 +417,13 @@ void PluginEditor::setupModulators ()
         env.section.addAndMakeVisible (env.display);
 
         const auto colour = JuziLookAndFeel::envColour;
-        setupKnob (env.section, env.attackSlider, env.attackLabel, "Attack", colour, Parameters::attackId (index),
+        setupKnob (env.section, env.attackSlider, env.attackLabel, "Attack", colour, *params.adsrs[e].attack,
                    env.attackAttachment);
-        setupKnob (env.section, env.decaySlider, env.decayLabel, "Decay", colour, Parameters::decayId (index),
+        setupKnob (env.section, env.decaySlider, env.decayLabel, "Decay", colour, *params.adsrs[e].decay,
                    env.decayAttachment);
-        setupKnob (env.section, env.sustainSlider, env.sustainLabel, "Sustain", colour, Parameters::sustainId (index),
+        setupKnob (env.section, env.sustainSlider, env.sustainLabel, "Sustain", colour, *params.adsrs[e].sustain,
                    env.sustainAttachment);
-        setupKnob (env.section, env.releaseSlider, env.releaseLabel, "Release", colour, Parameters::releaseId (index),
+        setupKnob (env.section, env.releaseSlider, env.releaseLabel, "Release", colour, *params.adsrs[e].release,
                    env.releaseAttachment);
         setValueFormat (env.attackSlider, formatTime, parseTime);
         setValueFormat (env.decaySlider, formatTime, parseTime);
@@ -462,7 +461,7 @@ void PluginEditor::setupModulators ()
             lfo.shapeButtons[i].setTooltip (waveShapeNames[static_cast<int> (i)]);
             lfo.shapeButtons[i].setIcon (static_cast<WaveShape> (i));
         }
-        setupChoice (lfo.section, lfo.shapeButtons, JuziLookAndFeel::lfoColour, Parameters::lfoShapeId (index),
+        setupChoice (lfo.section, lfo.shapeButtons, JuziLookAndFeel::lfoColour, *params.lfos[l].shape,
                      lfo.shapeParamAttachment,
                      [&lfo] (int shape) { lfo.display.setShape (static_cast<WaveShape> (shape)); });
 
@@ -470,10 +469,10 @@ void PluginEditor::setupModulators ()
         lfo.display.setPhase (0.0f);
         lfo.section.addAndMakeVisible (lfo.display);
 
-        setupKnob (lfo.section, lfo.rateSlider, lfo.rateLabel, "Rate", JuziLookAndFeel::lfoColour,
-                   Parameters::lfoRateId (index), lfo.rateAttachment);
+        setupKnob (lfo.section, lfo.rateSlider, lfo.rateLabel, "Rate", JuziLookAndFeel::lfoColour, *params.lfos[l].rate,
+                   lfo.rateAttachment);
         setupKnob (lfo.section, lfo.depthSlider, lfo.depthLabel, "Depth", JuziLookAndFeel::lfoColour,
-                   Parameters::lfoDepthId (index), lfo.depthAttachment);
+                   *params.lfos[l].depth, lfo.depthAttachment);
         setValueFormat (lfo.rateSlider, formatRate, parseNumber);
         setValueFormat (lfo.depthSlider, formatPercent, parsePercent);
 
@@ -494,6 +493,7 @@ void PluginEditor::setupModulators ()
 
 void PluginEditor::setupModMatrix ()
 {
+    auto& params = processorRef.parameters;
     modSection.setTitle ("MODULATION", juce::Colours::transparentBlack);
     modSection.setTitleWidth (modLabelWidth - 14);
     addAndMakeVisible (modSection);
@@ -523,7 +523,7 @@ void PluginEditor::setupModMatrix ()
 
         for (size_t d = 0; d < numModDests; ++d)
         {
-            const auto paramId = Parameters::modId (source, static_cast<int> (d));
+            auto& parameter = *params.mod[s][d];
             auto& slider = modSliders[s][d];
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 52, 16);
@@ -532,8 +532,8 @@ void PluginEditor::setupModMatrix ()
             slider.setTitle (rowLabel.getText () + " to " + modDestNames[static_cast<int> (d)]);
             modSection.addAndMakeVisible (slider);
 
-            modAttachments[s][d] = std::make_unique<SliderAttachment> (processorRef.apvts, paramId, slider);
-            setDoubleClickDefault (slider, processorRef.apvts, paramId);
+            modAttachments[s][d] = std::make_unique<SliderAttachment> (parameter, slider);
+            setDoubleClickDefault (slider, parameter);
             setValueFormat (slider, formatSignedPercent, parsePercent);
         }
     }

@@ -85,7 +85,7 @@ std::string presetTestName (const ::testing::TestParamInfo<juce::String>& info)
 TEST (FactoryPresets, EveryEmbeddedPresetDefinesEveryParameterInRange)
 {
     SynthHarness harness;
-    auto& apvts = harness.getProcessor ().apvts;
+    auto& processor = harness.getProcessor ();
     const auto presets = getEmbeddedPresets ();
 
     juce::StringArray names;
@@ -117,7 +117,7 @@ TEST (FactoryPresets, EveryEmbeddedPresetDefinesEveryParameterInRange)
             const auto id = param->getStringAttribute ("id");
             ++counts[id];
 
-            const auto* parameter = apvts.getParameter (id);
+            const auto* parameter = juzi::test::findParameter (processor, id);
             EXPECT_NE (parameter, nullptr) << "unknown parameter " << id;
 
             if (parameter == nullptr)
