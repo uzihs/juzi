@@ -46,7 +46,7 @@ if [[ ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     echo "JUZI_BUILD_JOBS must be a positive integer." >&2
     exit 2
 fi
-for tool in cmake pkgbuild mktemp cp sed; do
+for tool in cmake pkgbuild mktemp cp sed perl grep; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "Required tool '$tool' not found. See scripts/package-macos.sh --help." >&2
         exit 1
@@ -94,8 +94,20 @@ stage_artifact "Standalone/Juzi.app" "Applications"
 stage_artifact "AU/Juzi.component" "Library/Audio/Plug-Ins/Components"
 stage_artifact "VST3/Juzi.vst3" "Library/Audio/Plug-Ins/VST3"
 
+# pkgbuild marks bundles relocatable by default, so Installer redirects each one
+# to any existing bundle with the same identifier. JUCE gives the app, AU, and
+# VST3 the same identifier, so upgrading over an installed copy fails.
+component_plist="$staging/components.plist"
+pkgbuild --analyze --root "$package_root" "$component_plist"
+perl -0pi -e 's{(<key>BundleIsRelocatable</key>\s*)<true/>}{$1<false/>}g' "$component_plist"
+if grep -A1 '<key>BundleIsRelocatable</key>' "$component_plist" | grep -q '<true/>'; then
+    echo "Could not disable bundle relocation in $component_plist." >&2
+    exit 1
+fi
+
 pkgbuild \
     --root "$package_root" \
+    --component-plist "$component_plist" \
     --identifier com.juziaudio.juzi \
     --version "$version" \
     --install-location / \
