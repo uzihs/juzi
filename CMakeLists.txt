@@ -111,6 +111,7 @@ juce_add_binary_data(JuziPresetData
     "juzi/presets/Wobble Bass.juzipreset"
     "juzi/presets/Noise Sweep.juzipreset"
     "juzi/presets/Dual Lead.juzipreset"
+    "juzi/presets/Mod Wheel Lead.juzipreset"
 )
 target_link_libraries(juzi INTERFACE JuziPresetData)
 

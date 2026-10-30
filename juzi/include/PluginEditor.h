@@ -113,6 +113,8 @@ private:
     WaveformDisplay oscVisualiser;
 
     // Keyboard row
+    juce::Slider pitchWheel, modWheel;
+    juce::Label pitchWheelLabel, modWheelLabel;
     juce::Label octaveLabel;
     juce::TextButton octaveDownButton;
     juce::TextButton octaveUpButton;
@@ -146,6 +148,7 @@ private:
     void setupKeyboardRow ();
 
     void shiftOctave (int octaves);
+    void updatePerformanceWheels ();
     void updateManualTestHelpers (double nowMs);
     void stopManualTestHelper (ManualTestHelper& helper);
     void updateAdsrDisplay (size_t index);

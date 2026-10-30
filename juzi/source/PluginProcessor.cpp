@@ -12,6 +12,41 @@ namespace juzi
 
 PluginProcessor::HeadroomSynthesiser::HeadroomSynthesiser (PluginProcessor& processor) : owner (processor) {}
 
+void PluginProcessor::HeadroomSynthesiser::noteOn (int midiChannel, int midiNoteNumber, float velocity)
+{
+    juce::Synthesiser::noteOn (midiChannel, midiNoteNumber, velocity);
+
+    if (midiChannel < 1 || midiChannel > static_cast<int> (modWheelPositions.size ()))
+        return;
+
+    juce::SynthesiserVoice* started = nullptr;
+    for (auto* voice : voices)
+        if (voice->getCurrentlyPlayingNote () == midiNoteNumber && voice->isPlayingChannel (midiChannel) &&
+            (started == nullptr || started->wasStartedBefore (*voice)))
+            started = voice;
+
+    if (started != nullptr)
+        static_cast<SynthVoice*> (started)->setModWheel (modWheelPositions[static_cast<size_t> (midiChannel - 1)]);
+}
+
+void PluginProcessor::HeadroomSynthesiser::handlePitchWheel (int midiChannel, int wheelValue)
+{
+    owner.pitchWheelPosition.store (wheelValue, std::memory_order_relaxed);
+    juce::Synthesiser::handlePitchWheel (midiChannel, wheelValue);
+}
+
+void PluginProcessor::HeadroomSynthesiser::handleController (int midiChannel, int controllerNumber, int controllerValue)
+{
+    if (controllerNumber == modWheelController)
+    {
+        owner.modWheelPosition.store (controllerValue, std::memory_order_relaxed);
+        if (midiChannel >= 1 && midiChannel <= static_cast<int> (modWheelPositions.size ()))
+            modWheelPositions[static_cast<size_t> (midiChannel - 1)] = controllerValue;
+    }
+
+    juce::Synthesiser::handleController (midiChannel, controllerNumber, controllerValue);
+}
+
 void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float>& outputAudio, int startSample,
                                                          int numSamples)
 {
@@ -57,6 +92,12 @@ void PluginProcessor::HeadroomSynthesiser::renderVoices (juce::AudioBuffer<float
             owner.previousActiveVoiceCount = activeVoices;
         }
     }
+}
+
+void PluginProcessor::HeadroomSynthesiser::handleOnScreenMessage (const juce::MidiMessage& message)
+{
+    const juce::ScopedLock sl (lock);
+    handleMidiEvent (message);
 }
 
 juce::SynthesiserVoice* PluginProcessor::HeadroomSynthesiser::findVoiceToSteal (juce::SynthesiserSound* soundToPlay,
@@ -225,6 +266,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     else
         outputGain.setCurrentAndTargetValue (targetGain);
 
+    if (const auto position = pendingPitchWheel.exchange (noPendingWheelMove); position != noPendingWheelMove)
+        synthesiser.handleOnScreenMessage (juce::MidiMessage::pitchWheel (1, position));
+    if (const auto value = pendingModWheel.exchange (noPendingWheelMove); value != noPendingWheelMove)
+        synthesiser.handleOnScreenMessage (juce::MidiMessage::controllerEvent (1, modWheelController, value));
+
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples (), true);
     synthesiser.renderNextBlock (buffer, midiMessages, 0, buffer.getNumSamples ());
     for (int sample = 0; sample < buffer.getNumSamples (); ++sample)
@@ -350,6 +396,20 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             presetManager.clearCurrentSelection ();
         }
     }
+}
+
+void PluginProcessor::setOnScreenPitchWheel (int position) noexcept
+{
+    position = juce::jlimit (0, 16383, position);
+    pitchWheelPosition.store (position, std::memory_order_relaxed);
+    pendingPitchWheel.store (position);
+}
+
+void PluginProcessor::setOnScreenModWheel (int value) noexcept
+{
+    value = juce::jlimit (0, 127, value);
+    modWheelPosition.store (value, std::memory_order_relaxed);
+    pendingModWheel.store (value);
 }
 
 } // namespace juzi

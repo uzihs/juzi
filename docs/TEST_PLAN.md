@@ -108,6 +108,7 @@ JUZI_PLAY_MIDI=$PWD/Tools/play_midi/target/debug/play_midi build/test/JuziTest -
 - For each preset (parameterised test): a single held note is finite, audible, never clips (peak ≤ 0 dBFS), has negligible DC and identical channels, and is silent after its release time.
 - Chords stay finite.
 - A state round trip reproduces the preset.
+- Mod Wheel Lead opens its filter as the mod wheel goes up, without clipping.
 
 **`ProcessorState` ✅**
 - `get`/`setStateInformation` round trip restores every parameter.
@@ -142,6 +143,9 @@ JUZI_PLAY_MIDI=$PWD/Tools/play_midi/target/debug/play_midi build/test/JuziTest -
 - On-screen keyboard notes are injected.
 - Non-note messages are harmless.
 - Many events in one block; extreme notes (0, 127).
+- Pitch wheel bends held and new notes by ±2 semitones, per channel; centring restores the pitch.
+- The mod wheel (CC1) is a mod matrix source for the VCA and the filter: per channel, applied to new notes, smoothed, and silent when unrouted.
+- The on-screen wheels play on channel 1; the processor reports the latest wheel positions from any source.
 
 **`LiveMidi` ✅ (`LiveMidiTest.cpp`, tunes in `test/midi/*.abc`)**
 
@@ -237,6 +241,8 @@ JUZI_PLAY_MIDI=$PWD/Tools/play_midi/target/debug/play_midi build/test/JuziTest -
   Changes take effect when scheduling the next interval without restarting the phrase; double-click restores
   the default. This editor-only test control is not host-automatable or stored in presets.
 - Mod-slider text.
+- Pitch and mod wheels sit left of the keyboard; the pitch wheel springs back to the centre when released,
+  the mod wheel stays where it is left, and both follow wheels moved on a MIDI controller.
 
 **`EditorPresetBar` ✅ (`EditorPresetBarTest.cpp`)**
 - Combo items, separator and IDs.
@@ -261,7 +267,6 @@ The remaining disabled acceptance tests describe open bugs and are expected to f
 |---|---|
 | Retriggering the same note doesn't build up | #17 |
 | No stuck on-screen-keyboard note after re-prepare | #63 |
-| Pitch bend and mod wheel respond | #64 |
 | No audible aliasing on high saw notes | #7 |
 | Default parameter state has an envelope (no click) | default state vs Init |
 | Presets with missing parameters reset them to defaults | — |
@@ -275,6 +280,7 @@ Fixed bugs keep their test here, enabled, as a regression guard:
 | Volume and mixer changes are smoothed (no zipper noise) | #14 |
 | Filter cutoff changes are smoothed | #14 |
 | Modulation amount changes are smoothed | #14 |
+| Pitch bend and mod wheel respond | #64 |
 
 ## CI recommendations
 

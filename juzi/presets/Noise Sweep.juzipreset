@@ -31,5 +31,7 @@
     <PARAM id="modLFO1ToFilter" value="0.0"/>
     <PARAM id="modLFO2ToVCA" value="0.0"/>
     <PARAM id="modLFO2ToFilter" value="0.0"/>
+    <PARAM id="modModWheelToVCA" value="0.0"/>
+    <PARAM id="modModWheelToFilter" value="0.0"/>
   </Parameters>
 </JuziPreset>

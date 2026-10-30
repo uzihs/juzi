@@ -71,6 +71,24 @@ double noteHz (int note)
 {
     return juce::MidiMessage::getMidiNoteInHertz (note);
 }
+
+double semitonesAbove (double frequencyHz, double semitones)
+{
+    return frequencyHz * std::exp2 (semitones / 12.0);
+}
+
+// The gate patch with the mod wheel routed half way to the VCA: the held level is
+// 0.5 + 0.5 * wheel, so it reads the wheel position directly.
+void loadModWheelPatch (SynthHarness& harness)
+{
+    loadGatePatch (harness);
+    harness.setParameter ("modModWheelToVCA", 0.5f);
+}
+
+float wheelLevel (int controllerValue)
+{
+    return 0.5f + 0.5f * static_cast<float> (controllerValue) / 127.0f;
+}
 } // namespace
 
 TEST (MidiHandling, NoteOnAndNoteOffAreSampleAccurate)
@@ -308,8 +326,7 @@ TEST (MidiHandling, SystemAndUnassignedMessagesDoNotChangeTheSound)
 
 TEST (MidiHandling, PerformanceControllersAreHarmless)
 {
-    // Pitch bend and the mod wheel are not implemented yet (see KnownIssues); whatever they do
-    // later, they must not break the note.
+    // Pitch bend and the mod wheel change the sound, but must not break the note.
     SynthHarness reference;
     reference.loadInit ();
     const auto expected = reference.render (1.0, {noteOn (0.0, 60, 0.8f), noteOff (0.6, 60)});
@@ -392,4 +409,145 @@ TEST (MidiHandling, ExtremeNotesPlayCleanly)
             EXPECT_EQ (peak (view (output, sampleRate, 0.62, 0.7)), 0.0f);
         }
     }
+}
+
+TEST (MidiHandling, PitchWheelBendsHeldNotesByTwoSemitones)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (1.0, {noteOn (0.0, 69), pitchWheel (0.3, 16383), pitchWheel (0.6, 0)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.1, 0.3), sampleRate), 440.0, 1.0);
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.4, 0.6), sampleRate), semitonesAbove (440.0, 2.0),
+                 1.0);
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.7, 0.9), sampleRate), semitonesAbove (440.0, -2.0),
+                 1.0);
+}
+
+TEST (MidiHandling, CentredPitchWheelRestoresThePitch)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (0.8, {noteOn (0.0, 69), pitchWheel (0.2, 12000), pitchWheel (0.4, 8192)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.5, 0.75), sampleRate), 440.0, 1.0);
+}
+
+TEST (MidiHandling, PitchWheelMovedBeforeANoteAppliesToIt)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (0.5, {pitchWheel (0.0, 16383), noteOn (0.1, 69)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.2, 0.45), sampleRate), semitonesAbove (440.0, 2.0),
+                 1.0);
+}
+
+TEST (MidiHandling, PitchWheelOnlyBendsItsOwnChannel)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    const auto output = harness.render (0.5, {noteOn (0.0, 69, 1.0f, 1), pitchWheel (0.1, 16383, 2)});
+
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.2, 0.45), sampleRate), 440.0, 1.0);
+}
+
+TEST (MidiHandling, ModWheelIsAModulationSourceForTheVca)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (1.5, {noteOn (0.0, 60), controller (0.5, 1, 64), controller (1.0, 1, 127)});
+
+    EXPECT_NEAR (minAbs (view (output, sampleRate, 0.1, 0.5)), wheelLevel (0), 1.0e-4f);
+    EXPECT_NEAR (minAbs (view (output, sampleRate, 0.6, 1.0)), wheelLevel (64), 1.0e-4f);
+    EXPECT_NEAR (minAbs (view (output, sampleRate, 1.1, 1.5)), wheelLevel (127), 1.0e-4f);
+}
+
+TEST (MidiHandling, ModWheelIsAModulationSourceForTheFilter)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    harness.setChoice ("oscShape1", static_cast<int> (juzi::WaveShape::Saw));
+    harness.setChoice ("filterType", static_cast<int> (juzi::FilterType::LowPass));
+    harness.setParameter ("cutoff", 200.0f);
+    harness.setParameter ("modModWheelToFilter", 1.0f);
+    const auto output = harness.render (1.0, {noteOn (0.0, 48), controller (0.5, 1, 127)});
+
+    const Spectrum closed (view (output, sampleRate, 0.2, 0.5), sampleRate);
+    const Spectrum open (view (output, sampleRate, 0.7, 1.0), sampleRate);
+    EXPECT_GT (open.bandPowerDb (2000.0, 10000.0), closed.bandPowerDb (2000.0, 10000.0) + 20.0);
+}
+
+TEST (MidiHandling, UnroutedModWheelChangesNothing)
+{
+    SynthHarness reference;
+    loadGatePatch (reference);
+    const auto expected = reference.render (0.5, {noteOn (0.0, 60)});
+
+    SynthHarness harness;
+    loadGatePatch (harness);
+    EXPECT_TRUE (identical (harness.render (0.5, {noteOn (0.0, 60), controller (0.1, 1, 127)}), expected));
+}
+
+TEST (MidiHandling, ModWheelMovedBeforeANoteAppliesToIt)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (0.5, {controller (0.0, 1, 127), noteOn (0.1, 60)});
+
+    EXPECT_NEAR (minAbs (view (output, sampleRate, 0.15, 0.45)), wheelLevel (127), 1.0e-4f);
+}
+
+TEST (MidiHandling, ModWheelOnlyAffectsItsOwnChannel)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (0.5, {noteOn (0.0, 60, 1.0f, 1), controller (0.1, 1, 127, 2)});
+
+    EXPECT_NEAR (minAbs (view (output, sampleRate, 0.2, 0.5)), wheelLevel (0), 1.0e-4f);
+}
+
+TEST (MidiHandling, ModWheelChangesAreSmoothed)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    const auto output = harness.render (0.6, {noteOn (0.0, 60), controller (0.3, 1, 127)});
+
+    // Unsmoothed, the level would jump by 0.5 in one sample; over the 10 ms ramp each step is tiny.
+    const auto wheelSample = harness.secondsToSamples (0.3);
+    auto largestStep = 0.0f;
+    for (int i = wheelSample - 1; i < wheelSample + harness.secondsToSamples (0.05); ++i)
+        largestStep = std::max (largestStep,
+                                std::abs (std::abs (output.getSample (0, i + 1)) - std::abs (output.getSample (0, i))));
+    EXPECT_LT (largestStep, 0.01f);
+}
+
+TEST (MidiHandling, OnScreenWheelsPlayLikeMidiOnChannelOne)
+{
+    SynthHarness harness;
+    loadModWheelPatch (harness);
+    auto& processor = harness.getProcessor ();
+
+    processor.setOnScreenModWheel (127);
+    processor.setOnScreenPitchWheel (16383);
+    EXPECT_EQ (processor.getModWheelPosition (), 127);
+    EXPECT_EQ (processor.getPitchWheelPosition (), 16383);
+
+    const auto output = harness.render (0.5, {noteOn (0.0, 69)});
+    EXPECT_NEAR (minAbs (view (output, sampleRate, 0.1, 0.45)), wheelLevel (127), 1.0e-4f);
+    EXPECT_NEAR (zeroCrossingFrequency (view (output, sampleRate, 0.1, 0.45), sampleRate), semitonesAbove (440.0, 2.0),
+                 1.0);
+}
+
+TEST (MidiHandling, ReportsTheLatestWheelPositionsFromMidi)
+{
+    SynthHarness harness;
+    harness.loadInit ();
+    auto& processor = harness.getProcessor ();
+    EXPECT_EQ (processor.getPitchWheelPosition (), 8192);
+    EXPECT_EQ (processor.getModWheelPosition (), 0);
+
+    harness.render (0.1, {pitchWheel (0.01, 3000, 5), controller (0.02, 1, 90, 3)});
+    EXPECT_EQ (processor.getPitchWheelPosition (), 3000);
+    EXPECT_EQ (processor.getModWheelPosition (), 90);
 }

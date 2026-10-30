@@ -6,7 +6,8 @@
 
 namespace
 {
-const juce::StringArray factoryPresetNames{"Init", "Dual Lead", "Noise Sweep", "Pluck", "Saw Pad", "Wobble Bass"};
+const juce::StringArray factoryPresetNames{"Init",  "Dual Lead", "Mod Wheel Lead", "Noise Sweep",
+                                           "Pluck", "Saw Pad",   "Wobble Bass"};
 
 class ChangeCounter final : public juce::ChangeListener
 {

@@ -24,6 +24,8 @@ struct PluginEditorTestAccess
     static auto& modulationHeaders (PluginEditor& editor) { return editor.modDestHeaders; }
     static auto& modulationRows (PluginEditor& editor) { return editor.modSourceRowLabels; }
     static auto& keyboard (PluginEditor& editor) { return editor.keyboardComponent; }
+    static auto& pitchWheel (PluginEditor& editor) { return editor.pitchWheel; }
+    static auto& modWheel (PluginEditor& editor) { return editor.modWheel; }
     static auto& presetCombo (PluginEditor& editor) { return editor.presetCombo; }
     static auto& previousButton (PluginEditor& editor) { return editor.prevPresetButton; }
     static auto& nextButton (PluginEditor& editor) { return editor.nextPresetButton; }

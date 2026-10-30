@@ -40,10 +40,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     };
 
     auto addBipolarFloat = [&layout] (const juce::String& id, const juce::String& name, float min, float max,
-                                      float defaultVal, float step = 0.01f, float skew = 1.0f)
+                                      float defaultVal, int versionHint)
     {
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID{id, 2}, name, makeRange (min, max, step, skew), defaultVal,
+            juce::ParameterID{id, versionHint}, name, makeRange (min, max, 0.01f, 1.0f), defaultVal,
             juce::AudioParameterFloatAttributes{}.withStringFromValueFunction (
                 [] (float v, int) { return juce::String (std::abs (v) < 0.005f ? 0.0f : v, 2); })));
     };
@@ -88,8 +88,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createParameterL
     }
 
     for (auto i = 0; i < numModSources; ++i)
+    {
+        // Parameters added after the first release take a higher version hint, so hosts keep
+        // the existing parameters' indices (and their automation).
+        const auto versionHint = modSources[static_cast<size_t> (i)].type == ModSourceType::ModWheel ? 3 : 2;
         for (auto d = 0; d < numModDests; ++d)
-            addBipolarFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f);
+            addBipolarFloat (modId (i, d), modSourceNames[i] + " > " + modDestNames[d], -1.0f, 1.0f, 0.0f, versionHint);
+    }
 
     return layout;
 }
