@@ -128,3 +128,25 @@ Keep in mind when reading the numbers:
 - `JUZI_ENABLE_COVERAGE` cannot be combined with `JUZI_ENABLE_SANITIZERS`: the
   allocation-counting tests skip themselves under ASan, which would under-report.
 - Coverage shows which code ran, not whether the assertions would catch a regression.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Juzi is free software: you can redistribute it and/or modify it under the terms of the
+[GNU Affero General Public License v3.0](LICENSE), or (at your option) any later version.
+This includes the `Tools/play_midi` helper.
+
+Juzi is built with the [JUCE framework](https://juce.com), which is dual-licensed under
+the AGPLv3 and the commercial JUCE licence; Juzi uses JUCE under the AGPLv3. Other
+dependencies keep their own licences: GoogleTest (BSD-3-Clause), and the VST3 SDK (MIT)
+and AudioUnit SDK (Apache-2.0) bundled with JUCE.
+
+Juzi is based in part on the work of the Independent JPEG Group. The macOS installer
+includes JUCE and third-party licence notices in `/Library/Application Support/Juzi/JUCE`.
+
+Juzi is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+license for details.
