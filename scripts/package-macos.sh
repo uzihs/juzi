@@ -94,6 +94,13 @@ stage_artifact "Standalone/Juzi.app" "Applications"
 stage_artifact "AU/Juzi.component" "Library/Audio/Plug-Ins/Components"
 stage_artifact "VST3/Juzi.vst3" "Library/Audio/Plug-Ins/VST3"
 
+# AGPLv3 requires a copy of the licence with every conveyed binary. Installing it
+# beside the bundles, rather than inside them, keeps their code signatures intact.
+license_dir="$package_root/Library/Application Support/Juzi"
+mkdir -p "$license_dir"
+cp "$repo_root/LICENSE" "$license_dir/LICENSE"
+cp "$repo_root/README.md" "$license_dir/README.md"
+
 # pkgbuild marks bundles relocatable by default, so Installer redirects each one
 # to any existing bundle with the same identifier. JUCE gives the app, AU, and
 # VST3 the same identifier, so upgrading over an installed copy fails.

@@ -44,6 +44,16 @@ jobs:
             --color 5319e7 \
             --description "Release-related work" \
             --force
+          juce_tag="$(sed -n '/NAME JUCE/,/)/s/^ *GIT_TAG //p' CMakeLists.txt)"
+          if [[ -z "$juce_tag" ]]; then
+            echo "Could not read the JUCE GIT_TAG from CMakeLists.txt." >&2
+            exit 1
+          fi
+          server="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          notes="Juzi is free software under the [GNU AGPLv3 or later](${server}/blob/${GITHUB_REF_NAME}/LICENSE); the installer also places a copy in \`/Library/Application Support/Juzi\`.
+
+          **Corresponding source:** the source code archives attached to this release, built against [JUCE ${juce_tag}](https://github.com/juce-framework/JUCE/tree/${juce_tag}) (AGPLv3). See the [README](${server}/blob/${GITHUB_REF_NAME}/README.md) for build instructions."
           gh release create "$GITHUB_REF_NAME" "release-build/Juzi-macOS.pkg" \
             --title "$GITHUB_REF_NAME" \
+            --notes "$notes" \
             --generate-notes

@@ -21,8 +21,16 @@ cmake --build build --target Juzi_All JuziTest --parallel 2
 
 ## Before opening a pull request
 
-Run the local CI script for your platform from the repository root; it checks formatting,
-builds, tests, clang-tidy, sanitizers and pluginval (see `--help` for prerequisites):
+Plugin builds increment `cmake/BuildNumber.txt`. Discard that change before you run the
+local CI scripts, which refuse to start while the file is modified, and do not commit it:
+
+```bash
+git restore --staged --worktree cmake/BuildNumber.txt
+```
+
+Then run the local CI script for your platform from the repository root; it checks
+formatting, builds, tests, clang-tidy, sanitizers and pluginval (see `--help` for
+prerequisites):
 
 - Linux: `scripts/ci-linux.sh`
 - macOS: `scripts/ci-macos.sh`
@@ -34,7 +42,6 @@ Guidelines:
 - Keep the audio thread real-time safe: no allocations, locks or blocking calls in
   `processBlock`.
 - Add or update GoogleTest tests for DSP, parameter and state changes.
-- Plugin builds increment `cmake/BuildNumber.txt`; do not commit that change.
 - If the pull request fixes an issue, start its title with `[Fixes issue #<number>]`.
 
 ## License
