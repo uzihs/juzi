@@ -23,6 +23,7 @@ The unsigned, unnotarized installer contains:
   /Applications/Juzi.app
   /Library/Audio/Plug-Ins/Components/Juzi.component
   /Library/Audio/Plug-Ins/VST3/Juzi.vst3
+  /Library/Application Support/Juzi/ (licence and third-party notices)
 
 The script does not install the package. JUCE's build may copy plugins into
 your user plugin folders. The existing tracked build number is restored on exit.
@@ -100,6 +101,24 @@ license_dir="$package_root/Library/Application Support/Juzi"
 mkdir -p "$license_dir"
 cp "$repo_root/LICENSE" "$license_dir/LICENSE"
 cp "$repo_root/README.md" "$license_dir/README.md"
+
+juce_dir="$repo_root/libs/juce"
+for notice in \
+    "LICENSE.md" \
+    "modules/juce_audio_plugin_client/AU/AudioUnitSDK/LICENSE.txt" \
+    "modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt" \
+    "modules/juce_audio_formats/codecs/flac/Flac Licence.txt" \
+    "modules/juce_audio_formats/codecs/oggvorbis/Ogg Vorbis Licence.txt" \
+    "modules/juce_graphics/image_formats/jpglib/README" \
+    "modules/juce_graphics/image_formats/pnglib/LICENSE" \
+    "modules/juce_core/zip/zlib/README" \
+    "modules/juce_graphics/fonts/harfbuzz/COPYING" \
+    "modules/juce_graphics/unicode/sheenbidi/LICENSE" \
+    "modules/juce_graphics/drawables/lunasvg/LICENSE" \
+    "modules/juce_graphics/drawables/lunasvg/plutovg/LICENSE"; do
+    mkdir -p "$license_dir/JUCE/$(dirname "$notice")"
+    cp "$juce_dir/$notice" "$license_dir/JUCE/$notice"
+done
 
 # pkgbuild marks bundles relocatable by default, so Installer redirects each one
 # to any existing bundle with the same identifier. JUCE gives the app, AU, and

@@ -144,6 +144,9 @@ the AGPLv3 and the commercial JUCE licence; Juzi uses JUCE under the AGPLv3. Oth
 dependencies keep their own licences: GoogleTest (BSD-3-Clause), and the VST3 SDK (MIT)
 and AudioUnit SDK (Apache-2.0) bundled with JUCE.
 
+Juzi is based in part on the work of the Independent JPEG Group. The macOS installer
+includes JUCE and third-party licence notices in `/Library/Application Support/Juzi/JUCE`.
+
 Juzi is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
 even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 license for details.
